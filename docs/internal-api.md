@@ -381,13 +381,17 @@ AIDEが会話から活動記録を始める・止める・直すための入口�
 | メソッド・パス | 入力 | 応答 |
 | --- | --- | --- |
 | `GET /api/internal/activities` | なし | `{timeZone, running: {title, startedAt, startedAtLocal} \| null, presets: [{id, name}], recordsAvailable}` |
-| `POST /api/internal/activities/start` | `{title \| presetId, startedAt?}` | `{status: "started" \| "already_running", running, saved}` |
+| `POST /api/internal/activities/start` | `Idempotency-Key` ＋ `{title \| presetId, startedAt?, expectedTitle, expectedStartedAt}` | `{status: "started" \| "already_running", running, saved, replayed}` |
 | `POST /api/internal/activities/stop` | `{expectedTitle, expectedStartedAt, endedAt?}` | `{saved: {start, end}}` |
 | `PATCH /api/internal/activities/running` | `{startedAt, expectedTitle, expectedStartedAt}` | `{running}` |
 | `GET /api/internal/activities/records` | `?from=YYYY-MM-DD&to=YYYY-MM-DD`（省略時は今日までの7日・最大31日） | `{timeZone, range, records: [{id, calendarId, title, start, end, startLocal, endLocal, minutes}]}` |
 | `PATCH /api/internal/activities/records/[id]` | `{calendarId, expectedTitle, title?, start?, end?}` | `{record}` |
 
 - `start` は、別の項目を記録中ならそこまでを予定にして切り替える（`saved` がその時間帯）。**同じ項目を記録中なら何もせず `already_running`**（再送で細切れにしないため。開始時刻を直すなら `PATCH .../running`）
+- `start` は `Idempotency-Key` ヘッダー（空白を含まない印字可能ASCII・1〜191文字）と、直前の `GET` で確かめた記録中の状態が必須（issue #1799）。記録中なら `expectedTitle`・`expectedStartedAt` にその値を、何も記録していなければ両方に `null` を送る（省略は `400`）
+  - 同じキー・同じ内容の再送は実行せず、最初の結果を `replayed: true` で返す（`running` はその時点のもの。いまの状態は `GET`）。実行中の再送は `409 operation_in_progress`、同じキーで内容が違えば `409 idempotency_key_reused`
+  - 記録中の状態が指定と違えば、何も変えず `409 record_changed`（`running` は現在の記録）。前の記録を締めた直後に他の操作が割り込んだ場合だけ `saved` が非nullになる
+  - `5xx`・`404 calendar_not_found`・時刻の `400` は同じキーで再試行できる
 - `stop` と `PATCH .../running` は前提条件が必須。記録が違えば `409 record_changed`、記録中でなければ `404 not_running`。`PATCH .../running` を適用後に同じ内容で再送すると開始時刻が変わっているため `409` になる（`GET` で確かめる）
 - 時刻の失敗は `400`（`future_time`＝未来、`before_running`＝記録中の開始より前、`end_before_start`＝過去の記録の終了が開始以前）
 - 過去の記録は、活動記録の保存先カレンダーを設定している場合だけ扱える（未設定の一覧は `409 activity_calendar_not_configured`）。カレンダーの表示オン・オフは問わず、終日の予定は含めない
