@@ -391,7 +391,9 @@ AIDEが会話から活動記録を始める・止める・直すための入口�
 - `start` は `Idempotency-Key` ヘッダー（空白を含まない印字可能ASCII・1〜191文字）と、直前の `GET` で確かめた記録中の状態が必須（issue #1799）。記録中なら `expectedTitle`・`expectedStartedAt` にその値を、何も記録していなければ両方に `null` を送る（省略は `400`）
   - 同じキー・同じ内容の再送は実行せず、最初の結果を `replayed: true` で返す（`running` はその時点のもの。いまの状態は `GET`）。実行中の再送は `409 operation_in_progress`、同じキーで内容が違えば `409 idempotency_key_reused`
   - 記録中の状態が指定と違えば、何も変えず `409 record_changed`（`running` は現在の記録）。前の記録を締めた直後に他の操作が割り込んだ場合だけ `saved` が非nullになる
-  - `5xx`・`404 calendar_not_found`・時刻の `400` は同じキーで再試行できる
+  - 前の要求が途中で止まった場合（実行中のまま5分を超えた・記録中の行を置く途中で失敗した）の再送は、実行し直さず `502 result_unknown`（`reconciliationRequired: true`・`retryWithSameKey: false`）。`GET` で現在の記録を確かめ、改めて始める場合は新しいキーとそのときの状態で送る
+  - 上以外の `5xx`・`404 calendar_not_found`・時刻の `400` は同じキーで再試行できる（再試行の結果が `502 result_unknown` なら上の扱い）
+- 公開順: `start` を呼ぶAIDEは、キーと前提の状態を送る版（guchi-apps/aide#947）を先に公開する。旧い版の要求は `400` になる。新しい版の追加項目は、このAPIが無い版のYoteiFlowには影響しない
 - `stop` と `PATCH .../running` は前提条件が必須。記録が違えば `409 record_changed`、記録中でなければ `404 not_running`。`PATCH .../running` を適用後に同じ内容で再送すると開始時刻が変わっているため `409` になる（`GET` で確かめる）
 - 時刻の失敗は `400`（`future_time`＝未来、`before_running`＝記録中の開始より前、`end_before_start`＝過去の記録の終了が開始以前）
 - 過去の記録は、活動記録の保存先カレンダーを設定している場合だけ扱える（未設定の一覧は `409 activity_calendar_not_configured`）。カレンダーの表示オン・オフは問わず、終日の予定は含めない
