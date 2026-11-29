@@ -26,6 +26,12 @@ const SEARCH = "https://transit.yahoo.co.jp/search/result";
 const DEPART_AT = "1";
 const ARRIVE_AT = "4";
 
+/**
+ * 乗換・歩く速度。Yahoo!の指定は 1=急いで / 2=少し急いで / 3=少しゆっくり（省略時）/ 4=ゆっくり。
+ * Web・アプリのどちらの検索も「少し急いで」にする（issue #1807）。
+ */
+export const YAHOO_TRANSIT_WALK_SPEED = "2";
+
 /** 地点の渡し方。座標があればそれを使い、無ければ検索語として渡す文字列だけを持つ。 */
 export type YahooTransitPlace = {
   /** 画面に出る名前。座標があるときはこちらが表示名になる。 */
@@ -159,6 +165,7 @@ export function yahooTransitLink(input: YahooTransitLinkInput): string {
   const params = new URLSearchParams();
   applyPlace(params, "from", "flatlon", origin);
   applyPlace(params, "to", "tlatlon", destination);
+  params.set("ws", YAHOO_TRANSIT_WALK_SPEED);
 
   const basis = resolveYahooTransitBasis(input);
   const at = basis && splitLocalInput(basis === "depart" ? input.departAt : input.arriveAt);

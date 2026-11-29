@@ -2,18 +2,19 @@
  * 移動の入力値から、Yahoo!乗換案内アプリの検索を開くリンクを組み立てる（issue #1330・docs/spec.md §29）。
  *
  * 形はYahoo!公式の `/app/redirectSearchDetail` がiPhoneで生成する `appUrlScheme` に揃える（実測）。
- * `ytransit://conditions?from=&to=&prop=y&d=YYYYMMDD&t=HHmm&type=1|4&ex=&se=&al=&hb=&lb=&sr=`
+ * `ytransit://conditions?from=&to=&prop=y&d=YYYYMMDD&t=HHmm&type=1|4&ws=&ex=&se=&al=&hb=&lb=&sr=`
  *
  * - **交通機関の指定（ex 有料特急・se 新幹線・al 飛行機・hb 高速バス・lb 路線バス・sr フェリー）は
  *   省略すると公式の変換でも `0` になる。** Web検索の既定（すべて利用）と同じ結果を出すため、明示的に
  *   すべて `1` を渡す。
+ * - 乗換・歩く速度（ws）はWebと同じ「少し急いで」を渡す（issue #1807）。
  * - 座標は `名前,経度,緯度` の順（Web用の `flatlon` は `緯度,経度`。公式の変換が入れ替えている）。
  * - 地点の決め方（最寄り駅 → 座標 → 住所）は Web と同じ `resolveYahooPlace()` に任せる。
  *
  * DaySpanが検索結果を取りにいくことは無い。経路はYahoo!アプリで利用者が選び、共有で戻す。
  */
 
-import type { YahooTransitBasis, YahooTransitPlace } from "@/lib/yahoo-transit-link";
+import { YAHOO_TRANSIT_WALK_SPEED, type YahooTransitBasis, type YahooTransitPlace } from "@/lib/yahoo-transit-link";
 
 const APP_SEARCH = "ytransit://conditions";
 const DEPART_AT = "1";
@@ -40,6 +41,7 @@ export function yahooTransitAppLink(input: TransitAppSearchInput): string | null
   params.set("d", `${at[1]}${at[2]}${at[3]}`);
   params.set("t", `${at[4]}${at[5]}`);
   params.set("type", input.basis === "depart" ? DEPART_AT : ARRIVE_AT);
+  params.set("ws", YAHOO_TRANSIT_WALK_SPEED);
   for (const key of TRANSPORT_OPTIONS) params.set(key, "1");
   return `${APP_SEARCH}?${params.toString()}`;
 }

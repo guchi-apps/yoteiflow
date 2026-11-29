@@ -68,6 +68,7 @@ describe("yahooTransitLink", () => {
     assert.equal(params.get("m1"), "0");
     assert.equal(params.get("m2"), "5");
     assert.equal(params.get("type"), "4");
+    assert.equal(params.get("ws"), "2");
   });
   it("地点が欠けたらトップページ", () => {
     const url = yahooTransitLink({ origin: null, destination: null, departAt: "", arriveAt: "" });
