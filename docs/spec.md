@@ -4336,6 +4336,6 @@ Morrowのメール画面から作ったタスクを完了にした直後に、�
 
 - 紐づけ: 内部タスクAPIの作成（`POST /api/internal/tasks`）が任意の `sourceMail`（`messageId`・`subject`・`from`・`receivedAt`）を受け、DaySpanのDB（`TaskMailLink`・タスクごとに1件）へ置く。Notionへは書かない。Morrowは AIDE の `create_task` 経由で渡す（AIDE・Morrowの対応は子Issue）。Morrow側の紐づけ（`MailLink`）とは別に持つため、**この対応より前に作ったタスクには付かない**
 - 表示: タスクの一覧と、カレンダーのタスク（`loadCalendarData()`）の `TaskItem.mail` に添える（DBだけで外部APIの往復は無い）。一覧の行に✉の印、表示画面に「元のメール」の行（件名・差出人・受信日・アーカイブ済みか・「アーカイブする」）
-- 確認: 一覧のチェック・表示画面の「完了にする」で完了にできた直後、未アーカイブなら中央のダイアログ（しない／アーカイブする）。完了を外したとき・対応しないにしたとき・オフライン中（端末にためた操作）では出さない。「しない」でも表示画面からあとで行える。完了を戻してもメールは受信トレイへ戻さない
+- 確認: 一覧のチェック・表示画面の「完了にする」で完了にできた直後、未アーカイブなら中央のダイアログ（しない／アーカイブする）。完了を外したとき・対応しないにしたとき・オフライン中・端末にためた操作（オンラインでも未送信の操作が残っていてキューに入った完了を含む。一覧・表示画面とも。issue #1801）では出さない。「しない」でも表示画面からあとで行える。完了を戻してもメールは受信トレイへ戻さない
 - アーカイブ: `POST /api/tasks/[taskId]/mail-archive` が AIDE の YoteiFlow 専用の口（`POST /api/mail/archive`・本文 `{ messageId, owner }`・`Authorization: Bearer <YOTEIFLOW_MAIL_ARCHIVE_TOKEN>`）を呼ぶ。トークンはissue-deckの共有トークン（環境変数は同名のフォールバック）。宛先は既定 `https://aide.gucchii.com`（本番のみ）、`AIDE_MAIL_ARCHIVE_URL` で上書き。`owner` はログイン中の利用者のメールで、AIDEはメールボックスの持ち主と違えばアーカイブせず `403 not_owner` を返す（Morrowのトークンは共用しない）。成功したら `archivedAt` を記録する。アーカイブ済みかはYoteiFlowから押した記録だけで判定し、Morrowでアーカイブ済みのメールでも確認は出る（アーカイブは冪等で害は無い）
 - 削除: タスクを削除したら紐づけも外す（メールには触らない）

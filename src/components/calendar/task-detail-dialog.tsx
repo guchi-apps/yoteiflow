@@ -81,8 +81,11 @@ export function TaskDetailDialog({
   onEdit: () => void;
   /** 削除後の処理。変わった期間を渡し、呼び出し側がそこだけ取り直せるようにする。 */
   onDeleted: (touched: TouchedRange[] | null) => void;
-  /** 完了状態の切り替え。表示画面のままでも設定できるようにするため、保存とは別経路で呼ぶ。 */
-  onToggleDone: (task: TaskItem, done: boolean, skipped?: boolean) => Promise<void>;
+  /**
+   * 完了状態の切り替え。表示画面のままでも設定できるようにするため、保存とは別経路で呼ぶ。
+   * 送らず端末にためたときは `"queued"` を返す（元メールのアーカイブ確認を出さない。issue #1801）。
+   */
+  onToggleDone: (task: TaskItem, done: boolean, skipped?: boolean) => Promise<"queued" | void>;
   /** 画面を開いたまま内容が変わったときの通知（紐づけの操作）。変わった期間だけ取り直す。 */
   onChanged: (touched: TouchedRange[] | null) => void;
 }) {
@@ -217,9 +220,9 @@ export function TaskDetailDialog({
     setBusy(true);
     setError(null);
     try {
-      await onToggleDone(task, value);
-      // 完了にできたら、元メールがまだ受信トレイにあるか確かめる（オフラインでは出さない）
-      if (shouldAskMailArchive({ mail }, value, isOfflineNow(offline))) setAskingArchive(true);
+      const result = await onToggleDone(task, value);
+      // 完了にできたら、元メールがまだ受信トレイにあるか確かめる（オフライン・ためた操作では出さない）
+      if (shouldAskMailArchive({ mail }, value, result === "queued" || isOfflineNow(offline))) setAskingArchive(true);
     } catch (cause) {
       setDone(!value);
       setSkipped(wasSkipped);
