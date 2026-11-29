@@ -19,6 +19,10 @@ import type { ActivitySavedRange, RunningActivityItem } from "@/types/activity";
  *   その行だけで、置くのは行が無いときだけにするため、判定と更新の間に割り込まれても
  *   別の記録を上書きしない
  *
+ * 途中で止まった要求は実行し直さない。記録中の行を置いたあと成功を記録する前に止まると、
+ * 利用者が止めた記録を再送がもう一度始めてしまうため、引き取りと「行を置く途中の失敗」は
+ * `reconciliation_required`（結果未確定。呼び出し元が現在の状態を確かめる）にする。
+ *
  * DBとGoogleは差し込む。`node --test` で同時実行と再送をメモリ上で再現して確かめるため。
  */
 
@@ -66,6 +70,8 @@ async function transition(
   userId: string,
   input: { title: string; startedAt?: Date },
   expected: ExpectedState,
+  /** 行を置き始めたら立てる。ここから後の失敗は、置けたかどうか分からない */
+  progress: { inserting: boolean },
 ): Promise<InternalStartResult> {
   const current = await deps.getRunning(userId);
   // 同じ項目を記録中なら、締めて始め直さない（記録が細切れになる）。
@@ -82,7 +88,9 @@ async function transition(
     if (!saved) return { status: "record_changed", running: await deps.getRunning(userId), saved: null };
   }
 
-  if (await deps.insertRunning(userId, { title: input.title, calendarId, startedAt })) {
+  progress.inserting = true;
+  const inserted = await deps.insertRunning(userId, { title: input.title, calendarId, startedAt });
+  if (inserted) {
     return {
       status: "started",
       running: { title: input.title, calendarId, startedAt: startedAt.toISOString() },
@@ -90,6 +98,7 @@ async function transition(
     };
   }
 
+  progress.inserting = false;
   const latest = await deps.getRunning(userId);
   return latest?.title === input.title
     ? { status: "already_running", running: latest, saved }
@@ -98,11 +107,12 @@ async function transition(
 
 export type InternalStartOutcome =
   | { kind: "done"; result: InternalStartResult; replayed: boolean }
-  | { kind: "in_progress"; retryAfterSeconds: number };
+  | { kind: "in_progress"; retryAfterSeconds: number }
+  | { kind: "reconciliation_required" };
 
 /**
  * 冪等キーを確保してから開始する。判定まで進んだ結果（`record_changed` を含む）は保存し、
- * 同じキーでは二度と実行しない。例外で抜けた場合だけ、同じキーで再試行できる。
+ * 同じキーでは二度と実行しない。記録中の行を置く前の例外で抜けた場合だけ、同じキーで再試行できる。
  */
 export async function runInternalStart(
   deps: ActivityStartDeps,
@@ -120,12 +130,21 @@ export async function runInternalStart(
     return { kind: "done", result: claim.result as InternalStartResult, replayed: true };
   }
 
+  if (claim.recovering) {
+    await deps.store.update(claim.record.id, { state: OPERATION_STATES.unknown });
+    return { kind: "reconciliation_required" };
+  }
+
+  const progress = { inserting: false };
   let result: InternalStartResult;
   try {
-    result = await transition(deps, identity.userId, input, expected);
+    result = await transition(deps, identity.userId, input, expected, progress);
   } catch (error) {
-    // 再試行しても、前提の状態の照合があるため別の記録は終わらせない。
-    await deps.store.update(claim.record.id, { state: OPERATION_STATES.notExecuted, result: null });
+    // 行を置く前の失敗は、再試行しても前提の状態の照合があるため別の記録は終わらせない。
+    await deps.store.update(claim.record.id, {
+      state: progress.inserting ? OPERATION_STATES.unknown : OPERATION_STATES.notExecuted,
+      result: null,
+    });
     throw error;
   }
 

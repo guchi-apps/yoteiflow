@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { runInternalStart, type ActivityStartDeps, type ExpectedState } from "@/services/internal/activity-start";
-import { DuplicateOperationKeyError, type OperationRecord, type OperationStore } from "@/services/internal/task-operations";
+import {
+  DuplicateOperationKeyError,
+  STALE_PROCESSING_MS,
+  type OperationRecord,
+  type OperationStore,
+} from "@/services/internal/task-operations";
 import type { ActivitySavedRange, RunningActivityItem } from "@/types/activity";
 
 const NOW = new Date("2026-11-29T10:00:00.000Z");
@@ -35,7 +40,7 @@ function memoryStore(): OperationStore {
 
 /** 記録中の行1件と、書き出した予定を持つ。`await` ごとに他の要求が割り込める。 */
 function world(initial: RunningActivityItem | null) {
-  const state = { running: initial, saved: [] as string[], failStop: false };
+  const state = { running: initial, saved: [] as string[], failStop: false, failAfterInsert: false };
   const deps: ActivityStartDeps = {
     store: memoryStore(),
     now: () => NOW,
@@ -68,6 +73,7 @@ function world(initial: RunningActivityItem | null) {
       await tick();
       if (state.running) return false;
       state.running = { ...row, startedAt: row.startedAt.toISOString() };
+      if (state.failAfterInsert) throw new Error("db response lost");
       return true;
     },
   };
@@ -170,6 +176,36 @@ test("書き出しに失敗した要求は、同じキーで再試行できる",
   const outcome = await start(deps, "key-a", "A", expectedOf(x));
   assert.equal(outcome.kind === "done" && outcome.result.status, "started");
   assert.deepEqual(state.saved, ["X"]);
+});
+
+test("行を置いたあと成功を記録する前に止まった開始は、引き取っても実行し直さない", async () => {
+  const { state, deps } = world(null);
+  const update = deps.store.update;
+  deps.store.update = async () => {
+    throw new Error("process stopped");
+  };
+  await assert.rejects(start(deps, "key-a", "A", null), /process stopped/);
+  assert.equal(state.running?.title, "A");
+
+  deps.store.update = update;
+  state.running = null; // 利用者が画面から止めた
+  deps.now = () => new Date(NOW.getTime() + STALE_PROCESSING_MS);
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assert.equal((await start(deps, "key-a", "A", null)).kind, "reconciliation_required");
+    assert.equal(state.running, null);
+  }
+});
+
+test("行を置く途中の失敗は、同じキーの再送でも実行し直さない", async () => {
+  const { state, deps } = world(null);
+  state.failAfterInsert = true;
+  await assert.rejects(start(deps, "key-a", "A", null), /db response lost/);
+
+  state.failAfterInsert = false;
+  state.running = null;
+  assert.equal((await start(deps, "key-a", "A", null)).kind, "reconciliation_required");
+  assert.equal(state.running, null);
 });
 
 test("同じキーを別の内容に使い回せない", async () => {
