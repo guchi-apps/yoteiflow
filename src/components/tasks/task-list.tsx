@@ -199,13 +199,14 @@ export function TaskList({
   // 完了した直後に「元のメールをアーカイブしますか？」を出すタスク（issue #1793）
   const [archivingTask, setArchivingTask] = useState<TaskItem | null>(null);
 
-  const patchTaskDone = async (task: TaskItem, done: boolean, skipped = false) => {
+  /** 送らず端末にためたときは `"queued"` を返す。 */
+  const patchTaskDone = async (task: TaskItem, done: boolean, skipped = false): Promise<"queued" | void> => {
     // オフライン中・先にためた操作があるときは、繰り返しなしの完了と未完了へ戻す操作だけ
     // 端末にためる。繰り返しの完了は次回分を新規作成するため、再送で二重に作られうる（issue #1135）。
     if (shouldQueueWrite(offline)) {
       if (skipped || (done && task.recurrence)) throw new Error(OFFLINE_WRITE_MESSAGE);
       submitWrite({ kind: "taskDone", taskId: task.id, done });
-      return;
+      return "queued";
     }
 
     const response = await fetch(`/api/tasks/${encodeURIComponent(task.id)}`, {
@@ -225,9 +226,9 @@ export function TaskList({
     setBusyId(task.id);
     setError(null);
     try {
-      await patchTaskDone(task, done);
+      const result = await patchTaskDone(task, done);
       // メールから作ったタスクなら、元メールのアーカイブを確かめる（issue #1793。ためた操作では出さない）
-      if (shouldAskMailArchive(task, done, isOfflineNow(offline) || shouldQueueWrite(offline))) setArchivingTask(task);
+      if (shouldAskMailArchive(task, done, result === "queued" || isOfflineNow(offline))) setArchivingTask(task);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "更新できませんでした。");
     } finally {
@@ -238,8 +239,9 @@ export function TaskList({
 
   /** 表示画面からの完了切り替え。表示画面は自前で完了状態を持つため、ここでは取り直すだけでよい。 */
   const toggleDoneFromDetail = async (task: TaskItem, done: boolean, skipped = false) => {
-    await patchTaskDone(task, done, skipped);
+    const result = await patchTaskDone(task, done, skipped);
     reload();
+    return result;
   };
 
   const editTask = (task: TaskItem) => {
