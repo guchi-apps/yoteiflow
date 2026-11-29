@@ -1,5 +1,6 @@
 "use client";
 
+import { useOffline } from "next/offline";
 import { useState, type ReactNode } from "react";
 
 import {
@@ -11,6 +12,7 @@ import {
   CalendarDays,
   ExternalLink,
   Link2,
+  Mail,
   NotebookText,
   Pencil,
   Repeat,
@@ -33,13 +35,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { OFFLINE_WRITE_MESSAGE } from "@/components/offline/offline-notice";
+import { isOfflineNow } from "@/components/offline/offline-state";
 import { TagChipList } from "@/components/tags/tag-chip";
 import { LinkifiedText } from "@/components/ui/linkified-text";
+import { mailInfoCaption, shouldAskMailArchive } from "@/lib/mail-link";
 import { cn } from "@/lib/utils";
 import type { TagOption } from "@/services/notion/tag-options";
 import type { TaskEventLinkItem, TaskEventStage, TaskItem } from "@/types/calendar";
 
 import { DeleteItemDialog } from "./delete-item-dialog";
+import { MailArchiveDialog, requestTaskMailArchive } from "./mail-archive-dialog";
 import {
   formatLinkedDate,
   taskLinkFullLabel,
@@ -96,6 +101,12 @@ export function TaskDetailDialog({
   const [error, setError] = useState<string | null>(null);
   // 削除は押した直後には実行せず、確認を挟む。
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // 元メール（issue #1793）。アーカイブしたらこの画面の中で「アーカイブ済み」へ変える
+  const [mail, setMail] = useState(task.mail ?? null);
+  const [askingArchive, setAskingArchive] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+  const offline = useOffline();
 
   const close = () => {
     setOpen(false);
@@ -207,6 +218,8 @@ export function TaskDetailDialog({
     setError(null);
     try {
       await onToggleDone(task, value);
+      // 完了にできたら、元メールがまだ受信トレイにあるか確かめる（オフラインでは出さない）
+      if (shouldAskMailArchive({ mail }, value, isOfflineNow(offline))) setAskingArchive(true);
     } catch (cause) {
       setDone(!value);
       setSkipped(wasSkipped);
@@ -216,9 +229,32 @@ export function TaskDetailDialog({
     }
   };
 
+  /** 「元のメール」行の「アーカイブする」。確認ダイアログで「しない」を選んだあとでも行える */
+  const archiveFromRow = async () => {
+    setArchiving(true);
+    setArchiveError(null);
+    try {
+      const archivedAt = await requestTaskMailArchive(task);
+      setMail((current) => (current ? { ...current, archivedAt } : current));
+    } catch (cause) {
+      setArchiveError(cause instanceof Error ? cause.message : "メールをアーカイブできませんでした。");
+    } finally {
+      setArchiving(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent position="bottom" className="max-h-[85dvh] gap-3 overflow-x-hidden overflow-y-auto">
+        {askingArchive && mail && (
+          <MailArchiveDialog
+            task={task}
+            mail={mail}
+            timeZone={timeZone}
+            onArchived={(archivedAt) => setMail({ ...mail, archivedAt })}
+            onClose={() => setAskingArchive(false)}
+          />
+        )}
         {confirmingDelete && (
           <DeleteItemDialog
             item={{ kind: "task", task }}
@@ -428,6 +464,32 @@ export function TaskDetailDialog({
           {task.tags.length > 0 && (
             <DetailField icon={<Tag className="size-4" />}>
               <TagChipList names={task.tags} options={tagOptions} />
+            </DetailField>
+          )}
+          {/* 元のメール（メールから作ったタスク。issue #1793）。アーカイブ済みかはYoteiFlowから押した記録で示す */}
+          {mail && (
+            <DetailField icon={<Mail className="size-4" />}>
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="break-words">{mail.subject || "（件名なし）"}</span>
+                <span className="flex flex-wrap items-center gap-x-1.5 type-body-small text-on-surface-variant">
+                  元のメール
+                  {mailInfoCaption(mail, timeZone) && <span>・ {mailInfoCaption(mail, timeZone)}</span>}
+                  {mail.archivedAt && (
+                    <span className="rounded-sm bg-surface-container px-1.5 type-label-small">アーカイブ済み</span>
+                  )}
+                </span>
+                {archiveError && <span className="type-body-small text-error">{archiveError}</span>}
+                {!mail.archivedAt && !readOnly && (
+                  <button
+                    type="button"
+                    className="self-start type-label-medium text-primary hover:underline disabled:opacity-38"
+                    disabled={archiving}
+                    onClick={archiveFromRow}
+                  >
+                    {archiving ? "アーカイブ中…" : archiveError ? "もう一度アーカイブする" : "アーカイブする"}
+                  </button>
+                )}
+              </div>
             </DetailField>
           )}
           {/* 外部リンク（Morrowのメール詳細など。issue #1508）。素の <a> にして、Universal Linkに対応するアプリが入っていればアプリで開かせる。 */}

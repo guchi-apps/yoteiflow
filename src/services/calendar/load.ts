@@ -23,6 +23,7 @@ import { listShoppingPlansInRange, shoppingPlanReady } from "@/services/notion/s
 import { listWorkRecordsInRange, workDatabaseReady } from "@/services/notion/work-logs";
 import { listTravelsInRange, toTravelItem } from "@/services/travel/plans";
 import { attachBringInfo, listBringItems } from "@/services/task-links/bring-items";
+import { attachMailInfo, listTaskMailLinks } from "@/services/tasks/mail-link";
 import { attachTaskLinks, listTaskLinks } from "@/services/task-links/links";
 import type {
   CalendarEventItem,
@@ -99,7 +100,7 @@ export async function loadCalendarData(
   const timer = options?.timer ?? createLoadTimer();
 
   // 移動と紐づけはDaySpanのDBにあるため、外部APIの往復は増えない。Google・Notionと並行に読む。
-  const [events, notion, [travelPlans, taskLinks, bringItems, travelNotificationSettings]] =
+  const [events, notion, [travelPlans, taskLinks, bringItems, travelNotificationSettings, mailLinks]] =
     await Promise.all([
       timer.time("google", loadGoogleEvents(userId, range)),
       timer.time("notion", loadNotionItems(userId, range, options?.todayKey, timer)),
@@ -110,6 +111,7 @@ export async function loadCalendarData(
           listTaskLinks(userId),
           listBringItems(userId),
           listEventNotificationSettings(userId),
+          listTaskMailLinks(userId),
         ]),
       ),
     ]);
@@ -144,14 +146,17 @@ export async function loadCalendarData(
 
   // 紐づけの解決とずれの判定はここで済ませる（docs/spec.md §31）。月表示は1度の描画で
   // 全てのタスクを何度も見るため、描くたびに判定すると同じ計算がその回数ぶん積み上がる。
-  const tasks = attachBringInfo(
-    attachTaskLinks(
-      notion.tasks,
-      taskLinks,
-      new Map(events.items.map((item) => [item.id, item])),
-      new Map(travels.map((travel) => [travel.id, travel])),
+  const tasks = attachMailInfo(
+    attachBringInfo(
+      attachTaskLinks(
+        notion.tasks,
+        taskLinks,
+        new Map(events.items.map((item) => [item.id, item])),
+        new Map(travels.map((travel) => [travel.id, travel])),
+      ),
+      bringItems,
     ),
-    bringItems,
+    mailLinks,
   );
 
   return {

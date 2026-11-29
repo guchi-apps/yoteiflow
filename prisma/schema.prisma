@@ -43,6 +43,7 @@ model User {
   workPlaceLinks       WorkPlaceLink[]
   taskEventLinks       TaskEventLink[]
   taskBringItems       TaskBringItem[]
+  taskMailLinks        TaskMailLink[]
   eventOutcomes        EventOutcome[]
   activityEventLinks   ActivityEventLink[]
   annualLeaveGrants    AnnualLeaveGrant[]
@@ -748,6 +749,27 @@ model TaskBringItem {
 
   @@unique([userId, taskId])
   @@index([userId, eventId])
+}
+
+// メールから作ったタスクの元メール（issue #1793・docs/spec.md §50）。
+// Morrowのメール画面から作ったタスクに、内部タスクAPIの `sourceMail` で付く。
+// 完了したときに元メールのアーカイブを確かめるために使い、メール本体は持たない（件名などは表示用の写し）。
+model TaskMailLink {
+  id     String @id @default(cuid())
+  userId String
+
+  taskId     String // Notionのページ ID
+  messageId  String  @db.VarChar(400) // AIDEのメッセージID（Gmailは16進・IMAPは長い形がある）
+  subject    String  @db.VarChar(300)
+  fromName   String? @db.VarChar(200)
+  receivedAt DateTime?
+  archivedAt DateTime? // YoteiFlowからアーカイブできた時刻
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, taskId])
 }
 
 // --- 通知 ---
