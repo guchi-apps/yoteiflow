@@ -159,13 +159,17 @@ export type StopResult =
  * 記録していた時間そのものが失われる。失敗は例外のまま呼び出し側へ返し、
  * 画面には外部APIが返した理由を出す（CLAUDE.md「外部APIの扱い」）。
  *
- * 消すのは読み取った行（`id`）に限る。停止と停止、または停止と切り替え
+ * 消すのは読み取った行（`id`・開始時刻・項目名・保存先が読んだときのまま）に限る。停止と停止、または停止と切り替え
  * （`startActivity()` は内部でこれを呼ぶ）が重なると、どちらも同じ行を読める。
  * `userId` だけで絞って消すと、片方が予定を作り終えて消した時点でもう片方が
  * 作った新しい記録（切り替え先）まで巻き添えで消してしまう（issue #841）。
- * `id` を条件にした `deleteMany` を「この行を確保した」印として使い、0件だった
+ * この条件の `deleteMany` を「この行を確保した」印として使い、行が無くて0件だった
  * ほう（＝もう片方が先に処理した）は `not_running` として抜けることで、予定の
  * 二重作成も防ぐ。
+ *
+ * 行は残っていて中身だけ変わっていた（読んだあとに開始時刻が直された）ときは、古い時刻の
+ * 予定を作らず読み直す。`expected` と違えば `ActivityRecordChangedError`、前提の指定が
+ * 無ければ直された内容で止める（issue #1799）。
  */
 export async function stopRunningActivity(
   userId: string,
@@ -209,8 +213,19 @@ export async function stopRunningActivity(
 
   // ここまでは読み取っただけで、行そのものには触れていない。ここから先だけを
   // 「確保できたときにしか進まない」区間にする。
-  const claimed = await db.runningActivity.deleteMany({ where: { id: running.id } });
-  if (claimed.count === 0) return { status: "not_running" };
+  const claimed = await db.runningActivity.deleteMany({
+    where: {
+      id: running.id,
+      startedAt: running.startedAt,
+      title: running.title,
+      calendarId: running.calendarId,
+    },
+  });
+  if (claimed.count === 0) {
+    const latest = await db.runningActivity.findUnique({ where: { userId } });
+    if (latest?.id !== running.id) return { status: "not_running" };
+    return stopRunningActivity(userId, endedAt, options);
+  }
 
   const start = running.startedAt;
   const end = new Date(

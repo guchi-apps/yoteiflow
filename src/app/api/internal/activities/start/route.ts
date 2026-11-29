@@ -151,6 +151,20 @@ export async function POST(request: Request) {
       );
     }
 
+    if (outcome.kind === "reconciliation_required") {
+      return json(
+        {
+          error: "result_unknown",
+          executed: "unknown",
+          retryWithSameKey: false,
+          reconciliationRequired: true,
+          message:
+            "前の要求が途中で止まり、開始できたか分かりません。実行し直していません。記録中の状態を確かめてください。",
+        },
+        502,
+      );
+    }
+
     const { result, replayed } = outcome;
     const running = result.running ? toInternalRunning(result.running, timeZone) : null;
     if (result.status === "record_changed") {

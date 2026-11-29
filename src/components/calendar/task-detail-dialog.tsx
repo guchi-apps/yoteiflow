@@ -1,6 +1,5 @@
 "use client";
 
-import { useOffline } from "next/offline";
 import { useState, type ReactNode } from "react";
 
 import {
@@ -35,10 +34,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { OFFLINE_WRITE_MESSAGE } from "@/components/offline/offline-notice";
-import { isOfflineNow } from "@/components/offline/offline-state";
 import { TagChipList } from "@/components/tags/tag-chip";
 import { LinkifiedText } from "@/components/ui/linkified-text";
-import { mailInfoCaption, shouldAskMailArchive } from "@/lib/mail-link";
+import { mailInfoCaption, shouldAskMailArchive, type TaskToggleResult } from "@/lib/mail-link";
 import { cn } from "@/lib/utils";
 import type { TagOption } from "@/services/notion/tag-options";
 import type { TaskEventLinkItem, TaskEventStage, TaskItem } from "@/types/calendar";
@@ -82,7 +80,7 @@ export function TaskDetailDialog({
   /** 削除後の処理。変わった期間を渡し、呼び出し側がそこだけ取り直せるようにする。 */
   onDeleted: (touched: TouchedRange[] | null) => void;
   /** 完了状態の切り替え。表示画面のままでも設定できるようにするため、保存とは別経路で呼ぶ。 */
-  onToggleDone: (task: TaskItem, done: boolean, skipped?: boolean) => Promise<void>;
+  onToggleDone: (task: TaskItem, done: boolean, skipped?: boolean) => Promise<TaskToggleResult>;
   /** 画面を開いたまま内容が変わったときの通知（紐づけの操作）。変わった期間だけ取り直す。 */
   onChanged: (touched: TouchedRange[] | null) => void;
 }) {
@@ -106,7 +104,6 @@ export function TaskDetailDialog({
   const [askingArchive, setAskingArchive] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
-  const offline = useOffline();
 
   const close = () => {
     setOpen(false);
@@ -217,9 +214,9 @@ export function TaskDetailDialog({
     setBusy(true);
     setError(null);
     try {
-      await onToggleDone(task, value);
-      // 完了にできたら、元メールがまだ受信トレイにあるか確かめる（オフラインでは出さない）
-      if (shouldAskMailArchive({ mail }, value, isOfflineNow(offline))) setAskingArchive(true);
+      const result = await onToggleDone(task, value);
+      // 完了を保存できたら、元メールがまだ受信トレイにあるか確かめる（端末にためただけでは出さない）
+      if (shouldAskMailArchive({ mail }, value, result)) setAskingArchive(true);
     } catch (cause) {
       setDone(!value);
       setSkipped(wasSkipped);

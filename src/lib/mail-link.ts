@@ -62,11 +62,19 @@ function clip(text: string, max: number): string {
 
 /**
  * 完了にした直後に、元メールのアーカイブを確かめるか。
- * 完了を外したとき・対応しないにしたとき・紐づけが無い・すでにアーカイブ済み・オフラインでは出さない。
+ * 完了を外したとき・対応しないにしたとき・紐づけが無い・すでにアーカイブ済み・端末にためただけで
+ * まだ保存できていないときは出さない。
  */
-export function shouldAskMailArchive(task: Pick<TaskItem, "mail">, done: boolean, offline: boolean): boolean {
-  return done && !offline && Boolean(task.mail) && !task.mail?.archivedAt;
+export function shouldAskMailArchive(
+  task: Pick<TaskItem, "mail">,
+  done: boolean,
+  result: TaskToggleResult,
+): boolean {
+  return done && result === "saved" && Boolean(task.mail) && !task.mail?.archivedAt;
 }
+
+/** 完了の切り替えの結果。`queued` は端末にためた（オフライン中・先にためた操作がある）。 */
+export type TaskToggleResult = "saved" | "queued";
 
 /** 表示画面の「元のメール」行の2行目（差出人・受信日）。 */
 export function mailInfoCaption(mail: TaskMailInfo, timeZone: string): string {
