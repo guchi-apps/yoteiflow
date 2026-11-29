@@ -234,3 +234,53 @@ export type InternalUpdateEventRequest = {
   description?: string | null;
   tentative?: boolean;
 };
+
+// ── 活動記録（`/api/internal/activities/*`・issue #1792） ─────────────
+
+/** 記録中の項目。停止・開始時刻の修正では `title` と `startedAt` をそのまま前提条件として返す。 */
+export type InternalRunningActivity = {
+  title: string;
+  /** ISO 8601（秒まで）。`expectedStartedAt` へそのまま渡す */
+  startedAt: string;
+  /** 設定タイムゾーンでの YYYY-MM-DDTHH:mm */
+  startedAtLocal: string;
+};
+
+export type InternalActivityStateResponse = {
+  timeZone: string;
+  running: InternalRunningActivity | null;
+  presets: { id: string; name: string }[];
+  /** 活動記録の保存先カレンダーが指定されていて、過去の記録を一覧・修正できるか */
+  recordsAvailable: boolean;
+};
+
+/** 過去の記録（保存先カレンダーの時刻あり予定）。 */
+export type InternalActivityRecord = {
+  id: string;
+  calendarId: string;
+  title: string;
+  /** ISO 8601 */
+  start: string;
+  end: string;
+  /** 設定タイムゾーンでの YYYY-MM-DDTHH:mm */
+  startLocal: string;
+  endLocal: string;
+  minutes: number;
+};
+
+export type InternalActivityRecordsResponse = {
+  timeZone: string;
+  range: { from: string; to: string };
+  records: InternalActivityRecord[];
+};
+
+/** `PATCH /api/internal/activities/records/[eventId]`。送った項目だけを変える。 */
+export type InternalUpdateActivityRecordRequest = {
+  calendarId?: string;
+  /** 直す記録の現在の項目名。違えば何もせず409 */
+  expectedTitle?: string;
+  title?: string;
+  /** 設定タイムゾーンでの YYYY-MM-DDTHH:mm */
+  start?: string;
+  end?: string;
+};
