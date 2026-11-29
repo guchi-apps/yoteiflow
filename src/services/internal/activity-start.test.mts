@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { runInternalStart, type ActivityStartDeps, type ExpectedState } from "@/services/internal/activity-start";
+import {
+  insertRunningWith,
+  liveActivityChangeFor,
+  parseStartExpected,
+  runInternalStart,
+  stopExpectedWith,
+  type ActivityStartDeps,
+  type ExpectedState,
+} from "@/services/internal/activity-start";
 import {
   DuplicateOperationKeyError,
   STALE_PROCESSING_MS,
@@ -40,7 +48,7 @@ function memoryStore(): OperationStore {
 
 /** 記録中の行1件と、書き出した予定を持つ。`await` ごとに他の要求が割り込める。 */
 function world(initial: RunningActivityItem | null) {
-  const state = { running: initial, saved: [] as string[], failStop: false, failAfterInsert: false };
+  const state = { running: initial, saved: [] as string[], failStop: false, failAfterInsert: false, failInsert: false };
   const deps: ActivityStartDeps = {
     store: memoryStore(),
     now: () => NOW,
@@ -71,6 +79,7 @@ function world(initial: RunningActivityItem | null) {
     },
     async insertRunning(_userId, row) {
       await tick();
+      if (state.failInsert) throw new Error("db down");
       if (state.running) return false;
       state.running = { ...row, startedAt: row.startedAt.toISOString() };
       if (state.failAfterInsert) throw new Error("db response lost");
@@ -212,4 +221,115 @@ test("同じキーを別の内容に使い回せない", async () => {
   const { deps } = world(null);
   await start(deps, "key-a", "A", null);
   await assert.rejects(start(deps, "key-a", "B", null), /idempotency_key_reused/);
+});
+
+test("前の記録を締めた後の失敗は、締めた時間帯を返し、同じキーの再送でも同じ時間帯を返す", async () => {
+  const x = record("X");
+  const { state, deps } = world(x);
+  state.failInsert = true;
+  const first = await start(deps, "key-a", "A", expectedOf(x));
+  assert.equal(first.kind, "reconciliation_required");
+  const saved = first.kind === "reconciliation_required" ? first.saved : null;
+  assert.deepEqual(saved, { start: x.startedAt, end: NOW.toISOString() });
+  assert.deepEqual(state.saved, ["X"]);
+  assert.equal(state.running, null);
+
+  state.failInsert = false;
+  const replay = await start(deps, "key-a", "A", expectedOf(x));
+  assert.equal(replay.kind, "reconciliation_required");
+  assert.deepEqual(replay.kind === "reconciliation_required" && replay.saved, saved);
+  assert.equal(state.running, null); // 実行し直さない
+  assert.deepEqual(state.saved, ["X"]);
+});
+
+test("途中経過を残せなかったときも、締めた時間帯を返す", async () => {
+  const x = record("X");
+  const { state, deps } = world(x);
+  const update = deps.store.update;
+  deps.store.update = async (id, data) => {
+    if (data.result && typeof data.result === "object" && "progress" in data.result) throw new Error("db down");
+    return update(id, data);
+  };
+  const outcome = await start(deps, "key-a", "A", expectedOf(x));
+  assert.equal(outcome.kind === "reconciliation_required" && outcome.saved?.start, x.startedAt);
+  assert.equal(state.running, null);
+});
+
+test("ライブアクティビティへ伝える内容", () => {
+  const running = record("A");
+  const saved = { start: "s", end: "e" };
+  const done = (status: "started" | "already_running" | "record_changed", s: typeof saved | null, replayed = false) =>
+    ({ kind: "done", replayed, result: { status, running, saved: s } }) as const;
+  assert.equal(liveActivityChangeFor(done("started", saved)), "started");
+  assert.equal(liveActivityChangeFor(done("started", null, true)), null);
+  assert.equal(liveActivityChangeFor(done("record_changed", saved)), "sync");
+  assert.equal(liveActivityChangeFor(done("already_running", saved)), "sync");
+  assert.equal(liveActivityChangeFor(done("record_changed", saved, true)), null);
+  assert.equal(liveActivityChangeFor(done("record_changed", null)), null);
+  assert.equal(liveActivityChangeFor(done("already_running", null)), null);
+  assert.equal(liveActivityChangeFor({ kind: "reconciliation_required", saved: null }), "sync");
+  assert.equal(liveActivityChangeFor({ kind: "in_progress", retryAfterSeconds: 5 }), null);
+});
+
+test("前提の状態の読み取り: 両方 null だけが「何も無い」", () => {
+  assert.equal(parseStartExpected({ expectedTitle: null, expectedStartedAt: null }), null);
+  assert.deepEqual(parseStartExpected({ expectedTitle: "X", expectedStartedAt: "2026-11-29T09:00:00.000Z" }), {
+    title: "X",
+    startedAt: new Date("2026-11-29T09:00:00.000Z"),
+  });
+  for (const body of [
+    {},
+    { expectedTitle: null },
+    { expectedStartedAt: null },
+    { expectedTitle: "X", expectedStartedAt: null },
+    { expectedTitle: null, expectedStartedAt: "2026-11-29T09:00:00.000Z" },
+    { expectedTitle: "X" },
+    { expectedTitle: "X", expectedStartedAt: "" },
+    { expectedTitle: "X", expectedStartedAt: "not a date" },
+    { expectedTitle: "X", expectedStartedAt: 1 },
+    { expectedTitle: 1, expectedStartedAt: "2026-11-29T09:00:00.000Z" },
+  ]) {
+    assert.equal(parseStartExpected(body), "invalid", JSON.stringify(body));
+  }
+});
+
+test("stopExpected: 保存できた時間帯だけを返し、置き換わった・無いときは null", async () => {
+  class Changed extends Error {}
+  const range = { start: "s", end: "e" };
+  const expected = { title: "X", startedAt: NOW };
+  const isChanged = (error: unknown) => error instanceof Changed;
+
+  assert.deepEqual(await stopExpectedWith(async () => ({ status: "saved", range }), isChanged)("u", NOW, expected), range);
+  assert.equal(await stopExpectedWith(async () => ({ status: "not_running" }), isChanged)("u", NOW, expected), null);
+  assert.equal(
+    await stopExpectedWith(async () => {
+      throw new Changed();
+    }, isChanged)("u", NOW, expected),
+    null,
+  );
+  await assert.rejects(
+    stopExpectedWith(async () => {
+      throw new Error("google down");
+    }, isChanged)("u", NOW, expected),
+    /google down/,
+  );
+});
+
+test("insertRunning: 一意制約だけを「すでにある」とみなす", async () => {
+  const row = { title: "A", calendarId: "cal", startedAt: NOW };
+  const created: unknown[] = [];
+  assert.equal(await insertRunningWith(async (data) => created.push(data))("u", row), true);
+  assert.deepEqual(created, [{ userId: "u", ...row }]);
+  assert.equal(
+    await insertRunningWith(async () => {
+      throw Object.assign(new Error("unique"), { code: "P2002" });
+    })("u", row),
+    false,
+  );
+  await assert.rejects(
+    insertRunningWith(async () => {
+      throw Object.assign(new Error("other"), { code: "P1001" });
+    })("u", row),
+    /other/,
+  );
 });

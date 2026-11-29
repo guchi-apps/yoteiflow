@@ -211,6 +211,10 @@ export async function stopRunningActivity(
     throw new ActivityCalendarNotFoundError(target.reason);
   }
 
+  // 予定のタイムゾーンは確保より前に読む。確保（行の削除）の後で読み取りに失敗すると、
+  // 予定も作られず行も戻らないまま記録していた時間が失われる（issue #1800）。
+  const uiSetting = await db.uiSetting.findUnique({ where: { userId } });
+
   // ここまでは読み取っただけで、行そのものには触れていない。ここから先だけを
   // 「確保できたときにしか進まない」区間にする。
   const claimed = await db.runningActivity.deleteMany({
@@ -231,8 +235,6 @@ export async function stopRunningActivity(
   const end = new Date(
     Math.max(requestedEnd.getTime(), start.getTime() + MIN_ACTIVITY_MINUTES * 60_000),
   );
-
-  const uiSetting = await db.uiSetting.findUnique({ where: { userId } });
 
   try {
     await createEvent(target.account, running.calendarId, {
