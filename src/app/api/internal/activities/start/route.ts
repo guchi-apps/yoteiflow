@@ -1,12 +1,7 @@
 import { after } from "next/server";
 
 import { activityConflictResponse } from "@/app/api/activities/shared";
-import {
-  json,
-  readJson,
-  requireExpected,
-  resolveActivityContext,
-} from "@/app/api/internal/activities/shared";
+import { json, readJson, resolveActivityContext } from "@/app/api/internal/activities/shared";
 import { externalApiError } from "@/lib/api-error";
 import { db } from "@/lib/db";
 import { requireInternalEventsApiKey } from "@/lib/internal-auth";
@@ -20,7 +15,14 @@ import {
   ActivityRecordChangedError,
 } from "@/services/activity/running";
 import { parseLocalDateTime, toInternalRunning } from "@/services/internal/activities";
-import { runInternalStart, type ActivityStartDeps } from "@/services/internal/activity-start";
+import {
+  insertRunningWith,
+  liveActivityChangeFor,
+  parseStartExpected,
+  runInternalStart,
+  stopExpectedWith,
+  type ActivityStartDeps,
+} from "@/services/internal/activity-start";
 import { assertIdempotencyKey } from "@/services/internal/task-operations";
 import { operationStore, requestHash } from "@/services/internal/tasks";
 import { notifyLiveActivity } from "@/services/live-activity/notify";
@@ -43,29 +45,27 @@ const deps: ActivityStartDeps = {
     if (!calendarId) throw new ActivityCalendarNotFoundError();
     return calendarId;
   },
-  async stopExpected(userId, endedAt, expected) {
-    try {
-      const result = await stopRunningActivity(userId, endedAt, {
+  stopExpected: stopExpectedWith(
+    (userId, endedAt, expected) =>
+      stopRunningActivity(userId, endedAt, {
         expected,
         earlierThanStartMessage:
           "開始時刻が、記録中の項目の開始より前です。記録中のものを先に停止するか、それより後の時刻を指定してください。",
-      });
-      return result.status === "saved" ? result.range : null;
-    } catch (error) {
-      if (error instanceof ActivityRecordChangedError) return null;
-      throw error;
-    }
-  },
-  async insertRunning(userId, row) {
-    try {
-      await db.runningActivity.create({ data: { userId, ...row } });
-      return true;
-    } catch (error) {
-      if (typeof error === "object" && error && "code" in error && error.code === "P2002") return false;
-      throw error;
-    }
-  },
+      }),
+    (error) => error instanceof ActivityRecordChangedError,
+  ),
+  insertRunning: insertRunningWith((data) => db.runningActivity.create({ data })),
 };
+
+/** 記録中の状態を読み直して、ライブアクティビティを合わせる。 */
+async function syncLiveActivity(userId: string): Promise<void> {
+  const running = await getRunningActivity(userId).catch(() => undefined);
+  if (running === undefined) return;
+  await notifyLiveActivity(
+    userId,
+    running ? { type: "started", running, switched: true } : { type: "stopped" },
+  );
+}
 
 /**
  * サーバー間（AIDE）から記録を始める（issue #1792）。別の項目を記録中なら、画面と同じく
@@ -89,17 +89,13 @@ export async function POST(request: Request) {
   const body = await readJson<Body>(request);
   if (!body) return json({ error: "invalid_json_body" }, 400);
 
-  const idle = body.expectedTitle === null && body.expectedStartedAt === null;
-  const expectedRunning = idle ? null : requireExpected(body);
-  if (!idle && !expectedRunning) {
+  const expected = parseStartExpected(body);
+  if (expected === "invalid") {
     return json(
       { error: "expectedStartedAt and expectedTitle are required (both null when nothing is running)" },
       400,
     );
   }
-  const expected = expectedRunning
-    ? { title: expectedRunning.title!, startedAt: expectedRunning.startedAt }
-    : null;
 
   const context = await resolveActivityContext(request);
   if (context instanceof Response) return context;
@@ -144,6 +140,9 @@ export async function POST(request: Request) {
       { title, startedAt },
       expected,
     );
+    const change = liveActivityChangeFor(outcome);
+    if (change === "sync") after(() => syncLiveActivity(userId));
+
     if (outcome.kind === "in_progress") {
       return json(
         { error: "operation_in_progress", retryAfterSeconds: outcome.retryAfterSeconds },
@@ -152,14 +151,20 @@ export async function POST(request: Request) {
     }
 
     if (outcome.kind === "reconciliation_required") {
+      if (outcome.cause !== undefined) {
+        console.error("[dayspan] internal activity start failed after stopping the previous record:", outcome.cause);
+      }
       return json(
         {
           error: "result_unknown",
           executed: "unknown",
           retryWithSameKey: false,
           reconciliationRequired: true,
-          message:
-            "前の要求が途中で止まり、開始できたか分かりません。実行し直していません。記録中の状態を確かめてください。",
+          // 前の記録を締めて予定にできていた時間帯。分からなければ null
+          saved: outcome.saved,
+          message: outcome.saved
+            ? "前の記録は予定にしましたが、新しい記録を始められたか分かりません。実行し直していません。記録中の状態を確かめてください。"
+            : "前の要求が途中で止まり、開始できたか分かりません。実行し直していません。記録中の状態を確かめてください。",
         },
         502,
       );
@@ -180,7 +185,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (result.status === "started" && !replayed) {
+    if (change === "started" && result.status === "started") {
       const started = result.running;
       after(() =>
         notifyLiveActivity(userId, {
