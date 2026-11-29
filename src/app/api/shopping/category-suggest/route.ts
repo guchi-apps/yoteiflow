@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 
 import { MAX_CATEGORIES, suggestShoppingCategory } from "@/lib/ai-shopping-category";
 import { requireUserId } from "@/lib/auth-user";
-import { hasTypeSafeApiKey } from "@/lib/typesafe-system-one";
+import { llmFor } from "@/lib/llm/catalog";
+import { isLlmConfigured } from "@/lib/llm/client";
 
 /**
  * アイテム名から買い物のカテゴリをJevに選ばせる。
@@ -14,9 +15,10 @@ export async function POST(request: Request) {
   const userId = await requireUserId();
   if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  if (!(await hasTypeSafeApiKey())) {
+  if (!(await isLlmConfigured("shopping-category-suggest"))) {
+    const { credentialName } = llmFor("shopping-category-suggest").provider;
     return NextResponse.json(
-      { error: "not_configured", message: "カテゴリの自動判定が設定されていません（TYPESAFE_API_KEY が未設定です）。" },
+      { error: "not_configured", message: `カテゴリの自動判定が設定されていません（${credentialName} が未設定です）。` },
       { status: 503 },
     );
   }

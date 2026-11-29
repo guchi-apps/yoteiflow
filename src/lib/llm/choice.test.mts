@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test, { afterEach, beforeEach } from "node:test";
 
-import { setAiUsageRecorder } from "@/lib/anthropic-messages";
 import { suggestShoppingCategory } from "@/lib/ai-shopping-category";
 import type { AiUsageRecord } from "@/lib/ai-usage";
+import { setAiUsageRecorder } from "@/lib/llm/usage";
 
 const input = { name: "牛乳", categories: ["食品", "日用品", "飲料"] };
 const NONE = "（どれにも当てはまらない）";

@@ -8,8 +8,8 @@
 // DBに触れる部分は `ai-usage-log.ts`。ここはDB・Next.jsを持ち込まず、`node --test` で単体に動かせる。
 
 /**
- * Anthropic API を呼ぶ機能の識別子。`AiUsageLog.feature` に保存する。
- * 新しい呼び出し箇所を足したら、ここと `AI_FEATURE_LABELS` の両方へ足す。
+ * LLMを呼ぶ機能の識別子。`AiUsageLog.feature` に保存する。
+ * 新しい呼び出し箇所を足したら、ここ・`AI_FEATURE_LABELS`・`llm/catalog.ts` の既定モデルへ足す。
  */
 export const AI_FEATURES = ["place-suggest", "travel-estimate", "shopping-category-suggest", "task-tag-suggest"] as const;
 

@@ -498,7 +498,7 @@ DaySpanのAI利用（どの機能が、どのモデルで、どれだけ使っ�
 
 ### 何を記録するか
 
-Anthropic API を呼ぶ箇所は `src/lib/anthropic-messages.ts` の `requestAnthropicMessage` 1つに集約されている。
+LLMの呼び出しは `src/lib/llm/client.ts`（`generateText`・`askChoice`）に集約されている（提供元・モデルは [llm.md](llm.md)）。
 **成功した応答1件につき1行**を `AiUsageLog` へ書く（`src/lib/ai-usage-log.ts` の `saveAiUsage`）。
 
 | 列 | 内容 |
@@ -514,16 +514,17 @@ Anthropic API を呼ぶ箇所は `src/lib/anthropic-messages.ts` の `requestAnt
 | 識別子 | ops-dashboard に出す名前 | 呼び出し元 |
 | --- | --- | --- |
 | `place-suggest` | 場所の候補の提案 | `suggestPlaces`（`src/lib/ai-place-suggest.ts`。docs/spec.md §9） |
-| `travel-estimate` | 移動の所要時間の見積もり | `estimateTravel`（`src/lib/ai-travel-estimate.ts`。docs/spec.md §29） |
+| `shopping-category-suggest` | 買い物のカテゴリの判定 | `suggestShoppingCategory`（`src/lib/ai-shopping-category.ts`。docs/spec.md §36） |
+| `task-tag-suggest` | タスクのタグの判定 | `suggestTaskTag`（`src/lib/ai-task-tag.ts`。docs/spec.md §36） |
+| `travel-estimate` | Googleマップ経路の解析 | 呼び出し元は無い（過去の行の表示名として残す） |
 
 - **記録するのは回数とトークン数だけ。** プロンプト本文・応答・入力した場所名・ユーザーは持たない（`userId` も無い。アプリ全体の使用量）
 - **失敗した呼び出しは数えない。** HTTPエラー・通信不達には `usage` が無く、課金もされない前提のため。
   応答は返ったが解析に失敗した（JSONが壊れていた・テキストが無かった）呼び出しは、トークンを使っているので数える
 - **記録に失敗しても、AIの結果は返す。** すでに課金された結果を、記録できなかっただけで捨てない。
   失敗はサーバーログに `[dayspan] AI usage log failed:` で出る（このとき使用量が実際より少なく出る）
-- 呼び出し箇所を足すときは `src/lib/ai-usage.ts` の `AI_FEATURES` と `AI_FEATURE_LABELS` に足し、
-  `requestAnthropicMessage` の `feature` を必ず指定する（型で漏れない）
-- 行は消していない。1回の呼び出しが1行で、量は多くない（AIを呼ぶのはどちらもボタン操作だけ）
+- 呼び出し箇所を足す手順は [llm.md](llm.md)
+- 行は消していない。1回の呼び出しが1行で、量は多くない
 
 ### レスポンス
 
@@ -561,7 +562,7 @@ curl -s -H "Authorization: Bearer $OPS_API_TOKEN" "http://127.0.0.1:3113/api/int
 curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:3113/api/internal/ai-usage"
 ```
 
-テストは `src/lib/ai-usage.test.mts`（集計・応答の形）、`src/lib/anthropic-messages.test.mts`
+テストは `src/lib/ai-usage.test.mts`（集計・応答の形）、`src/lib/llm/client.test.mts`・`choice.test.mts`
 （記録・失敗時の扱い）、`src/lib/ops-api-auth.test.mts`（認証）。**テストは記録先を
 `setAiUsageRecorder` で差し替える**。差し替え忘れると `fetch` をスタブしたテストが開発DBへ行を書く。
 
