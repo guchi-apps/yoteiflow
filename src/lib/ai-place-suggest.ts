@@ -1,14 +1,10 @@
-// 予定の「場所」欄の入力候補をClaudeに出させる（docs/spec.md §9）。
+// 予定の「場所」欄の入力候補をAIに出させる（docs/spec.md §9）。
 //
-// portfolio の ai-project-summary.ts と同じく、`CLAUDE_CODE_OAUTH_TOKEN`（user:inferenceスコープ）で
-// /v1/messages を直接呼ぶ。新しい依存を増やさずに済ませるため、SDKは使わない。
 // 呼び出しごとにプラン枠を消費するため、呼び出し元は候補が無いときのボタン操作に限る。
-// 呼び出しの共通部分と使用量の記録は anthropic-messages.ts（issue #680）。
+// 使うモデルは llm/catalog.ts、呼び出しと使用量の記録は llm/client.ts（issue #1796）。
 
-import { requestAnthropicMessage } from "@/lib/anthropic-messages";
-
-/** 生成に使うモデル。プラン枠の消費を抑えるため軽量なモデルを使う。 */
-const MODEL = "claude-haiku-4-5";
+import { llmFor } from "@/lib/llm/catalog";
+import { generateText } from "@/lib/llm/client";
 
 /** 1回の呼び出しで出させる候補の最大件数 */
 const MAX_SUGGESTIONS = 5;
@@ -64,32 +60,28 @@ function extractJsonText(text: string): string {
   return fenced ? fenced[1].trim() : trimmed;
 }
 
-export async function suggestPlaces(
-  token: string,
-  input: PlaceSuggestInput,
-): Promise<PlaceSuggestion[]> {
-  const { text } = await requestAnthropicMessage({
+export async function suggestPlaces(input: PlaceSuggestInput): Promise<PlaceSuggestion[]> {
+  const { family } = llmFor("place-suggest").model;
+  const { text } = await generateText({
     feature: "place-suggest",
-    token,
-    model: MODEL,
     maxTokens: 1024,
     prompt: buildPlaceSuggestPrompt(input),
-    failureMessage: "Claudeでの場所の提案に失敗しました",
+    failureMessage: `${family}での場所の提案に失敗しました`,
   });
   if (!text) {
-    throw new Error("Claudeの応答からテキストを取得できませんでした");
+    throw new Error(`${family}の応答からテキストを取得できませんでした`);
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(extractJsonText(text));
   } catch {
-    throw new Error("Claudeの応答をJSONとして解析できませんでした");
+    throw new Error(`${family}の応答をJSONとして解析できませんでした`);
   }
 
   const places = (parsed as { places?: unknown })?.places;
   if (!Array.isArray(places)) {
-    throw new Error("Claudeの応答の形式が不正です");
+    throw new Error(`${family}の応答の形式が不正です`);
   }
 
   return places

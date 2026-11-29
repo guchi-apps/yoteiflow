@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { suggestPlaces, type PlaceSuggestInput } from "@/lib/ai-place-suggest";
 import { requireUserId } from "@/lib/auth-user";
 import { db } from "@/lib/db";
+import { llmFor } from "@/lib/llm/catalog";
+import { isLlmConfigured } from "@/lib/llm/client";
 import { loadPlaces } from "@/services/notion/places";
 
 /**
@@ -14,10 +16,10 @@ export async function POST(request: Request) {
   const userId = await requireUserId();
   if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  const token = process.env.CLAUDE_CODE_OAUTH_TOKEN;
-  if (!token) {
+  if (!(await isLlmConfigured("place-suggest"))) {
+    const { credentialName } = llmFor("place-suggest").provider;
     return NextResponse.json(
-      { error: "not_configured", message: "AIの提案が設定されていません（CLAUDE_CODE_OAUTH_TOKEN が未設定です）。" },
+      { error: "not_configured", message: `AIの提案が設定されていません（${credentialName} が未設定です）。` },
       { status: 503 },
     );
   }
@@ -36,11 +38,11 @@ export async function POST(request: Request) {
   const input: PlaceSuggestInput = { query, eventTitle: body.eventTitle ?? null, knownPlaces };
 
   try {
-    const places = await suggestPlaces(token, input);
+    const places = await suggestPlaces(input);
     return NextResponse.json({ places });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    console.error("[dayspan] claude place suggestion failed:", detail);
+    console.error("[dayspan] ai place suggestion failed:", detail);
     return NextResponse.json({ error: "ai_request_failed", message: detail }, { status: 502 });
   }
 }

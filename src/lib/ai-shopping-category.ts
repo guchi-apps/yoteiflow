@@ -1,6 +1,7 @@
 // 買い物リストのアイテム名からカテゴリをJevで判定する（issue #725・docs/spec.md §36）。
 
-import { askChoice, type ChoiceQuestion } from "@/lib/typesafe-system-one";
+import { askChoice } from "@/lib/llm/client";
+import type { ChoiceQuestion } from "@/lib/llm/types";
 
 /** Jevは必ずどれかを選ぶため、どれにも当てはまらないときの逃げ道を選択肢へ加える。 */
 export const NO_MATCH_LABEL = "（どれにも当てはまらない）";

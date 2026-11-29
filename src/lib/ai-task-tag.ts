@@ -1,6 +1,7 @@
 // タスクのタイトルから既存のタグをJevで選ぶ（issue #1666・docs/spec.md §36。買い物のカテゴリ判定 #725 と同形）。
 
-import { askChoice, type ChoiceQuestion } from "@/lib/typesafe-system-one";
+import { askChoice } from "@/lib/llm/client";
+import type { ChoiceQuestion } from "@/lib/llm/types";
 
 /** Jevは必ずどれかを選ぶため、どれにも当てはまらないときの逃げ道を選択肢へ加える。 */
 export const NO_MATCH_LABEL = "（どれにも当てはまらない）";

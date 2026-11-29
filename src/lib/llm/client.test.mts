@@ -2,16 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AiUsageRecord } from "@/lib/ai-usage";
-import { requestAnthropicMessage, setAiUsageRecorder } from "@/lib/anthropic-messages";
+import { generateText, isLlmConfigured } from "@/lib/llm/client";
+import { setAiUsageRecorder } from "@/lib/llm/usage";
 
 const REQUEST = {
   feature: "place-suggest",
-  token: "token",
-  model: "claude-haiku-4-5",
   maxTokens: 1024,
   prompt: "秘密のプロンプト本文",
   failureMessage: "失敗しました",
 } as const;
+
+let sent: { url: string; init?: RequestInit } | null = null;
 
 /** `fetch` と記録先を差し替えて `fn` を動かす。差し替え忘れると開発DBへ行を書くため、必ずここを通す。 */
 async function withStubs(
@@ -28,7 +29,12 @@ async function withStubs(
         records.push(record);
       }),
   );
-  globalThis.fetch = (async () => respond()) as typeof fetch;
+  const originalToken = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+  process.env.CLAUDE_CODE_OAUTH_TOKEN = "token";
+  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    sent = { url: String(url), init };
+    return respond();
+  }) as typeof fetch;
   console.error = () => {};
   try {
     await fn(records);
@@ -36,6 +42,8 @@ async function withStubs(
     globalThis.fetch = originalFetch;
     console.error = originalError;
     setAiUsageRecorder(previous);
+    if (originalToken === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
+    else process.env.CLAUDE_CODE_OAUTH_TOKEN = originalToken;
   }
 }
 
@@ -50,9 +58,9 @@ const okBody = (extra: Record<string, unknown> = {}) =>
     { status: 200 },
   );
 
-test("requestAnthropicMessage: 成功した応答を機能・モデル・トークン数で1行記録し、テキストを返す", async () => {
+test("generateText: 成功した応答を機能・モデル・トークン数で1行記録し、テキストを返す", async () => {
   await withStubs(okBody, async (records) => {
-    const { text } = await requestAnthropicMessage(REQUEST);
+    const { text } = await generateText(REQUEST);
     assert.equal(text, '{"places": []}');
     assert.deepEqual(records, [
       {
@@ -68,19 +76,19 @@ test("requestAnthropicMessage: 成功した応答を機能・モデル・トー�
   });
 });
 
-test("requestAnthropicMessage: 応答にモデルIDが無ければ要求したIDを記録する", async () => {
+test("generateText: 応答にモデルIDが無ければ要求したIDを記録する", async () => {
   await withStubs(
     () => okBody({ model: undefined }),
     async (records) => {
-      await requestAnthropicMessage(REQUEST);
+      await generateText(REQUEST);
       assert.equal(records[0].model, "claude-haiku-4-5");
     },
   );
 });
 
-test("requestAnthropicMessage: 記録するのはトークン数だけで、プロンプトも応答本文も持たない", async () => {
+test("generateText: 記録するのはトークン数だけで、プロンプトも応答本文も持たない", async () => {
   await withStubs(okBody, async (records) => {
-    await requestAnthropicMessage(REQUEST);
+    await generateText(REQUEST);
     assert.deepEqual(Object.keys(records[0]).sort(), [
       "cacheReadTokens",
       "cacheWriteTokens",
@@ -93,31 +101,31 @@ test("requestAnthropicMessage: 記録するのはトークン数だけで、プ�
   });
 });
 
-test("requestAnthropicMessage: HTTPエラーは数えずに投げる（usageが無く課金もされない）", async () => {
+test("generateText: HTTPエラーは数えずに投げる（usageが無く課金もされない）", async () => {
   await withStubs(
     () => new Response("overloaded", { status: 529 }),
     async (records) => {
-      await assert.rejects(requestAnthropicMessage(REQUEST), /失敗しました \(529\)/);
+      await assert.rejects(generateText(REQUEST), /失敗しました \(529\)/);
       assert.deepEqual(records, []);
     },
   );
 });
 
-test("requestAnthropicMessage: 通信が届かなかった呼び出しも数えない", async () => {
+test("generateText: 通信が届かなかった呼び出しも数えない", async () => {
   await withStubs(
     () => Promise.reject(new TypeError("fetch failed")),
     async (records) => {
-      await assert.rejects(requestAnthropicMessage(REQUEST), /fetch failed/);
+      await assert.rejects(generateText(REQUEST), /fetch failed/);
       assert.deepEqual(records, []);
     },
   );
 });
 
-test("requestAnthropicMessage: 記録に失敗してもAIの結果は返す", async () => {
+test("generateText: 記録に失敗してもAIの結果は返す", async () => {
   await withStubs(
     okBody,
     async () => {
-      const { text } = await requestAnthropicMessage(REQUEST);
+      const { text } = await generateText(REQUEST);
       assert.equal(text, '{"places": []}');
     },
     async () => {
@@ -126,13 +134,33 @@ test("requestAnthropicMessage: 記録に失敗してもAIの結果は返す", as
   );
 });
 
-test("requestAnthropicMessage: テキストの無い応答もトークンは使っているので数える", async () => {
+test("generateText: テキストの無い応答もトークンは使っているので数える", async () => {
   await withStubs(
     () => okBody({ content: [] }),
     async (records) => {
-      const { text } = await requestAnthropicMessage(REQUEST);
+      const { text } = await generateText(REQUEST);
       assert.equal(text, undefined);
       assert.equal(records.length, 1);
     },
   );
+});
+
+test("generateText: 機能の既定モデルと認証値で呼ぶ", async () => {
+  await withStubs(okBody, async () => {
+    await generateText(REQUEST);
+    assert.equal(sent?.url, "https://api.anthropic.com/v1/messages");
+    assert.equal(new Headers(sent?.init?.headers).get("authorization"), "Bearer token");
+    assert.equal(JSON.parse(String(sent?.init?.body)).model, "claude-haiku-4-5");
+  });
+});
+
+test("generateText: 認証値が無ければ呼ばずに投げる", async () => {
+  await withStubs(okBody, async (records) => {
+    delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
+    sent = null;
+    assert.equal(await isLlmConfigured("place-suggest"), false);
+    await assert.rejects(generateText(REQUEST), /CLAUDE_CODE_OAUTH_TOKEN が未設定です/);
+    assert.equal(sent, null);
+    assert.deepEqual(records, []);
+  });
 });

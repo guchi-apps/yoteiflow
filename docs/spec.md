@@ -3466,7 +3466,7 @@ Notionへ回らせない（タスクのタグ・場所の登録と同じ理由�
 
 アイテム名の入力が終わったとき（欄からフォーカスが外れたとき）に、カテゴリをTypeSafeの
 **Jev**（System Oneモデル）に選ばせる。Jevは文章を書かず、渡した選択肢から1つと確率だけを返す
-（`POST https://api.typesafe.ai/v1/systemone`・`src/lib/typesafe-system-one.ts`）。候補に無い答えが
+（`POST https://api.typesafe.ai/v1/systemone`・`src/lib/llm/providers/typesafe.ts`）。候補に無い答えが
 構造上返らないため、分類に向く。issue-deck（#3189）で先に使っている。
 
 - **打鍵ごとには呼ばない。** 呼ぶのは名前が空でなく、カテゴリが**未選択**で、前回判定した名前と
@@ -4073,14 +4073,14 @@ PCで使うとき、日付の前後移動・表示形式の切り替え・今日
 
 ## 43. AIの使用量の記録とops-dashboardへの提供
 
-ops-dashboard の「アプリ別のAI利用」（guchi-apps/ops-dashboard#325）に、DaySpanが呼ぶAnthropic APIの
+ops-dashboard の「アプリ別のAI利用」（guchi-apps/ops-dashboard#325）に、DaySpanが呼ぶLLMの
 使用量（どの機能が、どのモデルで、どれだけ使ったか）を出す（issue #680）。連携の向きは
 **ops-dashboard のサーバーがDaySpanを読みにくる**形で、DaySpanからは送りつけない。
 
 ### 何を数えるか
 
-Anthropic APIを呼ぶのは「場所の候補の提案」（§9）と「移動の所要時間の見積もり」（§29）の2つで、
-どちらも `src/lib/anthropic-messages.ts` の `requestAnthropicMessage` を通る。成功した応答1件につき1行を
+LLMを呼ぶのは「場所の候補の提案」（§9・Claude）と「買い物のカテゴリ・タスクのタグの判定」（§36・Jev）で、
+どれも `src/lib/llm/client.ts` を通る（提供元・モデルの足し方は `docs/llm.md`）。成功した応答1件につき1行を
 `AiUsageLog` へ書く。記録するのは機能・モデルID・トークン数（入力・出力・キャッシュ読み出し・
 キャッシュ書き込み）・時刻だけで、プロンプト本文・応答・入力した場所名は持たない。
 
