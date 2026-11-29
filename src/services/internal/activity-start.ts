@@ -1,0 +1,134 @@
+import {
+  claimOperation,
+  IN_PROGRESS_RETRY_SECONDS,
+  OPERATION_STATES,
+  type OperationIdentity,
+  type OperationStore,
+} from "@/services/internal/task-operations";
+import type { ActivitySavedRange, RunningActivityItem } from "@/types/activity";
+
+/**
+ * 内部APIの記録の開始（`POST /api/internal/activities/start`・issue #1799）。
+ *
+ * 開始は「別の項目を記録中なら締めて切り替える」ため、再送がそのまま実行されると利用者が
+ * 続けている記録を終わらせる。2つの条件で防ぐ。
+ *
+ * - 冪等キー: 同じ要求の再送・同時到着は1回しか実行せず、2回目以降は最初の結果を返す
+ *   （記録は `InternalTaskOperation` を流用する。マイグレーション無し）
+ * - 前提の状態（`expected`）: 呼び出し元が確かめた「いまの記録」と違えば何もしない。締めるのは
+ *   その行だけで、置くのは行が無いときだけにするため、判定と更新の間に割り込まれても
+ *   別の記録を上書きしない
+ *
+ * DBとGoogleは差し込む。`node --test` で同時実行と再送をメモリ上で再現して確かめるため。
+ */
+
+export const ACTIVITY_START_OPERATION = "activity-start";
+
+/** 呼び出し元が確かめた記録中の状態。`null` は「何も記録していない」。 */
+export type ExpectedState = { title: string; startedAt: Date } | null;
+
+export type InternalStartResult =
+  | { status: "started" | "already_running"; running: RunningActivityItem; saved: ActivitySavedRange | null }
+  /** 前提と違う。`saved` が非nullなのは、前の記録を締めた直後に他の操作が割り込んだときだけ */
+  | { status: "record_changed"; running: RunningActivityItem | null; saved: ActivitySavedRange | null };
+
+export type ActivityStartDeps = {
+  store: OperationStore;
+  now: () => Date;
+  getRunning: (userId: string) => Promise<RunningActivityItem | null>;
+  /** 指定が無ければ現在時刻。未来は例外 */
+  resolveStartedAt: (at: Date | undefined, now: Date) => Date;
+  /** 保存先が決まらなければ例外 */
+  resolveCalendarId: (userId: string) => Promise<string>;
+  /** `expected` の記録だけを締める。もう無い・置き換わっていれば null */
+  stopExpected: (
+    userId: string,
+    endedAt: Date,
+    expected: NonNullable<ExpectedState>,
+  ) => Promise<ActivitySavedRange | null>;
+  /** 記録中の行が無いときだけ置く。すでにあれば false */
+  insertRunning: (
+    userId: string,
+    row: { title: string; calendarId: string; startedAt: Date },
+  ) => Promise<boolean>;
+};
+
+function matches(running: RunningActivityItem | null, expected: ExpectedState): boolean {
+  if (!running || !expected) return !running && !expected;
+  return (
+    running.title === expected.title &&
+    new Date(running.startedAt).getTime() === expected.startedAt.getTime()
+  );
+}
+
+async function transition(
+  deps: ActivityStartDeps,
+  userId: string,
+  input: { title: string; startedAt?: Date },
+  expected: ExpectedState,
+): Promise<InternalStartResult> {
+  const current = await deps.getRunning(userId);
+  // 同じ項目を記録中なら、締めて始め直さない（記録が細切れになる）。
+  if (current?.title === input.title) return { status: "already_running", running: current, saved: null };
+  if (!matches(current, expected)) return { status: "record_changed", running: current, saved: null };
+
+  const startedAt = deps.resolveStartedAt(input.startedAt, deps.now());
+  // 締める前に決める。締めた後で決まらないと分かると、止まっただけになる。
+  const calendarId = await deps.resolveCalendarId(userId);
+
+  let saved: ActivitySavedRange | null = null;
+  if (expected) {
+    saved = await deps.stopExpected(userId, startedAt, expected);
+    if (!saved) return { status: "record_changed", running: await deps.getRunning(userId), saved: null };
+  }
+
+  if (await deps.insertRunning(userId, { title: input.title, calendarId, startedAt })) {
+    return {
+      status: "started",
+      running: { title: input.title, calendarId, startedAt: startedAt.toISOString() },
+      saved,
+    };
+  }
+
+  const latest = await deps.getRunning(userId);
+  return latest?.title === input.title
+    ? { status: "already_running", running: latest, saved }
+    : { status: "record_changed", running: latest, saved };
+}
+
+export type InternalStartOutcome =
+  | { kind: "done"; result: InternalStartResult; replayed: boolean }
+  | { kind: "in_progress"; retryAfterSeconds: number };
+
+/**
+ * 冪等キーを確保してから開始する。判定まで進んだ結果（`record_changed` を含む）は保存し、
+ * 同じキーでは二度と実行しない。例外で抜けた場合だけ、同じキーで再試行できる。
+ */
+export async function runInternalStart(
+  deps: ActivityStartDeps,
+  identity: Pick<OperationIdentity, "userId" | "idempotencyKey" | "requestHash">,
+  input: { title: string; startedAt?: Date },
+  expected: ExpectedState,
+): Promise<InternalStartOutcome> {
+  const claim = await claimOperation(
+    deps.store,
+    { ...identity, operation: ACTIVITY_START_OPERATION, taskId: null },
+    deps.now(),
+  );
+  if (claim.kind === "in_progress") return { kind: "in_progress", retryAfterSeconds: IN_PROGRESS_RETRY_SECONDS };
+  if (claim.kind === "succeeded") {
+    return { kind: "done", result: claim.result as InternalStartResult, replayed: true };
+  }
+
+  let result: InternalStartResult;
+  try {
+    result = await transition(deps, identity.userId, input, expected);
+  } catch (error) {
+    // 再試行しても、前提の状態の照合があるため別の記録は終わらせない。
+    await deps.store.update(claim.record.id, { state: OPERATION_STATES.notExecuted, result: null });
+    throw error;
+  }
+
+  await deps.store.update(claim.record.id, { state: OPERATION_STATES.succeeded, result });
+  return { kind: "done", result, replayed: false };
+}
