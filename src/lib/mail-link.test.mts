@@ -42,12 +42,12 @@ test("形の違う sourceMail は断る", () => {
 const mail = { subject: "件名", from: "差出人", receivedAt: null, archivedAt: null };
 
 test("完了にしたときだけ、未アーカイブの元メールを確かめる", () => {
-  assert.equal(shouldAskMailArchive({ mail }, true, "saved"), true);
-  assert.equal(shouldAskMailArchive({ mail }, false, "saved"), false, "完了を外したとき");
-  assert.equal(shouldAskMailArchive({ mail }, true, "queued"), false, "端末にためた");
-  assert.equal(shouldAskMailArchive({ mail: null }, true, "saved"), false, "紐づけ無し");
-  assert.equal(shouldAskMailArchive({}, true, "saved"), false, "古い保存済みの応答");
-  assert.equal(shouldAskMailArchive({ mail: { ...mail, archivedAt: "2026-11-29T00:00:00.000Z" } }, true, "saved"), false, "アーカイブ済み");
+  assert.equal(shouldAskMailArchive({ mail }, true, false), true);
+  assert.equal(shouldAskMailArchive({ mail }, false, false), false, "完了を外したとき");
+  assert.equal(shouldAskMailArchive({ mail }, true, true), false, "オフライン");
+  assert.equal(shouldAskMailArchive({ mail: null }, true, false), false, "紐づけ無し");
+  assert.equal(shouldAskMailArchive({}, true, false), false, "古い保存済みの応答");
+  assert.equal(shouldAskMailArchive({ mail: { ...mail, archivedAt: "2026-11-29T00:00:00.000Z" } }, true, false), false, "アーカイブ済み");
 });
 
 test("元のメール行の説明は差出人と受信日（設定のタイムゾーン）", () => {

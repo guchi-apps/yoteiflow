@@ -2122,7 +2122,6 @@ function CalendarBody({
     // 完了にすると繰り返しの次回分が別の日に作られることもあるため、
     // 期限と予定日の両方がかかる範囲（月表示では月）を取り直す。
     data.invalidate(taskRanges(task));
-    return "saved" as const;
   };
 
   // FABを記録中バーの上へ逃がすため、常駐シェルが持つ記録中の値を見る（issue #1395）。
