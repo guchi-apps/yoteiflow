@@ -10,6 +10,7 @@ import { loadTagCatalog } from "@/services/notion/tag-options";
 import { listAllTasks } from "@/services/notion/tasks";
 import { attachBringInfo, listBringItems } from "@/services/task-links/bring-items";
 import { attachTaskLinks, listTaskLinks } from "@/services/task-links/links";
+import { attachMailInfo, listTaskMailLinks } from "@/services/tasks/mail-link";
 
 /**
  * タスク画面（/tasks）の一覧と、入力ダイアログが使う候補（docs/spec.md §11）。
@@ -27,16 +28,17 @@ export async function GET() {
   if (!connection) return NextResponse.json({ error: "not_connected" }, { status: 404 });
 
   try {
-    const [tasks, tagCatalog, placeCatalog, calendars, links, bringItems] = await Promise.all([
+    const [tasks, tagCatalog, placeCatalog, calendars, links, bringItems, mailLinks] = await Promise.all([
       listAllTasks(createNotionClient(connection), connection),
       loadTagCatalog(connection),
       loadPlaceCatalog(connection),
       loadWritableCalendars(userId),
       listTaskLinks(userId),
       listBringItems(userId),
+      listTaskMailLinks(userId),
     ]);
     return NextResponse.json({
-      tasks: attachBringInfo(attachTaskLinks(tasks, links), bringItems),
+      tasks: attachMailInfo(attachBringInfo(attachTaskLinks(tasks, links), bringItems), mailLinks),
       tagCatalog,
       placeCatalog,
       calendars,

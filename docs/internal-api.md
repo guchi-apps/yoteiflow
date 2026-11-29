@@ -69,6 +69,8 @@ Authorization: Bearer <DAYSPAN_INTERNAL_API_KEY>
 
 更新可能な項目は `title`、`due`、`planned`、`priority`、`memo`、`links`、`tags`、`recurrence`、`progress` だけである。`links` は最大20件・`url` は http(s) のみ・`label` は100字まで（省略時はURL）で、`[]` で全消去、省略すれば触らない（`links` だけの更新で他の項目は変わらない）。保存先はタスクDBの「リンク」列（ハイパーリンク付きのrich_text。名前が当たったときだけ対応付け）で、無いDBでは `unsupported_field:links` の `400`。作成・更新の結果は `task` に加え、作成ではトップレベルに `taskId` も返す。`null` は期限・予定日・任意の選択肢・メモをクリアする。未知の項目・不正な日付・設定済みDBに対応プロパティが無い項目は `400` で拒否し、黙って成功とはしない。期限または予定日を直接変更したときは、その日付の紐づけだけを既存画面と同じ規則で外す。
 
+作成（`POST`）だけは任意の `sourceMail` も受ける（issue #1793）。`{ "messageId": "<AIDEのメッセージID>", "subject": "件名", "from": "差出人", "receivedAt": "ISO 8601" }` で、`messageId` 以外は省略できる（件名300字・差出人200字を超えた分は切る）。Notionへは書かず、作成できたタスクの元メールとしてDaySpanのDB（`TaskMailLink`）へ置き、画面で完了したときに元メールのアーカイブを確かめる（docs/spec.md §50）。形が違えば `400`（`invalid_source_mail*`・`unknown_field:sourceMail.*`・`executed: false`）。冪等の照合には `sourceMail` も含める（無ければ従来と同じ）。紐づけの保存に失敗してもタスクの作成は成功として返す。
+
 `complete` は既存の繰り返し規則で次回を作り、`skip`・`unskip`・`reopen` は作らない。**次回分の作成は元タスク1件につき1回に限る。** 冪等キーと同じ一意制約に、元タスクごとの確保行（キー `complete-guard <taskId>`。空白を含むため呼び出し側のキーとは重ならない）を置いて確保してから作るため、同じキーの再送・別キーでの完了・同時の完了・応答が失われた後の再完了（`RESULT_UNKNOWN` を含む）のどれでも二重に作られない。確保中に別の完了が来たら `409 operation_in_progress`（未実行）にする。一度確保した回は、`reopen` してから `complete` し直しても次回を作らず、`nextTaskId` には最初に作った次回分のIDを返す。内部API以外（画面）ですでに完了済みの回を `complete` しても次回は作らない（画面の経路が作っているため）。
 
 ## `GET /api/internal/schedule`

@@ -17,6 +17,8 @@ import {
 } from "@/services/internal/tasks";
 import { withTaskId } from "@/services/internal/task-id";
 import { assertIdempotencyKey, runCreateOperation, type OperationOutcome } from "@/services/internal/task-operations";
+import { parseSourceMail, SourceMailInputError, type SourceMailInput } from "@/lib/mail-link";
+import { saveTaskMailLink } from "@/services/tasks/mail-link";
 
 export const dynamic = "force-dynamic";
 const MAX_LIMIT = 100;
@@ -65,15 +67,24 @@ export async function POST(request: Request) {
     if (!userId) return json({ error: "target_user_not_resolvable" }, 500);
     const connection = await getNotionConnection(userId);
     if (!connection) return json({ error: "not_connected" }, 404);
-    const input = parseInternalTaskWrite(raw, { create: true });
+    // 元メール（issue #1793）はNotionへ書かずDaySpanのDBへ置くため、タスクの入力とは分けて受ける
+    const { sourceMail: rawSourceMail, ...rest } = isObject(raw) ? raw : { sourceMail: undefined };
+    let sourceMail: SourceMailInput | null;
+    try { sourceMail = parseSourceMail(rawSourceMail); } catch (error) {
+      if (error instanceof SourceMailInputError) return json({ error: error.message, executed: false }, 400);
+      throw error;
+    }
+    const input = parseInternalTaskWrite(isObject(raw) ? rest : raw, { create: true });
     assertWritableFields(connection, input);
     const key = request.headers.get("idempotency-key") ?? "";
     assertIdempotencyKey(key);
     const outcome = await runCreateOperation(
       { store: operationStore, gateway: taskGateway(createNotionClient(connection), connection), now: () => new Date() },
-      { userId, idempotencyKey: key, requestHash: requestHash(input) },
+      // 元メールが違う再送を同じ要求として再生しない（sourceMail が無ければ従来と同じハッシュ）
+      { userId, idempotencyKey: key, requestHash: requestHash(sourceMail ? { ...input, sourceMail } : input) },
       input,
     );
+    if (outcome.kind === "succeeded" && sourceMail) await linkSourceMail(userId, outcome.result, sourceMail);
     // taskIdは作成の応答にだけ添える（更新・完了の共有関数には入れない）。
     return operationResponse(
       outcome.kind === "succeeded" ? { ...outcome, result: withTaskId(outcome.result) } : outcome,
@@ -81,6 +92,22 @@ export async function POST(request: Request) {
       "内部タスクの作成",
     );
   } catch (error) { return taskError(error, "内部タスクの作成"); }
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * 作成できたタスクへ元メールを結び付ける。失敗してもタスクの作成は成功として返す（紐づけが無いだけで、
+ * 完了時の確認が出ない）。同じキーの再送（再生）でも呼ばれ、保存済みなら何もしない。
+ */
+async function linkSourceMail(userId: string, result: unknown, mail: SourceMailInput): Promise<void> {
+  const taskId = (withTaskId(result) as { taskId?: unknown } | null)?.taskId;
+  if (typeof taskId !== "string") return;
+  await saveTaskMailLink(userId, taskId, mail).catch((cause) =>
+    console.error("[dayspan] task mail link: save failed", cause instanceof Error ? cause.message : cause),
+  );
 }
 
 /**

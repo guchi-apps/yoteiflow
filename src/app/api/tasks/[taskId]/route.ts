@@ -15,6 +15,7 @@ import {
   type TaskWriteInput,
 } from "@/services/notion/tasks";
 import { unlinkOverriddenTaskDateLinks, unlinkTaskByTaskId } from "@/services/task-links/links";
+import { deleteTaskMailLink } from "@/services/tasks/mail-link";
 
 type Body = TaskWriteInput & {
   completeAction?: boolean;
@@ -100,6 +101,10 @@ export async function DELETE(
     // 消したタスクの紐づけは残しても指す先が無い。予定を動かすたびに、消えたページへ
     // 日付を書きにいくことにもなる。
     await unlinkTaskByTaskId(userId, taskId);
+    // 元メールの紐づけも外す（メール自体には触らない・issue #1793）
+    await deleteTaskMailLink(userId, taskId).catch((cause) =>
+      console.error("[dayspan] task mail link: delete failed", cause instanceof Error ? cause.message : cause),
+    );
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof TaskNotEditableError) return notEditable();

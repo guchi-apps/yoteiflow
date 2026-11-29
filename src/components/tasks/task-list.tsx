@@ -13,6 +13,7 @@ import {
   ChevronDown,
   ChevronRight,
   ListChecks,
+  Mail,
   Plus,
   Tag,
 } from "lucide-react";
@@ -34,6 +35,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { createCalendarDateUtils } from "@/components/calendar/item-layout";
 import { TaskDetailDialog } from "@/components/calendar/task-detail-dialog";
+import { MailArchiveDialog } from "@/components/calendar/mail-archive-dialog";
+import { isOfflineNow } from "@/components/offline/offline-state";
+import { shouldAskMailArchive } from "@/lib/mail-link";
 import { ItemDialog, type ItemDrafts } from "@/components/calendar/item-dialog";
 import { toTaskDraft } from "@/components/calendar/task-form";
 import { taskLinkTargetedLabel } from "@/components/calendar/task-link-label";
@@ -192,6 +196,9 @@ export function TaskList({
 
   const nextSort = () => setSort(TASK_SORTS[(TASK_SORTS.indexOf(sort) + 1) % TASK_SORTS.length]);
 
+  // 完了した直後に「元のメールをアーカイブしますか？」を出すタスク（issue #1793）
+  const [archivingTask, setArchivingTask] = useState<TaskItem | null>(null);
+
   const patchTaskDone = async (task: TaskItem, done: boolean, skipped = false) => {
     // オフライン中・先にためた操作があるときは、繰り返しなしの完了と未完了へ戻す操作だけ
     // 端末にためる。繰り返しの完了は次回分を新規作成するため、再送で二重に作られうる（issue #1135）。
@@ -219,6 +226,8 @@ export function TaskList({
     setError(null);
     try {
       await patchTaskDone(task, done);
+      // メールから作ったタスクなら、元メールのアーカイブを確かめる（issue #1793。ためた操作では出さない）
+      if (shouldAskMailArchive(task, done, isOfflineNow(offline) || shouldQueueWrite(offline))) setArchivingTask(task);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "更新できませんでした。");
     } finally {
@@ -446,6 +455,16 @@ export function TaskList({
         />
       )}
 
+      {archivingTask?.mail && (
+        <MailArchiveDialog
+          task={archivingTask}
+          mail={archivingTask.mail}
+          timeZone={timeZone}
+          onArchived={() => reload()}
+          onClose={() => setArchivingTask(null)}
+        />
+      )}
+
       {viewingTask && (
         <TaskDetailDialog
           task={viewingTask}
@@ -636,6 +655,13 @@ function TaskRow({
           ))}
           {task.recurrence && task.recurrence !== "なし" && (
             <span className="opacity-80">{task.recurrence}</span>
+          )}
+          {/* メールから作ったタスク（issue #1793）。完了すると元メールのアーカイブを確かめる */}
+          {task.mail && (
+            <span className="inline-flex items-center opacity-80" title="メールから作ったタスク">
+              <Mail className="size-3" aria-hidden />
+              <span className="sr-only">メールから作ったタスク</span>
+            </span>
           )}
           <TagChipList names={tags} options={tagOptions} />
         </div>
