@@ -368,6 +368,30 @@ curl -s -X DELETE -H "Authorization: Bearer $DAYSPAN_INTERNAL_EVENTS_API_KEY" -G
   "http://127.0.0.1:3113/api/internal/events/EVENT_ID" | jq .
 ```
 
+## `/api/internal/activities/*`（活動記録・issue #1792）
+
+AIDEが会話から活動記録を始める・止める・直すための入口。画面と同じサービス（`src/services/activity/running.ts`）を通し、開始・停止・開始時刻の修正はライブアクティビティにも反映する。
+
+読み取り（`GET`）は `DAYSPAN_INTERNAL_API_KEY`、書き込み（`POST` / `PATCH`）は予定の書き込み鍵 `DAYSPAN_INTERNAL_EVENTS_API_KEY`。記録は保存先カレンダーの予定そのもので、この鍵はもともと記録を直せるため、専用の鍵は設けていない。`X-Target-Email` は他の内部APIと同じ。
+
+**入力の時刻はすべて設定タイムゾーンの壁時計 `YYYY-MM-DDTHH:mm`。** オフセットや秒を付けた値は400。例外は `expectedStartedAt` で、`GET` が返した `running.startedAt`（ISO 8601・秒まで）をそのまま返す。
+
+| メソッド・パス | 入力 | 応答 |
+| --- | --- | --- |
+| `GET /api/internal/activities` | なし | `{timeZone, running: {title, startedAt, startedAtLocal} \| null, presets: [{id, name}], recordsAvailable}` |
+| `POST /api/internal/activities/start` | `{title \| presetId, startedAt?}` | `{status: "started" \| "already_running", running, saved}` |
+| `POST /api/internal/activities/stop` | `{expectedTitle, expectedStartedAt, endedAt?}` | `{saved: {start, end}}` |
+| `PATCH /api/internal/activities/running` | `{startedAt, expectedTitle, expectedStartedAt}` | `{running}` |
+| `GET /api/internal/activities/records` | `?from=YYYY-MM-DD&to=YYYY-MM-DD`（省略時は今日までの7日・最大31日） | `{timeZone, range, records: [{id, calendarId, title, start, end, startLocal, endLocal, minutes}]}` |
+| `PATCH /api/internal/activities/records/[id]` | `{calendarId, expectedTitle, title?, start?, end?}` | `{record}` |
+
+- `start` は、別の項目を記録中ならそこまでを予定にして切り替える（`saved` がその時間帯）。**同じ項目を記録中なら何もせず `already_running`**（再送で細切れにしないため。開始時刻を直すなら `PATCH .../running`）
+- `stop` と `PATCH .../running` は前提条件が必須。記録が違えば `409 record_changed`、記録中でなければ `404 not_running`。`PATCH .../running` を適用後に同じ内容で再送すると開始時刻が変わっているため `409` になる（`GET` で確かめる）
+- 時刻の失敗は `400`（`future_time`＝未来、`before_running`＝記録中の開始より前、`end_before_start`＝過去の記録の終了が開始以前）
+- 過去の記録は、活動記録の保存先カレンダーを設定している場合だけ扱える（未設定の一覧は `409 activity_calendar_not_configured`）。カレンダーの表示オン・オフは問わず、終日の予定は含めない
+- 過去の記録の修正は保存先カレンダーの予定に限り（他は `403 not_activity_record`）、`expectedTitle` が現在の項目名と違えば `409 title_mismatch`。送らなかった時刻は秒まで今のまま。予定との紐づけの写しも合わせる
+- 取消（予定にせず捨てる）・過去の記録の手入力追加は持たない。過去の記録の削除は `DELETE /api/internal/events/[id]`
+
 ## `POST /api/internal/travels` / `GET /api/internal/travels/[id]`
 
 AIDEが会話から航空便などの移動を登録し、登録結果を読み戻すための入口（issue #1432）。通常のGoogle予定（`POST /api/internal/events`）では移動（`TravelPlan`）にならないため、既存の `createTravel`（DB保存→Google書き出し）と `validateTravelInput` を通す。既存の通常予定・推定移動は変更も削除もしない（作成専用で、更新・削除の口は持たない）。
