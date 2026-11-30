@@ -27,6 +27,7 @@ describe("yahooTransitAppLink", () => {
     assert.equal(p.get("d"), "20261101");
     assert.equal(p.get("t"), "0930");
     assert.equal(p.get("type"), "4");
+    assert.equal(p.get("ws"), "2");
     for (const key of ["ex", "se", "al", "hb", "lb", "sr"]) assert.equal(p.get(key), "1", key);
   });
 

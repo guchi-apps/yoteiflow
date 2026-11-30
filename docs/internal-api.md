@@ -69,6 +69,8 @@ Authorization: Bearer <DAYSPAN_INTERNAL_API_KEY>
 
 更新可能な項目は `title`、`due`、`planned`、`priority`、`memo`、`links`、`tags`、`recurrence`、`progress` だけである。`links` は最大20件・`url` は http(s) のみ・`label` は100字まで（省略時はURL）で、`[]` で全消去、省略すれば触らない（`links` だけの更新で他の項目は変わらない）。保存先はタスクDBの「リンク」列（ハイパーリンク付きのrich_text。名前が当たったときだけ対応付け）で、無いDBでは `unsupported_field:links` の `400`。作成・更新の結果は `task` に加え、作成ではトップレベルに `taskId` も返す。`null` は期限・予定日・任意の選択肢・メモをクリアする。未知の項目・不正な日付・設定済みDBに対応プロパティが無い項目は `400` で拒否し、黙って成功とはしない。期限または予定日を直接変更したときは、その日付の紐づけだけを既存画面と同じ規則で外す。
 
+作成（`POST`）だけは任意の `sourceMail` も受ける（issue #1793）。`{ "messageId": "<AIDEのメッセージID>", "subject": "件名", "from": "差出人", "receivedAt": "ISO 8601" }` で、`messageId` 以外は省略できる（件名300字・差出人200字を超えた分は切る）。Notionへは書かず、作成できたタスクの元メールとしてDaySpanのDB（`TaskMailLink`）へ置き、画面で完了したときに元メールのアーカイブを確かめる（docs/spec.md §50）。形が違えば `400`（`invalid_source_mail*`・`unknown_field:sourceMail.*`・`executed: false`）。冪等の照合には `sourceMail` も含める（無ければ従来と同じ）。紐づけの保存に失敗してもタスクの作成は成功として返す。
+
 `complete` は既存の繰り返し規則で次回を作り、`skip`・`unskip`・`reopen` は作らない。**次回分の作成は元タスク1件につき1回に限る。** 冪等キーと同じ一意制約に、元タスクごとの確保行（キー `complete-guard <taskId>`。空白を含むため呼び出し側のキーとは重ならない）を置いて確保してから作るため、同じキーの再送・別キーでの完了・同時の完了・応答が失われた後の再完了（`RESULT_UNKNOWN` を含む）のどれでも二重に作られない。確保中に別の完了が来たら `409 operation_in_progress`（未実行）にする。一度確保した回は、`reopen` してから `complete` し直しても次回を作らず、`nextTaskId` には最初に作った次回分のIDを返す。内部API以外（画面）ですでに完了済みの回を `complete` しても次回は作らない（画面の経路が作っているため）。
 
 ## `GET /api/internal/schedule`
@@ -368,6 +370,41 @@ curl -s -X DELETE -H "Authorization: Bearer $DAYSPAN_INTERNAL_EVENTS_API_KEY" -G
   "http://127.0.0.1:3113/api/internal/events/EVENT_ID" | jq .
 ```
 
+## `/api/internal/activities/*`（活動記録・issue #1792）
+
+AIDEが会話から活動記録を始める・止める・直すための入口。画面と同じサービス（`src/services/activity/running.ts`）を通し、開始・停止・開始時刻の修正はライブアクティビティにも反映する。
+
+読み取り（`GET`）は `DAYSPAN_INTERNAL_API_KEY`、書き込み（`POST` / `PATCH`）は予定の書き込み鍵 `DAYSPAN_INTERNAL_EVENTS_API_KEY`。記録は保存先カレンダーの予定そのもので、この鍵はもともと記録を直せるため、専用の鍵は設けていない。`X-Target-Email` は他の内部APIと同じ。
+
+**入力の時刻はすべて設定タイムゾーンの壁時計 `YYYY-MM-DDTHH:mm`。** オフセットや秒を付けた値は400。例外は `expectedStartedAt` で、`GET` が返した `running.startedAt`（ISO 8601・秒まで）をそのまま返す。
+
+| メソッド・パス | 入力 | 応答 |
+| --- | --- | --- |
+| `GET /api/internal/activities` | なし | `{timeZone, running: {title, startedAt, startedAtLocal} \| null, presets: [{id, name}], recordsAvailable}` |
+| `POST /api/internal/activities/start` | `Idempotency-Key` ＋ `{title \| presetId, startedAt?, expectedTitle, expectedStartedAt}` | `{status: "started" \| "already_running", running, saved, replayed}` |
+| `POST /api/internal/activities/stop` | `{expectedTitle, expectedStartedAt, endedAt?}` | `{saved: {start, end}}` |
+| `PATCH /api/internal/activities/running` | `{startedAt, expectedTitle, expectedStartedAt}` | `{running}` |
+| `GET /api/internal/activities/records` | `?from=YYYY-MM-DD&to=YYYY-MM-DD`（省略時は今日までの7日・最大31日） | `{timeZone, range, records: [{id, calendarId, title, start, end, startLocal, endLocal, minutes}]}` |
+| `PATCH /api/internal/activities/records/[id]` | `{calendarId, expectedTitle, title?, start?, end?}` | `{record}` |
+
+- `start` は、別の項目を記録中ならそこまでを予定にして切り替える（`saved` がその時間帯）。**同じ項目を記録中なら何もせず `already_running`**（再送で細切れにしないため。開始時刻を直すなら `PATCH .../running`）
+- `start` は `Idempotency-Key` ヘッダー（空白を含まない印字可能ASCII・1〜191文字）と、直前の `GET` で確かめた記録中の状態が必須（issue #1799）。記録中なら `expectedTitle`・`expectedStartedAt` にその値を、何も記録していなければ両方に `null` を送る（省略は `400`）
+  - 同じキー・同じ内容の再送は実行せず、最初の結果を `replayed: true` で返す（`running` はその時点のもの。いまの状態は `GET`）。実行中の再送は `409 operation_in_progress`
+  - 同じキーで内容が違えば `409 idempotency_key_reused`。**ただし未実行（下の「同じキーで再試行できる」失敗）で終わったキーは、内容が違っても新しい要求として使い直される**（タスクの未実行のキーと同じ扱い）。キーは要求ごとに作り、使い回さない
+  - 記録中の状態が指定と違えば、何も変えず `409 record_changed`（`running` は現在の記録）。前の記録を締めた直後に他の操作が割り込んだ場合だけ `saved` が非nullになる（前の記録は予定になっており、始めた記録は無い）
+  - 結果が分からない場合は、実行し直さず `502 result_unknown`（`reconciliationRequired: true`・`retryWithSameKey: false`）。`GET` で現在の記録を確かめ、改めて始める場合は新しいキーとそのときの状態で送る。次のどれかのとき
+    - 前の要求が実行中のまま5分を超えた（引き取った再送）
+    - 記録中の行を置く途中で失敗した
+    - 前の記録を締めて予定にした後で失敗した（issue #1800）。この場合は応答の `saved` に締めた時間帯が入り、同じキーの再送でも同じ `saved` を返す（分からなければ `null`）
+  - 上以外の `5xx`・`404 calendar_not_found`・時刻の `400` は同じキーで再試行できる（再試行の結果が `502 result_unknown` なら上の扱い）。**例外として、処理は終わったが結果の記録（操作記録の保存）に失敗した場合は、記録が実行中のまま残るため、同じキーの再送は5分間 `409 operation_in_progress` になり、その後は引き取って `502 result_unknown` になる**（実行し直さない）
+  - 前の記録を締めた（`saved` が非null）のに `started` でない応答・`result_unknown` では、YoteiFlowが記録中の状態を読み直してiOSのライブアクティビティを合わせる
+- 公開順: `start` を呼ぶAIDEは、キーと前提の状態を送る版（guchi-apps/aide#947）を先に公開する。旧い版の要求は `400` になる。新しい版の追加項目は、このAPIが無い版のYoteiFlowには影響しない
+- `stop` と `PATCH .../running` は前提条件が必須。記録が違えば `409 record_changed`、記録中でなければ `404 not_running`。`PATCH .../running` を適用後に同じ内容で再送すると開始時刻が変わっているため `409` になる（`GET` で確かめる）
+- 時刻の失敗は `400`（`future_time`＝未来、`before_running`＝記録中の開始より前、`end_before_start`＝過去の記録の終了が開始以前）
+- 過去の記録は、活動記録の保存先カレンダーを設定している場合だけ扱える（未設定の一覧は `409 activity_calendar_not_configured`）。カレンダーの表示オン・オフは問わず、終日の予定は含めない
+- 過去の記録の修正は保存先カレンダーの予定に限り（他は `403 not_activity_record`）、`expectedTitle` が現在の項目名と違えば `409 title_mismatch`。送らなかった時刻は秒まで今のまま。予定との紐づけの写しも合わせる
+- 取消（予定にせず捨てる）・過去の記録の手入力追加は持たない。過去の記録の削除は `DELETE /api/internal/events/[id]`
+
 ## `POST /api/internal/travels` / `GET /api/internal/travels/[id]`
 
 AIDEが会話から航空便などの移動を登録し、登録結果を読み戻すための入口（issue #1432）。通常のGoogle予定（`POST /api/internal/events`）では移動（`TravelPlan`）にならないため、既存の `createTravel`（DB保存→Google書き出し）と `validateTravelInput` を通す。既存の通常予定・推定移動は変更も削除もしない（作成専用で、更新・削除の口は持たない）。
@@ -461,7 +498,7 @@ DaySpanのAI利用（どの機能が、どのモデルで、どれだけ使っ�
 
 ### 何を記録するか
 
-Anthropic API を呼ぶ箇所は `src/lib/anthropic-messages.ts` の `requestAnthropicMessage` 1つに集約されている。
+LLMの呼び出しは `src/lib/llm/client.ts`（`generateText`・`askChoice`）に集約されている（提供元・モデルは [llm.md](llm.md)）。
 **成功した応答1件につき1行**を `AiUsageLog` へ書く（`src/lib/ai-usage-log.ts` の `saveAiUsage`）。
 
 | 列 | 内容 |
@@ -477,16 +514,17 @@ Anthropic API を呼ぶ箇所は `src/lib/anthropic-messages.ts` の `requestAnt
 | 識別子 | ops-dashboard に出す名前 | 呼び出し元 |
 | --- | --- | --- |
 | `place-suggest` | 場所の候補の提案 | `suggestPlaces`（`src/lib/ai-place-suggest.ts`。docs/spec.md §9） |
-| `travel-estimate` | 移動の所要時間の見積もり | `estimateTravel`（`src/lib/ai-travel-estimate.ts`。docs/spec.md §29） |
+| `shopping-category-suggest` | 買い物のカテゴリの判定 | `suggestShoppingCategory`（`src/lib/ai-shopping-category.ts`。docs/spec.md §36） |
+| `task-tag-suggest` | タスクのタグの判定 | `suggestTaskTag`（`src/lib/ai-task-tag.ts`。docs/spec.md §36） |
+| `travel-estimate` | Googleマップ経路の解析 | 呼び出し元は無い（過去の行の表示名として残す） |
 
 - **記録するのは回数とトークン数だけ。** プロンプト本文・応答・入力した場所名・ユーザーは持たない（`userId` も無い。アプリ全体の使用量）
 - **失敗した呼び出しは数えない。** HTTPエラー・通信不達には `usage` が無く、課金もされない前提のため。
   応答は返ったが解析に失敗した（JSONが壊れていた・テキストが無かった）呼び出しは、トークンを使っているので数える
 - **記録に失敗しても、AIの結果は返す。** すでに課金された結果を、記録できなかっただけで捨てない。
   失敗はサーバーログに `[dayspan] AI usage log failed:` で出る（このとき使用量が実際より少なく出る）
-- 呼び出し箇所を足すときは `src/lib/ai-usage.ts` の `AI_FEATURES` と `AI_FEATURE_LABELS` に足し、
-  `requestAnthropicMessage` の `feature` を必ず指定する（型で漏れない）
-- 行は消していない。1回の呼び出しが1行で、量は多くない（AIを呼ぶのはどちらもボタン操作だけ）
+- 呼び出し箇所を足す手順は [llm.md](llm.md)
+- 行は消していない。1回の呼び出しが1行で、量は多くない
 
 ### レスポンス
 
@@ -524,7 +562,7 @@ curl -s -H "Authorization: Bearer $OPS_API_TOKEN" "http://127.0.0.1:3113/api/int
 curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:3113/api/internal/ai-usage"
 ```
 
-テストは `src/lib/ai-usage.test.mts`（集計・応答の形）、`src/lib/anthropic-messages.test.mts`
+テストは `src/lib/ai-usage.test.mts`（集計・応答の形）、`src/lib/llm/client.test.mts`・`choice.test.mts`
 （記録・失敗時の扱い）、`src/lib/ops-api-auth.test.mts`（認証）。**テストは記録先を
 `setAiUsageRecorder` で差し替える**。差し替え忘れると `fetch` をスタブしたテストが開発DBへ行を書く。
 

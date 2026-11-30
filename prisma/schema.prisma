@@ -43,6 +43,7 @@ model User {
   workPlaceLinks       WorkPlaceLink[]
   taskEventLinks       TaskEventLink[]
   taskBringItems       TaskBringItem[]
+  taskMailLinks        TaskMailLink[]
   eventOutcomes        EventOutcome[]
   activityEventLinks   ActivityEventLink[]
   annualLeaveGrants    AnnualLeaveGrant[]
@@ -359,6 +360,8 @@ model RunningActivity {
   title      String
   calendarId String
   startedAt  DateTime
+  // 移動の詳細から始めた記録の移動。停止した時点で ActivityEventLink を作る（issue #1810）
+  travelId   String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -748,6 +751,27 @@ model TaskBringItem {
 
   @@unique([userId, taskId])
   @@index([userId, eventId])
+}
+
+// メールから作ったタスクの元メール（issue #1793・docs/spec.md §50）。
+// Morrowのメール画面から作ったタスクに、内部タスクAPIの `sourceMail` で付く。
+// 完了したときに元メールのアーカイブを確かめるために使い、メール本体は持たない（件名などは表示用の写し）。
+model TaskMailLink {
+  id     String @id @default(cuid())
+  userId String
+
+  taskId     String // Notionのページ ID
+  messageId  String  @db.VarChar(400) // AIDEのメッセージID（Gmailは16進・IMAPは長い形がある）
+  subject    String  @db.VarChar(300)
+  fromName   String? @db.VarChar(200)
+  receivedAt DateTime?
+  archivedAt DateTime? // YoteiFlowからアーカイブできた時刻
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, taskId])
 }
 
 // --- 通知 ---
@@ -1146,6 +1170,8 @@ model ActivityEventLink {
   plannedCalendarId String
   plannedEventId    String // 繰り返し予定は展開した1回分のID
   plannedTitle      String
+  // 紐づけ先が移動のときの移動ID。このとき plannedCalendarId / plannedEventId は空文字（issue #1810）
+  travelId          String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1155,4 +1181,5 @@ model ActivityEventLink {
   // 記録1件につき予定は1件まで。予定には複数の記録を紐づけられる（睡眠が分かれる等）。
   @@unique([userId, recordEventId])
   @@index([userId, plannedEventId])
+  @@index([userId, travelId])
 }

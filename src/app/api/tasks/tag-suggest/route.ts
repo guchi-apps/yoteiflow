@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 
 import { MAX_TAGS, suggestTaskTag } from "@/lib/ai-task-tag";
 import { requireUserId } from "@/lib/auth-user";
-import { hasTypeSafeApiKey } from "@/lib/typesafe-system-one";
+import { llmFor } from "@/lib/llm/catalog";
+import { isLlmConfigured } from "@/lib/llm/client";
 
 /**
  * タスクのタイトルから既存のタグをJevに選ばせる（issue #1666）。
@@ -14,9 +15,10 @@ export async function POST(request: Request) {
   const userId = await requireUserId();
   if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  if (!(await hasTypeSafeApiKey())) {
+  if (!(await isLlmConfigured("task-tag-suggest"))) {
+    const { credentialName } = llmFor("task-tag-suggest").provider;
     return NextResponse.json(
-      { error: "not_configured", message: "タグの自動判定が設定されていません（TYPESAFE_API_KEY が未設定です）。" },
+      { error: "not_configured", message: `タグの自動判定が設定されていません（${credentialName} が未設定です）。` },
       { status: 503 },
     );
   }

@@ -138,3 +138,34 @@ test("trainFromSharedRoute: 共有の経路の詳細から電車そのものの�
   }
   assert.equal(trainFromSharedRoute(""), null);
 });
+
+import { isCommuteRegistered } from "@/lib/work-sync/train";
+
+// 06:38（JST）発・23分の移動
+const commuteTravel = {
+  start: "2026-11-29T21:38:00.000Z",
+  end: "2026-11-29T22:01:00.000Z",
+  title: "高槻市駅 → 大日",
+  routeDetail: null,
+  note: null,
+  mode: "PUBLIC_TRANSIT",
+};
+const withStops = { ...commuteTravel, routeDetail: "■高槻市\n↓ 06:38〜06:47\n↓ 阪急京都本線 大阪梅田行\n■南茨木\n↓ 06:51〜07:01\n↓ 大阪モノレール 門真市行\n■大日" };
+
+test("isCommuteRegistered: 出発時刻と所要時間が同じ電車があれば登録済み", () => {
+  const registered = { trains: [{ departMinutes: 398, durationMinutes: 23 }], routes: [] };
+  assert.equal(isCommuteRegistered(commuteTravel, registered, "Asia/Tokyo"), true);
+  assert.equal(isCommuteRegistered(withStops, registered, "Asia/Tokyo"), true);
+});
+
+test("isCommuteRegistered: 別の時刻の電車だけなら未登録", () => {
+  const registered = { trains: [{ departMinutes: 410, durationMinutes: 23 }], routes: [] };
+  assert.equal(isCommuteRegistered(commuteTravel, registered, "Asia/Tokyo"), false);
+});
+
+test("isCommuteRegistered: 途中駅の無い移動は、同じ方法・分数の既定の移動時間でも登録済み", () => {
+  const registered = { trains: [], routes: [{ mode: "PUBLIC_TRANSIT", minutes: 23 }] };
+  assert.equal(isCommuteRegistered(commuteTravel, registered, "Asia/Tokyo"), true);
+  assert.equal(isCommuteRegistered({ ...commuteTravel, mode: "CAR" }, registered, "Asia/Tokyo"), false);
+  assert.equal(isCommuteRegistered(withStops, registered, "Asia/Tokyo"), false);
+});

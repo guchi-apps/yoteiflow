@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { Bell, CalendarClock, ChevronRight, CloudOff, ExternalLink, Link2, MapPin, Pencil, Route, Trash2 } from "lucide-react";
+import { Bell, CalendarClock, ChevronRight, CloudOff, ExternalLink, Link2, MapPin, Pencil, Route, TrainFront, Trash2 } from "lucide-react";
 
 import { Accordion } from "@/components/ui/accordion";
 
@@ -33,9 +33,10 @@ import {
 import { tintedEventColors } from "./calendar-color";
 import { DeleteItemDialog } from "./delete-item-dialog";
 import { placeCoordinates } from "./location-input";
+import { TravelActivitySection } from "./travel-activity-section";
 import { TravelNote } from "./travel-note";
 import { TravelRouteCard } from "./travel-route-card";
-import { WorkCommuteSection } from "./work-commute-section";
+import { useWorkCommute } from "./work-commute-section";
 import { TravelLinkFlow } from "./travel-link-flow";
 import { CollapsibleNote } from "@/components/ui/collapsible-note";
 import { parseYahooRouteView } from "@/lib/yahoo-route-view";
@@ -61,6 +62,7 @@ export function TravelDetailDialog({
   linkedTasks = [],
   onOpenTask,
   onLinked,
+  onActivityChanged,
   onCreateTask,
   linkedEventTitle,
   linkedEventRange,
@@ -85,6 +87,8 @@ export function TravelDetailDialog({
   onOpenTask?: (task: TaskItem) => void;
   /** タスクを紐づけたあと。変わった期間を渡して取り直す。 */
   onLinked?: (touched: TouchedRange[] | null) => void;
+  /** 活動記録の開始・停止・紐づけの解除のあと（issue #1810）。画面は閉じずに取り直す。 */
+  onActivityChanged?: (touched: TouchedRange[] | null) => void;
   /** 紐づけた状態で新しいタスクを作る（issue #1079）。入力画面へ渡す。 */
   onCreateTask?: (stage: TaskEventStage, target: TaskLinkTarget) => void;
   /** 紐づいている予定の名前。取得済みの予定から引いた値で、範囲外などで引けなければ null。 */
@@ -112,6 +116,8 @@ export function TravelDetailDialog({
   const [open, setOpen] = useState(true);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [linking, setLinking] = useState(false);
+  // 通勤経路の登録（issue #1701）。登録済みなら null（issue #1809）。
+  const commute = useWorkCommute(travel, timeZone);
 
   const close = () => {
     setOpen(false);
@@ -267,7 +273,13 @@ export function TravelDetailDialog({
             </DetailRow>
           )}
 
-          <WorkCommuteSection travel={travel} timeZone={timeZone} readOnly={readOnly} />
+          {/* 経路カードは長いため、その上に置いて最初の画面で押せるようにする（issue #1810） */}
+          <TravelActivitySection
+            travel={travel}
+            timeZone={timeZone}
+            readOnly={readOnly}
+            onChanged={(touched) => onActivityChanged?.(touched)}
+          />
 
           {noteText && (
             <CollapsibleNote>
@@ -419,7 +431,7 @@ export function TravelDetailDialog({
           {/* 操作は既定で閉じたアコーディオンの中にカードで置く（予定の表示画面と同じ・issue #1573）。 */}
           <Accordion
             title="移動の操作"
-            description={travel.linkedEventId ? "付け替え・タスク" : "紐づけ・タスク"}
+            description={`${travel.linkedEventId ? "付け替え・タスク" : "紐づけ・タスク"}${commute ? "・通勤経路" : ""}`}
             flat
           >
             <ActionCard
@@ -438,6 +450,21 @@ export function TravelDetailDialog({
               disabled={readOnly}
               onClick={linkTask}
             />
+            {commute?.type === "register" && (
+              <>
+                <ActionCard
+                  icon={<TrainFront className="size-4" />}
+                  iconClassName="bg-surface-container-high text-primary"
+                  title={commute.title}
+                  description={commute.description}
+                  disabled={readOnly || commute.busy}
+                  immediate
+                  onClick={commute.run}
+                />
+                {commute.error && <p className="type-body-small text-error">{commute.error}</p>}
+              </>
+            )}
+            {commute?.type === "done" && <p className="type-body-small text-on-surface-variant">{commute.text}</p>}
           </Accordion>
 
           {readOnly && <p className="text-xs text-on-surface-variant">{OFFLINE_WRITE_MESSAGE}</p>}
@@ -475,7 +502,10 @@ function PlaceLink({ text, places, readOnly }: { text: string; places: PlaceItem
   );
 }
 
-/** 操作のカード。枠付きで、アイコン・太字の名前・説明の3段。押すと別の画面が開く（予定の表示画面と同じ形・issue #1597）。 */
+/**
+ * 操作のカード。枠付きで、アイコン・太字の名前・説明の3段。押すと別の画面が開く（予定の表示画面と同じ形・issue #1597）。
+ * `immediate` は押した時点で実行する操作で、先へ進む印（右向きの矢印）を出さない。
+ */
 function ActionCard({
   icon,
   iconClassName,
@@ -483,6 +513,7 @@ function ActionCard({
   description,
   onClick,
   disabled,
+  immediate = false,
 }: {
   icon: ReactNode;
   iconClassName: string;
@@ -490,6 +521,7 @@ function ActionCard({
   description: string;
   onClick: () => void;
   disabled?: boolean;
+  immediate?: boolean;
 }) {
   return (
     <button
@@ -505,7 +537,7 @@ function ActionCard({
         <span className="font-bold">{title}</span>
         <span className="type-body-small text-on-surface-variant">{description}</span>
       </span>
-      <ChevronRight className="size-4 shrink-0 text-on-surface-variant" />
+      {!immediate && <ChevronRight className="size-4 shrink-0 text-on-surface-variant" />}
     </button>
   );
 }

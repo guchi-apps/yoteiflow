@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getActivityCalendarId } from "@/services/activity/settings";
+import { linkRecordToTravel } from "@/services/calendar/activity-event-links";
 import { clearTodayEventsCache } from "@/services/activity/today-cache";
 import { createEvent } from "@/services/google-calendar/events";
 import { SETTING_ORDER } from "@/services/google-calendar/settings";
@@ -74,6 +75,7 @@ export async function getRunningActivity(userId: string): Promise<RunningActivit
     title: running.title,
     calendarId: running.calendarId,
     startedAt: running.startedAt.toISOString(),
+    travelId: running.travelId,
   };
 }
 
@@ -89,7 +91,7 @@ export async function getRunningActivity(userId: string): Promise<RunningActivit
  */
 export async function startActivity(
   userId: string,
-  input: { title: string; startedAt?: Date },
+  input: { title: string; startedAt?: Date; travelId?: string },
 ): Promise<{ running: RunningActivityItem; saved: ActivitySavedRange | null }> {
   // 切り替えでは、前の記録の終わりと次の記録の始まりを同じ時刻にする。
   // それぞれで現在時刻を取ると、その間に何も記録していない数ミリ秒の隙間ができる。
@@ -113,6 +115,7 @@ export async function startActivity(
           title: current.title,
           calendarId: current.calendarId,
           startedAt: current.startedAt.toISOString(),
+          travelId: current.travelId,
         },
         saved: null,
       };
@@ -131,8 +134,8 @@ export async function startActivity(
 
   const running = await db.runningActivity.upsert({
     where: { userId },
-    create: { userId, title: input.title, calendarId, startedAt },
-    update: { title: input.title, calendarId, startedAt },
+    create: { userId, title: input.title, calendarId, startedAt, travelId: input.travelId ?? null },
+    update: { title: input.title, calendarId, startedAt, travelId: input.travelId ?? null },
   });
 
   return {
@@ -140,6 +143,7 @@ export async function startActivity(
       title: running.title,
       calendarId: running.calendarId,
       startedAt: running.startedAt.toISOString(),
+      travelId: running.travelId,
     },
     saved: saved.status === "saved" ? saved.range : null,
   };
@@ -159,13 +163,17 @@ export type StopResult =
  * 記録していた時間そのものが失われる。失敗は例外のまま呼び出し側へ返し、
  * 画面には外部APIが返した理由を出す（CLAUDE.md「外部APIの扱い」）。
  *
- * 消すのは読み取った行（`id`）に限る。停止と停止、または停止と切り替え
+ * 消すのは読み取った行（`id`・開始時刻・項目名・保存先が読んだときのまま）に限る。停止と停止、または停止と切り替え
  * （`startActivity()` は内部でこれを呼ぶ）が重なると、どちらも同じ行を読める。
  * `userId` だけで絞って消すと、片方が予定を作り終えて消した時点でもう片方が
  * 作った新しい記録（切り替え先）まで巻き添えで消してしまう（issue #841）。
- * `id` を条件にした `deleteMany` を「この行を確保した」印として使い、0件だった
+ * この条件の `deleteMany` を「この行を確保した」印として使い、行が無くて0件だった
  * ほう（＝もう片方が先に処理した）は `not_running` として抜けることで、予定の
  * 二重作成も防ぐ。
+ *
+ * 行は残っていて中身だけ変わっていた（読んだあとに開始時刻が直された）ときは、古い時刻の
+ * 予定を作らず読み直す。`expected` と違えば `ActivityRecordChangedError`、前提の指定が
+ * 無ければ直された内容で止める（issue #1799）。
  */
 export async function stopRunningActivity(
   userId: string,
@@ -207,20 +215,34 @@ export async function stopRunningActivity(
     throw new ActivityCalendarNotFoundError(target.reason);
   }
 
+  // 予定のタイムゾーンは確保より前に読む。確保（行の削除）の後で読み取りに失敗すると、
+  // 予定も作られず行も戻らないまま記録していた時間が失われる（issue #1800）。
+  const uiSetting = await db.uiSetting.findUnique({ where: { userId } });
+
   // ここまでは読み取っただけで、行そのものには触れていない。ここから先だけを
   // 「確保できたときにしか進まない」区間にする。
-  const claimed = await db.runningActivity.deleteMany({ where: { id: running.id } });
-  if (claimed.count === 0) return { status: "not_running" };
+  const claimed = await db.runningActivity.deleteMany({
+    where: {
+      id: running.id,
+      startedAt: running.startedAt,
+      title: running.title,
+      calendarId: running.calendarId,
+    },
+  });
+  if (claimed.count === 0) {
+    const latest = await db.runningActivity.findUnique({ where: { userId } });
+    if (latest?.id !== running.id) return { status: "not_running" };
+    return stopRunningActivity(userId, endedAt, options);
+  }
 
   const start = running.startedAt;
   const end = new Date(
     Math.max(requestedEnd.getTime(), start.getTime() + MIN_ACTIVITY_MINUTES * 60_000),
   );
 
-  const uiSetting = await db.uiSetting.findUnique({ where: { userId } });
-
+  let created: { id: string };
   try {
-    await createEvent(target.account, running.calendarId, {
+    created = await createEvent(target.account, running.calendarId, {
       title: running.title,
       allDay: false,
       start: start.toISOString(),
@@ -239,6 +261,7 @@ export async function stopRunningActivity(
           title: running.title,
           calendarId: running.calendarId,
           startedAt: running.startedAt,
+          travelId: running.travelId,
         },
       })
       .catch((restoreError: unknown) => {
@@ -256,6 +279,20 @@ export async function stopRunningActivity(
   // ウィジェットの今日の合計は、Googleから取った予定を短時間持ち回して求めている。
   // いま作ったぶんが載るまで待たせると、画面では止まっているのに合計が増えない時間ができる。
   clearTodayEventsCache(userId);
+
+  // 移動の詳細から始めた記録は、その移動へ紐づける（issue #1810）。予定はもうできているため、
+  // 紐づけの保存に失敗しても停止は成功にする（失敗にすると、止めた記録をもう一度止められない）。
+  if (running.travelId) {
+    await linkRecordToTravel(userId, running.travelId, {
+      calendarId: running.calendarId,
+      eventId: created.id,
+      title: running.title,
+      start,
+      end,
+    }).catch((error: unknown) => {
+      console.error("[dayspan] failed to link activity record to travel:", error);
+    });
+  }
 
   return { status: "saved", range: { start: start.toISOString(), end: end.toISOString() } };
 }

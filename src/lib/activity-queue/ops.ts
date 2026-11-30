@@ -22,7 +22,7 @@ type OpBase = {
 };
 
 export type PendingOp =
-  | (OpBase & { kind: "start"; presetId?: string; title: string })
+  | (OpBase & { kind: "start"; presetId?: string; title: string; travelId?: string })
   | (OpBase & { kind: "stop"; expected: ExpectedRecord })
   | (OpBase & { kind: "discard"; expected: ExpectedRecord })
   | (OpBase & { kind: "updateStart"; startedAt: string; expected: ExpectedRecord });

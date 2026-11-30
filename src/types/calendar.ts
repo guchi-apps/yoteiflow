@@ -76,6 +76,8 @@ export type ActivityLinkItem = {
   plannedCalendarId: string;
   plannedEventId: string;
   plannedTitle: string;
+  /** 紐づけ先が移動のとき（issue #1810）。このとき planned のカレンダー・予定IDは空文字。 */
+  travelId?: string | null;
 };
 
 /**
@@ -188,11 +190,26 @@ export type TaskItem = {
    */
   bring?: TaskBringInfo | null;
   /**
+   * メールから作ったタスクなら、その元メール（issue #1793）。DaySpanのDB（`TaskMailLink`）で持つ情報のため、
+   * 読み込み側（services/tasks/mail-link）で埋める。無い応答（古い保存済み）は紐づけ無しとして扱う。
+   */
+  mail?: TaskMailInfo | null;
+  /**
    * Notionの最終更新時刻（ISO）。オフライン中にためた編集が、他の端末の新しい変更を
    * 上書きしないかの判定に使う（issue #1242）。古い保存済みの応答には無い。
    */
   lastEditedTime?: string | null;
   url: string | null;
+};
+
+/** タスクの元メール（issue #1793）。件名・差出人は作成時の写し。 */
+export type TaskMailInfo = {
+  subject: string;
+  from: string | null;
+  /** 受信日時（ISO）。分からなければ null */
+  receivedAt: string | null;
+  /** YoteiFlowからアーカイブできた時刻（ISO）。まだなら null */
+  archivedAt: string | null;
 };
 
 /** 持ち物タスクの対象の予定。 */

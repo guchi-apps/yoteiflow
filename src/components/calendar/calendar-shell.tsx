@@ -2405,6 +2405,12 @@ function CalendarBody({
             onOpenEvent(target);
             return true;
           }}
+          onOpenTravelById={(travelId) => {
+            const target = data.travels.find((item) => item.id === travelId);
+            if (!target) return false;
+            onOpenTravelForEvent(target);
+            return true;
+          }}
           onConfirmed={(tentative) => {
             onOpenEvent({ ...viewingEvent, tentative });
             handleChanged([{ start: viewingEvent.start, end: viewingEvent.end }]);
@@ -2451,6 +2457,7 @@ function CalendarBody({
           )}
           onOpenTask={onOpenTaskForEvent}
           onLinked={handleSaved}
+          onActivityChanged={handleChanged}
           weekStartsOn={weekStartsOn}
           places={placeCatalog.places}
           previousTravel={
