@@ -13,6 +13,7 @@ import {
   MapPinned,
 } from "lucide-react";
 
+import { SkeletonBlock } from "@/components/calendar/calendar-skeleton";
 import { readErrorMessage } from "@/components/calendar/response-error";
 import { AnnualLeaveChip } from "@/components/work/annual-leave-chip";
 import { HeaderActions } from "@/components/nav/main-shell";
@@ -152,6 +153,10 @@ function WorkMonthScreen({
   const placeOptions = useMemo(() => resource.data?.placeOptions ?? [], [resource.data]);
   const loadError = resource.error;
   const loaded = resource.data !== null;
+  // 取得前は「記録が無い」ことがまだ分からない。「未登録」などは出さず、読み込み中は帯、
+  // 取れなかった（失敗・オフラインで保存済みも無い）ときは「—」にする（issue #1817）。
+  // 失敗の判定に `resource.error` を使わないのは、オフライン中の失敗には理由が入らないため。
+  const pending = !loaded && resource.loading;
   // 年休の残り日数のチップを取り直す合図。記録の保存・再計算・オフラインの送信完了で増やす（issue #1484）。
   const [leaveReloadKey, setLeaveReloadKey] = useState(0);
   const bumpLeave = useCallback(() => setLeaveReloadKey((key) => key + 1), []);
@@ -381,11 +386,16 @@ function WorkMonthScreen({
               </Button>
             </div>
 
-            {!loaded && !loadError && (
-              <p className="type-body-small text-on-surface-variant">読み込んでいます…</p>
+            {pending ? (
+              <div role="status" className="flex h-5 items-center gap-4 px-1">
+                <span className="sr-only">読み込んでいます…</span>
+                <SkeletonBlock className="h-3.5 w-14" />
+                <SkeletonBlock className="h-3.5 w-12" />
+                <SkeletonBlock className="h-3.5 w-12" />
+              </div>
+            ) : (
+              <Tally records={records} days={days} />
             )}
-
-            <Tally records={records} days={days} />
             {/*
               日別の一覧は、カードの幅が36rem以上あれば前半・後半の2段に分け、1か月ぶんがスクロール
               せずに入るようにする（issue #636）。列優先で流すため、段の中は上から日付順のまま。
@@ -400,7 +410,7 @@ function WorkMonthScreen({
                   } as React.CSSProperties
                 }
               >
-                {days.map((dateKey) => {
+                {days.map((dateKey, index) => {
                   const record = records.find((item) => coversDate(item, dateKey));
                   const holiday = japaneseHolidayName(dateKey);
                   // 未対応の手続き。事後登録は終了日を過ぎるまで含まれないため、まだできない
@@ -413,6 +423,8 @@ function WorkMonthScreen({
                     <button
                       key={dateKey}
                       type="button"
+                      // 取得前に押せると、記録がある日でも新規の入力画面が開く。
+                      disabled={!loaded}
                       onClick={() => openDay(dateKey)}
                       className={cn(
                         "flex w-full items-center gap-3 border-b border-outline-variant py-2.5 text-left last:border-b-0",
@@ -420,8 +432,8 @@ function WorkMonthScreen({
                         // スクロール中に見つけにくい。塗りは項目名・祝日名・未対応のバッジの後ろに
                         // 敷くだけで、それらの色は変えない。
                         dateKey === todayKey
-                          ? "bg-primary/8 hover:bg-primary/12"
-                          : "hover:bg-on-surface/8",
+                          ? "bg-primary/8 enabled:hover:bg-primary/12"
+                          : "enabled:hover:bg-on-surface/8",
                       )}
                     >
                       {/*
@@ -448,7 +460,18 @@ function WorkMonthScreen({
                           受け取らせ、印（`shrink-0`）を押し出さない。入れ子の箱にまとめると、その箱の
                           ほうが縮んで印が枠からはみ出す。狭いときに切れるのは項目名と祝日名の末尾で、
                           どちらも `truncate` で末尾から切れる。 */}
-                      {record ? (
+                      {!loaded ? (
+                        pending ? (
+                          // 高さは項目名の行と同じにし、取得後に行が動かないようにする。
+                          <span aria-hidden className="flex h-5 flex-1 items-center">
+                            <SkeletonBlock
+                              className={cn("h-3.5", PENDING_WIDTHS[index % PENDING_WIDTHS.length])}
+                            />
+                          </span>
+                        ) : (
+                          <span className="type-body-medium flex-1 text-outline">—</span>
+                        )
+                      ) : record ? (
                         <span
                           className={cn(
                             "type-body-medium min-w-0 flex-1 truncate",
@@ -548,6 +571,9 @@ function WorkMonthScreen({
           openTodoCount={openTodos.length}
           openLeaveCount={openLeaveCount}
           todayKey={todayKey}
+          unloadedLabel={
+            loaded ? null : pending ? "読み込んでいます…" : "取得できませんでした。"
+          }
           writeDisabled={busy || offline}
           onToggle={toggleTodo}
           onOpen={(record) => {
@@ -597,6 +623,7 @@ function ProceduresDialog({
   openTodoCount,
   openLeaveCount,
   todayKey,
+  unloadedLabel,
   writeDisabled,
   onToggle,
   onOpen,
@@ -609,6 +636,8 @@ function ProceduresDialog({
   openTodoCount: number;
   openLeaveCount: number;
   todayKey: string;
+  /** 取得前に「ありません」の代わりに出す文言。取得できていれば null（issue #1817）。 */
+  unloadedLabel: string | null;
   writeDisabled: boolean;
   onToggle: (record: WorkRecordItem, todo: WorkTodo, done: boolean) => void;
   onOpen: (record: WorkRecordItem) => void;
@@ -641,7 +670,7 @@ function ProceduresDialog({
               split={trips}
               todayKey={todayKey}
               todos={["preApplied", "postRegistered"]}
-              emptyLabel="未対応の手続きはありません。"
+              emptyLabel={unloadedLabel ?? "未対応の手続きはありません。"}
               writeDisabled={writeDisabled}
               onToggle={onToggle}
               onOpen={onOpen}
@@ -671,7 +700,7 @@ function ProceduresDialog({
               split={leaves}
               todayKey={todayKey}
               todos={["preApplied"]}
-              emptyLabel="未申請の年休はありません。"
+              emptyLabel={unloadedLabel ?? "未申請の年休はありません。"}
               writeDisabled={writeDisabled}
               onToggle={onToggle}
               onOpen={onOpen}
@@ -875,6 +904,9 @@ function RecordRow({
     </div>
   );
 }
+
+/** 読み込み中の帯の幅。全行が同じ長さだと表の罫に見えるため散らす。 */
+const PENDING_WIDTHS = ["w-20", "w-16", "w-24", "w-18", "w-22"];
 
 /** 月間集計の項目名。時間休だけは日ではなく時間で数えるため、年休とは別の項目にする。 */
 const HOURLY_LEAVE_TALLY = "時間休";
