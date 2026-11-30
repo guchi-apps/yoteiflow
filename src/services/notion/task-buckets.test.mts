@@ -131,3 +131,12 @@ test("来週が翌月にかかる日は来週を優先する", () => {
   assert.deepEqual(buckets.nextWeek, [nextWeek]);
   assert.deepEqual(buckets.month1, []);
 });
+
+test("今日が31日でも年月の区分は飛ばない", () => {
+  const february = makeTask({ id: "feb", due: "2027-02-01" });
+
+  const buckets = classifyTasks([february], "2026-12-31", dateKeyOf, "due", 0);
+
+  assert.deepEqual(buckets.month2, [february]);
+  assert.equal(taskBucketLabels("2026-12-31").month2, "2027年2月");
+});
