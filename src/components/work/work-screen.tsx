@@ -24,7 +24,6 @@ import { SlowNetworkNotice } from "@/components/offline/slow-network-notice";
 import { useApiResource } from "@/components/offline/use-api-resource";
 import { useReconnectRefresh } from "@/components/offline/use-reconnect-refresh";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RefreshButton } from "@/components/ui/refresh-button";
@@ -397,13 +396,14 @@ function WorkMonthScreen({
               <Tally records={records} days={days} />
             )}
             {/*
-              日別の一覧は、カードの幅が36rem以上あれば前半・後半の2段に分け、1か月ぶんがスクロール
+              日別の一覧は薄い色のカードで囲わず、画面の地に行と横線だけで並べる（issue #1818）。
+              一覧の幅が36rem以上あれば前半・後半の2段に分け、1か月ぶんがスクロール
               せずに入るようにする（issue #636）。列優先で流すため、段の中は上から日付順のまま。
               1日1行・行の高さを揃える決まり（issue #521）は変えない。
             */}
-            <Card className="@container/days py-2">
-              <CardContent
-                className="px-4 @xl/days:grid @xl/days:grid-flow-col @xl/days:grid-rows-(--work-day-rows) @xl/days:gap-x-6"
+            <div className="@container/days">
+              <div
+                className="@xl/days:grid @xl/days:grid-flow-col @xl/days:grid-rows-(--work-day-rows) @xl/days:gap-x-6"
                 style={
                   {
                     "--work-day-rows": `repeat(${Math.ceil(days.length / 2)}, auto)`,
@@ -540,8 +540,8 @@ function WorkMonthScreen({
                     </button>
                   );
                 })}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
 
             {/* 勤務予定・移動の再計算は、月を開くたびに押すものではないため一番下に置く（issue #1271）。 */}
             {!offline && (
