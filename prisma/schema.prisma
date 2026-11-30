@@ -360,6 +360,8 @@ model RunningActivity {
   title      String
   calendarId String
   startedAt  DateTime
+  // 移動の詳細から始めた記録の移動。停止した時点で ActivityEventLink を作る（issue #1810）
+  travelId   String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1168,6 +1170,8 @@ model ActivityEventLink {
   plannedCalendarId String
   plannedEventId    String // 繰り返し予定は展開した1回分のID
   plannedTitle      String
+  // 紐づけ先が移動のときの移動ID。このとき plannedCalendarId / plannedEventId は空文字（issue #1810）
+  travelId          String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1177,4 +1181,5 @@ model ActivityEventLink {
   // 記録1件につき予定は1件まで。予定には複数の記録を紐づけられる（睡眠が分かれる等）。
   @@unique([userId, recordEventId])
   @@index([userId, plannedEventId])
+  @@index([userId, travelId])
 }

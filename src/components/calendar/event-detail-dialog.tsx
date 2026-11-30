@@ -98,6 +98,7 @@ export function EventDetailDialog({
   onTravelLinkChanged,
   onActivityLinksChanged,
   onOpenEventById,
+  onOpenTravelById,
   renderEdit,
   onEditSaved,
 }: {
@@ -175,6 +176,8 @@ export function EventDetailDialog({
   onActivityLinksChanged?: (links: ActivityLinkItem[]) => void;
   /** 紐づけの相手の予定を開く。手元に無ければ false（押せない表示にする）。 */
   onOpenEventById?: (eventId: string) => boolean;
+  /** 活動記録に紐づいた移動を開く（issue #1810）。手元に無ければ false。 */
+  onOpenTravelById?: (travelId: string) => boolean;
 }) {
   // 既存の移動を後から結ぶ（issue #1105）。選ぶ画面を出す間は表示画面を閉じる。
   const [linkingTravel, setLinkingTravel] = useState(false);
@@ -697,6 +700,7 @@ export function EventDetailDialog({
             readOnly={readOnly}
             onChanged={(links) => onActivityLinksChanged?.(links)}
             onOpenEvent={(id) => onOpenEventById?.(id) ?? false}
+            onOpenTravel={(id) => onOpenTravelById?.(id) ?? false}
           />
 
           {/* 予定の持ち物（issue #1080）。期限は向かう移動の出発から自動で決まる。 */}

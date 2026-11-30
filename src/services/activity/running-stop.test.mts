@@ -10,8 +10,10 @@ const STUBS: Record<string, string> = {
   "@/lib/db": "export const db = globalThis.__stub.db;",
   "@/services/activity/settings": "export const getActivityCalendarId = async () => 'cal';",
   "@/services/activity/today-cache": "export const clearTodayEventsCache = () => {};",
+  "@/services/calendar/activity-event-links":
+    "export const linkRecordToTravel = async (userId, travelId, record) => { await globalThis.__stub.link(travelId, record); };",
   "@/services/google-calendar/events":
-    "export const createEvent = async (...args) => globalThis.__stub.events.push(args[2]);",
+    "export const createEvent = async (...args) => ({ id: 'ev' + globalThis.__stub.events.push(args[2]) });",
   "@/services/google-calendar/settings": "export const SETTING_ORDER = [];",
   "@/services/calendar/write-context":
     "export const resolveGoogleAccountForCalendar = async () => { await globalThis.__stub.interrupt(); return { ok: true, account: {} }; };",
@@ -28,7 +30,7 @@ register(
   `)}`,
 );
 
-type Row = { id: string; userId: string; title: string; calendarId: string; startedAt: Date };
+type Row = { id: string; userId: string; title: string; calendarId: string; startedAt: Date; travelId?: string };
 type Where = Partial<Row>;
 
 let row: Row | null = null;
@@ -42,6 +44,12 @@ const matches = (where: Where) =>
 const stub = {
   events: [] as { start: string }[],
   interrupt: async () => {},
+  links: [] as { travelId: string; eventId: string }[],
+  linkError: false,
+  link: async (travelId: string, record: { eventId: string }) => {
+    if (stub.linkError) throw new Error("db down");
+    stub.links.push({ travelId, eventId: record.eventId });
+  },
   db: {
     uiSetting: { findUnique: async () => null },
     runningActivity: {
@@ -72,6 +80,8 @@ const END = new Date("2026-11-29T10:00:00.000Z");
 beforeEach(() => {
   row = { id: "r1", userId: "u", title: "A", calendarId: "cal", startedAt: OLD };
   stub.events.length = 0;
+  stub.links.length = 0;
+  stub.linkError = false;
   // 停止が行を読んでから確保するまでの間に、開始時刻の修正を1回だけ割り込ませる
   let done = false;
   stub.interrupt = async () => {
@@ -103,4 +113,20 @@ test("他の停止が先に確保していたら、予定を作らない", async
   };
   assert.equal((await stopRunningActivity("u", END)).status, "not_running");
   assert.equal(stub.events.length, 0);
+});
+
+test("移動から始めた記録は、できた予定をその移動へ紐づける", async () => {
+  stub.interrupt = async () => {};
+  row!.travelId = "t1";
+  await stopRunningActivity("u", END);
+  assert.deepEqual(stub.links, [{ travelId: "t1", eventId: "ev1" }]);
+});
+
+test("紐づけの保存に失敗しても、停止は成功する", async (t) => {
+  t.mock.method(console, "error", () => {});
+  stub.interrupt = async () => {};
+  stub.linkError = true;
+  row!.travelId = "t1";
+  assert.equal((await stopRunningActivity("u", END)).status, "saved");
+  assert.equal(row, null);
 });

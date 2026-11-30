@@ -36,6 +36,7 @@ async function sendOp(op: PendingOp): Promise<Sent> {
           presetId: op.presetId,
           title: op.presetId ? undefined : op.title,
           startedAt: op.at,
+          travelId: op.travelId,
         }),
       });
       break;
@@ -173,7 +174,7 @@ export async function flushActivityQueue(): Promise<FlushResult> {
 }
 
 export type SubmitInput =
-  | { kind: "start"; presetId?: string; title: string; at?: string }
+  | { kind: "start"; presetId?: string; title: string; at?: string; travelId?: string }
   | { kind: "stop"; at?: string }
   | { kind: "discard" }
   | { kind: "updateStart"; startedAt: string };
@@ -225,6 +226,7 @@ export async function submitActivityOp(
           kind: "start",
           presetId: input.presetId,
           title: input.title,
+          travelId: input.travelId,
           at: input.at ?? (withClientTime ? createdAt : undefined),
         };
       case "stop":

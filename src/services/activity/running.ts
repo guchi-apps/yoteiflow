@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getActivityCalendarId } from "@/services/activity/settings";
+import { linkRecordToTravel } from "@/services/calendar/activity-event-links";
 import { clearTodayEventsCache } from "@/services/activity/today-cache";
 import { createEvent } from "@/services/google-calendar/events";
 import { SETTING_ORDER } from "@/services/google-calendar/settings";
@@ -74,6 +75,7 @@ export async function getRunningActivity(userId: string): Promise<RunningActivit
     title: running.title,
     calendarId: running.calendarId,
     startedAt: running.startedAt.toISOString(),
+    travelId: running.travelId,
   };
 }
 
@@ -89,7 +91,7 @@ export async function getRunningActivity(userId: string): Promise<RunningActivit
  */
 export async function startActivity(
   userId: string,
-  input: { title: string; startedAt?: Date },
+  input: { title: string; startedAt?: Date; travelId?: string },
 ): Promise<{ running: RunningActivityItem; saved: ActivitySavedRange | null }> {
   // 切り替えでは、前の記録の終わりと次の記録の始まりを同じ時刻にする。
   // それぞれで現在時刻を取ると、その間に何も記録していない数ミリ秒の隙間ができる。
@@ -113,6 +115,7 @@ export async function startActivity(
           title: current.title,
           calendarId: current.calendarId,
           startedAt: current.startedAt.toISOString(),
+          travelId: current.travelId,
         },
         saved: null,
       };
@@ -131,8 +134,8 @@ export async function startActivity(
 
   const running = await db.runningActivity.upsert({
     where: { userId },
-    create: { userId, title: input.title, calendarId, startedAt },
-    update: { title: input.title, calendarId, startedAt },
+    create: { userId, title: input.title, calendarId, startedAt, travelId: input.travelId ?? null },
+    update: { title: input.title, calendarId, startedAt, travelId: input.travelId ?? null },
   });
 
   return {
@@ -140,6 +143,7 @@ export async function startActivity(
       title: running.title,
       calendarId: running.calendarId,
       startedAt: running.startedAt.toISOString(),
+      travelId: running.travelId,
     },
     saved: saved.status === "saved" ? saved.range : null,
   };
@@ -236,8 +240,9 @@ export async function stopRunningActivity(
     Math.max(requestedEnd.getTime(), start.getTime() + MIN_ACTIVITY_MINUTES * 60_000),
   );
 
+  let created: { id: string };
   try {
-    await createEvent(target.account, running.calendarId, {
+    created = await createEvent(target.account, running.calendarId, {
       title: running.title,
       allDay: false,
       start: start.toISOString(),
@@ -256,6 +261,7 @@ export async function stopRunningActivity(
           title: running.title,
           calendarId: running.calendarId,
           startedAt: running.startedAt,
+          travelId: running.travelId,
         },
       })
       .catch((restoreError: unknown) => {
@@ -273,6 +279,20 @@ export async function stopRunningActivity(
   // ウィジェットの今日の合計は、Googleから取った予定を短時間持ち回して求めている。
   // いま作ったぶんが載るまで待たせると、画面では止まっているのに合計が増えない時間ができる。
   clearTodayEventsCache(userId);
+
+  // 移動の詳細から始めた記録は、その移動へ紐づける（issue #1810）。予定はもうできているため、
+  // 紐づけの保存に失敗しても停止は成功にする（失敗にすると、止めた記録をもう一度止められない）。
+  if (running.travelId) {
+    await linkRecordToTravel(userId, running.travelId, {
+      calendarId: running.calendarId,
+      eventId: created.id,
+      title: running.title,
+      start,
+      end,
+    }).catch((error: unknown) => {
+      console.error("[dayspan] failed to link activity record to travel:", error);
+    });
+  }
 
   return { status: "saved", range: { start: start.toISOString(), end: end.toISOString() } };
 }
