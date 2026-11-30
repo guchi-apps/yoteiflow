@@ -188,3 +188,30 @@ export function trainFromTravel(
     note: detail && readYahooRouteStops(detail).length > 0 ? detail.slice(0, MAX_NOTE) : null,
   };
 }
+
+/** 勤務に紐づく移動の組（出発地 → 行き先）に、すでに登録してある値。 */
+export type CommuteRegistrations = {
+  trains: { departMinutes: number; durationMinutes: number }[];
+  routes: { mode: string; minutes: number }[];
+};
+
+/**
+ * この移動の内容が通勤経路に登録済みか（issue #1809）。登録済みなら登録の操作を出さない。
+ * 出発時刻と所要時間が同じ電車があれば登録済み。途中駅の無い移動は所要時間だけを登録するため、
+ * 同じ移動方法の既定の移動時間が同じ分数のときも登録済みとする。
+ * 組に別の時刻の電車があるだけなら登録済みにしない（2本目の電車を登録できるように）。
+ */
+export function isCommuteRegistered(
+  travel: CommuteTravelSource & { mode: string },
+  registered: CommuteRegistrations,
+  timeZone: string,
+): boolean {
+  const departMinutes = minutesOfDay(travel.start, timeZone);
+  const duration = Math.round((new Date(travel.end).getTime() - new Date(travel.start).getTime()) / 60_000);
+  const sameTrain = registered.trains.some(
+    (train) => train.departMinutes === departMinutes && train.durationMinutes === duration,
+  );
+  if (sameTrain) return true;
+  if (readYahooRouteStops(travel.routeDetail || travel.note || "").length > 0) return false;
+  return registered.routes.some((route) => route.mode === travel.mode && route.minutes === duration);
+}
