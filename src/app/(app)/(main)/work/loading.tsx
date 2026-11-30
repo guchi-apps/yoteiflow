@@ -27,9 +27,12 @@ export default function Loading() {
               ))}
             </div>
 
-            <div className="flex flex-col gap-3 rounded-xl bg-surface-container-low p-4">
+            <div className="flex flex-col">
               {Array.from({ length: 10 }, (_, i) => (
-                <div key={i} className="flex items-center gap-3">
+                <div
+                  key={i}
+                  className="flex h-10 items-center gap-3 border-b border-outline-variant last:border-b-0"
+                >
                   <SkeletonBlock className="h-3 w-12" />
                   <SkeletonBlock className="h-4 w-24" />
                 </div>
