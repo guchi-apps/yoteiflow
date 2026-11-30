@@ -4325,9 +4325,11 @@ Google Calendarの `Event.status`（`tentative`）フィールドをそのまま
 
 ## 49. 勤務に紐づく移動の通勤経路（issue #1701）
 
-勤務記録から自動生成した移動（`WorkGenerated` の `OUTBOUND`・`RETURN`）の詳細に「通勤経路」欄を出す（`work-commute-section.tsx`・`GET /api/travels/[travelId]/work-commute`）。
+勤務記録から自動生成した移動（`WorkGenerated` の `OUTBOUND`・`RETURN`）の詳細の「移動の操作」（既定で閉じる）に、通勤経路の登録のカードを出す（`work-commute-section.tsx`・`GET /api/travels/[travelId]/work-commute`・issue #1809）。押した時点で登録し、直後はカードの代わりに結果の文を出す。
 
-- 経路（途中駅つきの Yahoo!乗換案内）が読める移動は「この経路を通勤経路に登録」で、よく使う電車（`WorkTrain`）へ出発時刻・所要時間・経路詳細・名前を保存する（`trainFromTravel()`）。経路が無い移動は所要時間だけを既定の移動時間（`WorkRouteDefault`）へ登録する。
+- **登録済みなら出さない**（`isCommuteRegistered()`）: 同じ組に出発時刻と所要時間が同じ電車があれば登録済み。途中駅の無い移動は、同じ移動方法の既定の移動時間が同じ分数のときも登録済み。組に別の時刻の電車があるだけなら出す。
+
+- 経路（途中駅つきの Yahoo!乗換案内）が読める移動は「通勤経路に登録」で、よく使う電車（`WorkTrain`）へ出発時刻・所要時間・経路詳細・名前を保存する（`trainFromTravel()`）。経路が無い移動は所要時間だけを既定の移動時間（`WorkRouteDefault`）へ登録する。
 - 登録のキー（出発地・行き先）は移動の `名前 住所` ではなく、`WorkGenerated` の控えの見出し（生の場所名の `<出発> → <到着>`）から求める。
 - 勤務同期は電車の経路全文を `note` ではなく `TravelPlan.routeDetail` へ入れる（電車が無い回は項目ごと送らず、利用者が取り込んだ経路を消さない）。詳細画面の「経路: 駅 → 駅」表示・「ここから再検索」（§29）が駅名間で効く。控えの比較項目に note・routeDetail は無いため手動調整扱いにならない。
 - スキーマ変更なし。実機（iOS）は未確認。

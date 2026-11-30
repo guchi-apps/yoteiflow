@@ -2,34 +2,31 @@
 
 import { useEffect, useState } from "react";
 
-import { TrainFront } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
+import { placeDisplayName } from "@/lib/place-text";
 import { GENERATED_NOTE } from "@/lib/work-generated-note";
-import { trainFromTravel } from "@/lib/work-sync/train";
+import { isCommuteRegistered, trainFromTravel, type CommuteRegistrations } from "@/lib/work-sync/train";
 import { readYahooRouteStops } from "@/lib/yahoo-transit-route";
 import type { TravelItem } from "@/types/calendar";
 
 type Commute = { kind: "OUTBOUND" | "RETURN"; origin: string; destination: string };
+type Loaded = { travelId: string; commute: Commute; registered: CommuteRegistrations };
+type Result = { travelId: string; ok: boolean; text: string };
+
+export type WorkCommuteAction =
+  | { type: "register"; title: string; description: string; busy: boolean; error: string | null; run: () => void }
+  | { type: "done"; text: string };
 
 /**
- * 勤務に紐づく移動の詳細に出す「通勤経路」欄（issue #1701）。
+ * 勤務に紐づく移動の「通勤経路に登録」（issue #1701）。移動の詳細の「移動の操作」に置き、
+ * 登録済みなら何も返さない（issue #1809）。登録した直後は結果の文だけを返す。
  * 経路を「よく使う電車」へ、経路が無い（所要時間だけの）移動は既定の移動時間として登録する。
  * 登録先のキーは移動の文字列ではなく、勤務同期の控えから求めた生の場所名（`/api/travels/[id]/work-commute`）。
  * 自動生成の移動だけ（メモの印で絞り、他の移動では取得しない）。
  */
-export function WorkCommuteSection({
-  travel,
-  timeZone,
-  readOnly,
-}: {
-  travel: TravelItem;
-  timeZone: string;
-  readOnly?: boolean;
-}) {
+export function useWorkCommute(travel: TravelItem, timeZone: string): WorkCommuteAction | null {
   const generated = Boolean(travel.note?.includes(GENERATED_NOTE));
-  const [commute, setCommute] = useState<Commute | null>(null);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -37,8 +34,10 @@ export function WorkCommuteSection({
     let alive = true;
     fetch(`/api/travels/${travel.id}/work-commute`)
       .then((response) => (response.ok ? response.json() : null))
-      .then((body: { commute: Commute | null } | null) => {
-        if (alive) setCommute(body?.commute ?? null);
+      .then((body: { commute: Commute | null; registered?: CommuteRegistrations } | null) => {
+        if (alive && body?.commute && body.registered) {
+          setLoaded({ travelId: travel.id, commute: body.commute, registered: body.registered });
+        }
       })
       .catch(() => {});
     return () => {
@@ -46,16 +45,23 @@ export function WorkCommuteSection({
     };
   }, [generated, travel.id]);
 
-  if (!generated || !commute) return null;
+  if (!generated || loaded?.travelId !== travel.id) return null;
+
+  const own = result?.travelId === travel.id ? result : null;
+  if (own?.ok) return { type: "done", text: own.text };
+
+  const { commute, registered } = loaded;
+  if (isCommuteRegistered(travel, registered, timeZone)) return null;
 
   const detail = travel.routeDetail || travel.note || "";
   const hasRoute = readYahooRouteStops(detail).length > 0;
   const minutes = Math.round((new Date(travel.end).getTime() - new Date(travel.start).getTime()) / 60_000);
   const leg = commute.kind === "OUTBOUND" ? "往路" : "復路";
+  const pair = `${placeDisplayName(commute.origin)} → ${placeDisplayName(commute.destination)}`;
 
   const register = async () => {
     setBusy(true);
-    setMessage(null);
+    setResult(null);
     try {
       let response: Response;
       if (hasRoute) {
@@ -83,41 +89,30 @@ export function WorkCommuteSection({
         const body = (await response.json().catch(() => null)) as { message?: string } | null;
         throw new Error(body?.message ?? "登録できませんでした。");
       }
-      setMessage({
+      setResult({
+        travelId: travel.id,
         ok: true,
         text: hasRoute
-          ? "よく使う電車へ登録しました（設定 ▸ 勤務）。勤務の入力で選ぶと、この時刻で移動を作ります。他の日の既に作った移動は変更していません。"
+          ? "よく使う電車へ登録しました（勤務 ▸ 場所の設定）。勤務の入力で選ぶと、この時刻で移動を作ります。他の日の既に作った移動は変更していません。"
           : "既定の移動時間として登録しました。他の日の既に作った移動は変更していません。",
       });
     } catch (error) {
-      setMessage({ ok: false, text: error instanceof Error ? error.message : "登録できませんでした。" });
+      setResult({
+        travelId: travel.id,
+        ok: false,
+        text: error instanceof Error ? error.message : "登録できませんでした。",
+      });
     } finally {
       setBusy(false);
     }
   };
 
-  return (
-    <div className="flex flex-col gap-2 rounded-md border border-outline-variant p-3">
-      <div className="flex items-center gap-2 font-bold">
-        <TrainFront className="size-4" />
-        通勤経路（{leg}）
-      </div>
-      <p className="type-body-small text-on-surface-variant">
-        {commute.origin} → {commute.destination}
-        {hasRoute
-          ? "。この経路を、よく使う電車に登録できます。"
-          : "。経路が無いため、所要時間だけを既定の移動時間として登録できます。経路は編集画面のYahoo!乗換案内から取り込むと、駅名間で表示・再検索できます。"}
-      </p>
-      <div>
-        <Button variant="outline" size="sm" disabled={readOnly || busy} onClick={register}>
-          {hasRoute ? "この経路を通勤経路に登録" : `所要時間${minutes}分を既定に登録`}
-        </Button>
-      </div>
-      {message && (
-        <p className={message.ok ? "type-body-small text-on-surface-variant" : "type-body-small text-error"}>
-          {message.text}
-        </p>
-      )}
-    </div>
-  );
+  return {
+    type: "register",
+    title: hasRoute ? `通勤経路に登録（${leg}）` : `所要時間${minutes}分を既定に登録（${leg}）`,
+    description: hasRoute ? `この経路を、${pair} の「よく使う電車」にする` : `${pair} の既定の移動時間にする`,
+    busy,
+    error: own ? own.text : null,
+    run: () => void register(),
+  };
 }
