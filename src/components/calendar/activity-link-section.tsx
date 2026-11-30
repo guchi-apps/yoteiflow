@@ -27,7 +27,8 @@ function span(link: ActivityLinkItem, timeZone: string): string {
 /**
  * 活動記録と予定の紐づけ（issue #1514・docs/spec.md §27）。
  *
- * - 活動記録の詳細: 紐づけ先の予定を出し、選ぶ・外すができる（記録1件につき予定は1件）
+ * - 活動記録の詳細: 紐づけ先の予定を出し、選ぶ・外すができる（記録1件につき予定は1件）。
+ *   移動の詳細から始めた記録は「紐づいた移動」を出す（issue #1810）
  * - 予定の詳細: この予定に紐づいた活動記録を一覧で出す（操作は記録側から）
  * 両側の項目名・時間帯はサーバーが写しを持つため、取得範囲の外でも出せる。
  */
@@ -39,6 +40,7 @@ export function ActivityLinkSection({
   readOnly,
   onChanged,
   onOpenEvent,
+  onOpenTravel,
 }: {
   event: CalendarEventItem;
   timeZone: string;
@@ -49,6 +51,8 @@ export function ActivityLinkSection({
   onChanged: (links: ActivityLinkItem[]) => void;
   /** 相手の予定が手元にあれば開く。無ければ false（行は押せない表示にする）。 */
   onOpenEvent: (eventId: string) => boolean;
+  /** 紐づいた移動が手元にあれば開く。無ければ false。 */
+  onOpenTravel: (travelId: string) => boolean;
 }) {
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -126,22 +130,24 @@ export function ActivityLinkSection({
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center gap-1 text-xs text-on-surface-variant">
           <Link2 className="size-3.5" />
-          紐づいた予定
+          {link?.travelId ? "紐づいた移動" : "紐づいた予定"}
         </div>
         {link ? (
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => onOpenEvent(link.plannedEventId)}
+              onClick={() =>
+                link.travelId ? onOpenTravel(link.travelId) : onOpenEvent(link.plannedEventId)
+              }
               className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-outline-variant py-1.5 pr-2.5 pl-2 text-left text-xs text-on-surface"
             >
-              <span className="min-w-0 flex-1 truncate">{link.plannedTitle || "（無題の予定）"}</span>
+              <span className="min-w-0 flex-1 truncate">{link.plannedTitle || (link.travelId ? "移動" : "（無題の予定）")}</span>
               <ChevronRight className="size-4 shrink-0 opacity-70" />
             </button>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="予定との紐づけを外す"
+              aria-label={link.travelId ? "移動との紐づけを外す" : "予定との紐づけを外す"}
               disabled={readOnly || busy}
               onClick={unlink}
             >
@@ -160,7 +166,7 @@ export function ActivityLinkSection({
         )}
         {link && !readOnly && (
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => setPicking(true)}>
-            別の予定に付け替える…
+            {link.travelId ? "予定に付け替える…" : "別の予定に付け替える…"}
           </Button>
         )}
         {readOnly && <p className="text-xs text-on-surface-variant">{OFFLINE_WRITE_MESSAGE}</p>}

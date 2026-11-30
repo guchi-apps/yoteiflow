@@ -1,6 +1,7 @@
 import type { ActivityEventLink } from "@prisma/client";
 
 import { db } from "@/lib/db";
+import { travelTitle } from "@/lib/travel-title";
 import { listActivityCalendarIds } from "@/services/activity/settings";
 import type { ActivityLinkItem, CalendarEventItem } from "@/types/calendar";
 
@@ -44,6 +45,7 @@ export function toActivityLinkItem(link: ActivityEventLink): ActivityLinkItem {
     plannedCalendarId: link.plannedCalendarId,
     plannedEventId: link.plannedEventId,
     plannedTitle: link.plannedTitle,
+    travelId: link.travelId,
   };
 }
 
@@ -130,6 +132,8 @@ export async function setActivityLink(
     plannedCalendarId: input.plannedCalendarId,
     plannedEventId: input.plannedEventId,
     plannedTitle: input.plannedTitle.slice(0, 191),
+    // 移動に紐づいた記録を予定へ付け替えたときは、移動との線を外す（記録1件につき相手は1つ）
+    travelId: null,
   };
 
   return db.activityEventLink.upsert({
@@ -137,6 +141,53 @@ export async function setActivityLink(
     create: { userId, recordEventId: input.recordEventId, ...data },
     update: data,
   });
+}
+
+/**
+ * 停止してできた記録の予定を、始めたときの移動へ紐づける（issue #1810）。
+ * 記録中に移動が消されていたら何もしない。
+ */
+export async function linkRecordToTravel(
+  userId: string,
+  travelId: string,
+  record: { calendarId: string; eventId: string; title: string; start: Date; end: Date },
+): Promise<void> {
+  const travel = await db.travelPlan.findFirst({ where: { id: travelId, userId } });
+  if (!travel) return;
+
+  const data = {
+    recordCalendarId: record.calendarId,
+    recordTitle: record.title.slice(0, 191),
+    recordStart: record.start,
+    recordEnd: record.end,
+    plannedCalendarId: "",
+    plannedEventId: "",
+    plannedTitle: travelTitle(travel).slice(0, 191),
+    travelId,
+  };
+
+  await db.activityEventLink.upsert({
+    where: { userId_recordEventId: { userId, recordEventId: record.eventId } },
+    create: { userId, recordEventId: record.eventId, ...data },
+    update: data,
+  });
+}
+
+/** 移動に紐づいた活動記録。古い順。 */
+export async function listActivityLinksForTravel(
+  userId: string,
+  travelId: string,
+): Promise<ActivityLinkItem[]> {
+  const links = await db.activityEventLink.findMany({
+    where: { userId, travelId },
+    orderBy: { recordStart: "asc" },
+  });
+  return links.map(toActivityLinkItem);
+}
+
+/** 移動を消したときに、指す先が無くなる紐づけを消す（記録の予定は残る）。 */
+export async function dropActivityLinksForTravel(userId: string, travelId: string): Promise<void> {
+  await db.activityEventLink.deleteMany({ where: { userId, travelId } });
 }
 
 /** 紐づけを外す（記録・予定は残る）。 */

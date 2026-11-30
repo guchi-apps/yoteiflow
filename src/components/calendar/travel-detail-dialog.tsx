@@ -33,6 +33,7 @@ import {
 import { tintedEventColors } from "./calendar-color";
 import { DeleteItemDialog } from "./delete-item-dialog";
 import { placeCoordinates } from "./location-input";
+import { TravelActivitySection } from "./travel-activity-section";
 import { TravelNote } from "./travel-note";
 import { TravelRouteCard } from "./travel-route-card";
 import { useWorkCommute } from "./work-commute-section";
@@ -61,6 +62,7 @@ export function TravelDetailDialog({
   linkedTasks = [],
   onOpenTask,
   onLinked,
+  onActivityChanged,
   onCreateTask,
   linkedEventTitle,
   linkedEventRange,
@@ -85,6 +87,8 @@ export function TravelDetailDialog({
   onOpenTask?: (task: TaskItem) => void;
   /** タスクを紐づけたあと。変わった期間を渡して取り直す。 */
   onLinked?: (touched: TouchedRange[] | null) => void;
+  /** 活動記録の開始・停止・紐づけの解除のあと（issue #1810）。画面は閉じずに取り直す。 */
+  onActivityChanged?: (touched: TouchedRange[] | null) => void;
   /** 紐づけた状態で新しいタスクを作る（issue #1079）。入力画面へ渡す。 */
   onCreateTask?: (stage: TaskEventStage, target: TaskLinkTarget) => void;
   /** 紐づいている予定の名前。取得済みの予定から引いた値で、範囲外などで引けなければ null。 */
@@ -268,6 +272,14 @@ export function TravelDetailDialog({
               </span>
             </DetailRow>
           )}
+
+          {/* 経路カードは長いため、その上に置いて最初の画面で押せるようにする（issue #1810） */}
+          <TravelActivitySection
+            travel={travel}
+            timeZone={timeZone}
+            readOnly={readOnly}
+            onChanged={(touched) => onActivityChanged?.(touched)}
+          />
 
           {noteText && (
             <CollapsibleNote>

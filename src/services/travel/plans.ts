@@ -1,6 +1,7 @@
 import type { TravelPlan } from "@prisma/client";
 
 import { db } from "@/lib/db";
+import { dropActivityLinksForTravel } from "@/services/calendar/activity-event-links";
 import { travelTitle } from "@/lib/travel-title";
 import { parseVia, serializeVia } from "@/lib/travel-via";
 import {
@@ -465,6 +466,7 @@ export async function deleteTravel(userId: string, travelId: string): Promise<bo
   // 紐づいたタスクの紐づけは外し、入っている日付は残す（予定を消したときと同じ扱い）。
   await dropLinksForTravel(userId, existing.id);
   await dropNotificationSettingForTravel(userId, existing.id);
+  await dropActivityLinksForTravel(userId, existing.id);
   // この移動を前の移動としていた続きの移動は、続きではなくなる（issue #1642）
   await db.travelPlan.updateMany({
     where: { userId, previousTravelId: existing.id },

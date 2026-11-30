@@ -15,6 +15,8 @@ type Body = {
   title?: string;
   /** 開始時刻（ISO 8601）。押し忘れて後から始めるとき以外は送らない。 */
   startedAt?: string;
+  /** 移動の詳細から始めた場合の移動（issue #1810）。停止した記録をこの移動へ紐づける。 */
+  travelId?: string;
 };
 
 /**
@@ -62,8 +64,14 @@ export async function POST(request: Request) {
     );
   }
 
+  // 本人の移動でなければ紐づけずに始める。断ると、ためた開始の再送中に移動が消えた場合に
+  // 記録そのものが同期できなくなる。
+  const travel = body.travelId
+    ? await db.travelPlan.findFirst({ where: { id: body.travelId, userId }, select: { id: true } })
+    : null;
+
   try {
-    const result = await startActivity(userId, { title, startedAt });
+    const result = await startActivity(userId, { title, startedAt, travelId: travel?.id });
 
     // ライブアクティビティへ送る（#971）。応答を待たせないのは、
     // 送信先のプッシュサーバーへの往復が、押してから画面が変わるまでの時間になるため。

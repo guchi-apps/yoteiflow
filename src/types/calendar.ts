@@ -76,6 +76,8 @@ export type ActivityLinkItem = {
   plannedCalendarId: string;
   plannedEventId: string;
   plannedTitle: string;
+  /** 紐づけ先が移動のとき（issue #1810）。このとき planned のカレンダー・予定IDは空文字。 */
+  travelId?: string | null;
 };
 
 /**
