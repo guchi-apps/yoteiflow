@@ -74,9 +74,18 @@ export async function buildWidgetTasks(
   const ordered: { task: TaskItem; bucket: WidgetTaskItem["bucket"] }[] = [
     ...sortTasks(buckets.overdue, "due").map((task) => ({ task, bucket: "overdue" as const })),
     ...sortTasks(buckets.today, "due").map((task) => ({ task, bucket: "today" as const })),
-    // 明日・今週・来週も、ウィジェットでは従来どおり「これから」の1区分として扱う（issue #903）。
+    // 明日から先は、ウィジェットでは従来どおり「これから」の1区分として扱う（issue #903・#1816）。
     ...sortTasks(
-      [...buckets.tomorrow, ...buckets.thisWeek, ...buckets.nextWeek, ...buckets.upcoming],
+      [
+        ...buckets.tomorrow,
+        ...buckets.thisWeek,
+        ...buckets.nextWeek,
+        ...buckets.thisMonth,
+        ...buckets.month1,
+        ...buckets.month2,
+        ...buckets.month3,
+        ...buckets.upcoming,
+      ],
       "due",
     ).map((task) => ({ task, bucket: "upcoming" as const })),
   ];
