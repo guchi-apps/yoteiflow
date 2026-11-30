@@ -54,7 +54,7 @@ import {
   overdueDaysLabel,
   sortDoneTasks,
   sortTasks,
-  TASK_BUCKET_LABELS,
+  taskBucketLabels,
   TASK_SORT_LABELS,
   TASK_SORTS,
   type TaskBucketKey,
@@ -72,6 +72,10 @@ const DUE_ORDER: Exclude<TaskBucketKey, "done" | "skipped">[] = [
   "tomorrow",
   "thisWeek",
   "nextWeek",
+  "thisMonth",
+  "month1",
+  "month2",
+  "month3",
   "upcoming",
   "someday",
 ];
@@ -151,7 +155,7 @@ export function TaskList({
     () => classifyTasks(tasks, todayKey, utils.itemDateKey, "planned", weekStartsOn),
     [tasks, todayKey, utils, weekStartsOn],
   );
-  const bucketLabels = TASK_BUCKET_LABELS;
+  const bucketLabels = useMemo(() => taskBucketLabels(todayKey), [todayKey]);
 
   // 分類の軸にタグを出してよいか。選択肢はNotionの取得に失敗しても空になり、その失敗は
   // 画面には出ない（services/notion/tag-options.ts）。タグが1つも無いまま切り替えられると、

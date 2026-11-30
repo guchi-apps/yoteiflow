@@ -10,22 +10,48 @@ export type TaskBucketKey =
   | "tomorrow"
   | "thisWeek"
   | "nextWeek"
+  | "thisMonth"
+  | "month1"
+  | "month2"
+  | "month3"
   | "upcoming"
   | "someday"
   | "done"
   | "skipped";
 
-export const TASK_BUCKET_LABELS: Record<TaskBucketKey, string> = {
+/** 翌月から3か月ぶんの区分。n番目が「今日の月 + n」（issue #1816）。 */
+const MONTH_BUCKETS = ["month1", "month2", "month3"] as const;
+
+type MonthBucketKey = (typeof MONTH_BUCKETS)[number];
+
+const FIXED_BUCKET_LABELS: Record<Exclude<TaskBucketKey, MonthBucketKey>, string> = {
   overdue: "期限切れ",
   today: "今日",
   tomorrow: "明日",
   thisWeek: "今週",
   nextWeek: "来週",
+  thisMonth: "今月",
   upcoming: "今後",
   someday: "期限未設定",
   done: "完了",
   skipped: "対応しない",
 };
+
+/** 見出しの文字。年月の区分は「今日」で変わるため、定数ではなく日付キーから作る。 */
+export function taskBucketLabels(todayKey: string): Record<TaskBucketKey, string> {
+  const [year, month] = todayKey.split("-").map(Number);
+  const monthLabel = (offset: number) => {
+    const index = month - 1 + offset;
+    return `${year + Math.floor(index / 12)}年${(index % 12) + 1}月`;
+  };
+
+  return {
+    ...FIXED_BUCKET_LABELS,
+    month1: monthLabel(1),
+    month2: monthLabel(2),
+    month3: monthLabel(3),
+  };
+}
 
 export type TaskSort = "due" | "priority" | "planned";
 
@@ -70,6 +96,12 @@ function nextWeekStartKey(todayKey: string, weekStartsOn: number): string {
   return toDateKey(addDays(today, 7 - offset));
 }
 
+/** 日付キーの月が、今日の月から何か月先か。 */
+function monthsAhead(dateKey: string, todayKey: string): number {
+  const index = (key: string) => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7));
+  return index(dateKey) - index(todayKey);
+}
+
 export function classifyTasks(
   tasks: TaskItem[],
   todayKey: string,
@@ -83,6 +115,10 @@ export function classifyTasks(
     tomorrow: [],
     thisWeek: [],
     nextWeek: [],
+    thisMonth: [],
+    month1: [],
+    month2: [],
+    month3: [],
     upcoming: [],
     someday: [],
     done: [],
@@ -113,7 +149,12 @@ export function classifyTasks(
     else if (dateKey === tomorrowKey) buckets.tomorrow.push(task);
     else if (dateKey < nextWeekStart) buckets.thisWeek.push(task);
     else if (dateKey < weekAfterNextStart) buckets.nextWeek.push(task);
-    else buckets.upcoming.push(task);
+    else {
+      // 来週より先は月で分け、4か月以上先だけを「今後」にする（issue #1816）。
+      const ahead = monthsAhead(dateKey, todayKey);
+      if (ahead === 0) buckets.thisMonth.push(task);
+      else buckets[MONTH_BUCKETS[ahead - 1] ?? "upcoming"].push(task);
+    }
   }
 
   return buckets;
