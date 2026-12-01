@@ -47,9 +47,10 @@ final class LiveActivityCoordinator {
                 }
                 observeToken(of: activity)
                 // 同じ記録の表示が2つ並ばないよう、新しく出たもの以外を終わらせる（#1824）。
-                // 開始の直後に push-to-start（サーバー）とアプリの突き合わせの request が重なりうる。
-                // 最後に作られた方が今の記録を持つため、古い方を消す
-                await endOthers(than: activity)
+                // 開始の直後に push-to-start（サーバー）とアプリの突き合わせの request が重なりうる（どちらも今の記録）。
+                // 受け取った方が有効なときだけ片付ける。両方が順に届いても、先に処理した方が後の方を
+                // 終わらせ、後の方は終了済みとして何もしないため、表示が0件にならない
+                if Self.isLive(activity) { await endOthers(than: activity) }
             }
         }
         for activity in Activity<RecordingActivityAttributes>.activities { observeToken(of: activity) }
