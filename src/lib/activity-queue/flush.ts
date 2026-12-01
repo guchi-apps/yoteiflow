@@ -11,6 +11,7 @@ import {
   type SendOutcome,
 } from "@/lib/activity-queue/ops";
 import { readQueue, setSyncState, writeQueue } from "@/lib/activity-queue/store";
+import { syncNativeLiveActivity } from "@/lib/native-live-activity";
 import type { RunningActivityItem } from "@/types/activity";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -167,6 +168,8 @@ export async function flushActivityQueue(): Promise<FlushResult> {
       setSyncState({ flushing: false });
     }
 
+    // ためた操作が届いたら、この端末のライブアクティビティも合わせる（issue #1824）
+    if (changed) syncNativeLiveActivity();
     return { changed };
   });
 
@@ -269,6 +272,7 @@ export async function submitActivityOp(
   const { outcome } = sent;
   if (outcome.type === "done" || outcome.type === "gone") {
     writeQueue(readQueue().filter((o) => o.id !== op.id));
+    syncNativeLiveActivity();
     return { status: "done", running: sent.running };
   }
 

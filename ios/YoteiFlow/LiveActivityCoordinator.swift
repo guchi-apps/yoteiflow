@@ -46,6 +46,10 @@ final class LiveActivityCoordinator {
                     continue
                 }
                 observeToken(of: activity)
+                // 同じ記録の表示が2つ並ばないよう、新しく出たもの以外を終わらせる（#1824）。
+                // 開始の直後に push-to-start（サーバー）とアプリの突き合わせの request が重なりうる。
+                // 最後に作られた方が今の記録を持つため、古い方を消す
+                await endOthers(than: activity)
             }
         }
         for activity in Activity<RecordingActivityAttributes>.activities { observeToken(of: activity) }
@@ -77,7 +81,16 @@ final class LiveActivityCoordinator {
               case .running(let running) = await LiveActivityClient.fetchRunning()
         else { return }
 
-        let activities = Activity<RecordingActivityAttributes>.activities
+        // iOSが8時間で終わらせたアクティビティは、ロック画面にしばらく残るが内容はもう更新できない（#1824）。
+        // 表示中に数えると update するだけで作り直さないため、外して即時に消す
+        var activities: [Activity<RecordingActivityAttributes>] = []
+        for activity in Activity<RecordingActivityAttributes>.activities {
+            if Self.isLive(activity) {
+                activities.append(activity)
+            } else {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
         let existing = activities.map {
             LiveActivityReconcile.Running(title: $0.content.state.title, startedAtEpoch: $0.content.state.startedAtEpoch)
         }
@@ -97,6 +110,20 @@ final class LiveActivityCoordinator {
                 let state = RecordingActivityAttributes.ContentState(title: item.title, startedAtEpoch: item.startedAtEpoch)
                 await activities[index].update(.init(state: state, staleDate: nil))
             }
+        }
+    }
+
+    /// 内容を更新できる状態か（終了・消去済みでない）
+    private static func isLive(_ activity: Activity<RecordingActivityAttributes>) -> Bool {
+        switch activity.activityState {
+        case .active, .stale: return true
+        default: return false
+        }
+    }
+
+    private func endOthers(than activity: Activity<RecordingActivityAttributes>) async {
+        for other in Activity<RecordingActivityAttributes>.activities where other.id != activity.id {
+            await other.end(nil, dismissalPolicy: .immediate)
         }
     }
 

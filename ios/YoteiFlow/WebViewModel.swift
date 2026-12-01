@@ -766,7 +766,7 @@ extension WebViewModel {
     /// サーバーへ登録できた push-to-start トークン（UserDefaults のキー）
     fileprivate static let registeredStartTokenKey = "liveActivityRegisteredStartToken"
 
-    /// 画面（Web）からの `status` / `enable` / `disable`。返事は必ず返す（スイッチが固まらないように）
+    /// 画面（Web）からの `status` / `enable` / `disable` / `sync`。返事は必ず返す（スイッチが固まらないように）
     fileprivate func handleLiveActivityBridge(_ body: Any) async -> [String: Any] {
         let action = (body as? [String: Any])?["action"] as? String ?? "status"
         let coordinator = LiveActivityCoordinator.shared
@@ -802,6 +802,12 @@ extension WebViewModel {
             registeredLiveActivityStartToken = nil
             UserDefaults.standard.removeObject(forKey: Self.registeredStartTokenKey)
             await LiveActivityClient.endAll()
+            return liveActivityReply()
+
+        case "sync":
+            // 画面で記録を始めた・止めた直後（#1824）。APNsが届かない・iOSが8時間で終わらせた表示でも、
+            // 前面にいる今のうちに今の記録へ合わせる（終了済みは作り直す）
+            await coordinator.reconcile()
             return liveActivityReply()
 
         default:

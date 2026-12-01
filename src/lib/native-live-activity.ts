@@ -53,3 +53,20 @@ async function call(action: "status" | "enable" | "disable"): Promise<NativeLive
 export const nativeLiveActivityStatus = () => call("status");
 export const enableNativeLiveActivity = () => call("enable");
 export const disableNativeLiveActivity = () => call("disable");
+
+/**
+ * 記録を変えた直後に、この端末のライブアクティビティを今の記録へ合わせさせる（issue #1824）。
+ *
+ * サーバーのAPNsが届かないとき、iOSが8時間で終わらせた表示が残っているときでも、前面にいる今のうちに
+ * アプリが突き合わせて作り直す。ブリッジが無い（ブラウザ・PWA・古いアプリ）なら何もしない。
+ * 待たず、失敗しても記録の操作には影響させない。
+ */
+export function syncNativeLiveActivity(): void {
+  const target = bridge();
+  if (!target) return;
+  try {
+    void Promise.resolve(target.postMessage({ action: "sync" })).catch(() => undefined);
+  } catch {
+    // 表示を合わせるだけのため、失敗しても無視する
+  }
+}

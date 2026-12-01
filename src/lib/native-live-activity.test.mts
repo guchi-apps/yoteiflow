@@ -28,3 +28,33 @@ test("アプリ側の失敗の文を持ち回す", () => {
   });
   assert.equal(status.error, "解除できませんでした。");
 });
+
+test("ブリッジが無い（ブラウザ・PWA）ときは、表示の突き合わせを頼まず何もしない", async () => {
+  const { syncNativeLiveActivity } = await import("@/lib/native-live-activity");
+  assert.doesNotThrow(() => syncNativeLiveActivity());
+});
+
+test("ブリッジがあれば sync を頼み、失敗しても投げない", async () => {
+  const { syncNativeLiveActivity } = await import("@/lib/native-live-activity");
+  const sent: unknown[] = [];
+  const globals = globalThis as unknown as { window?: unknown };
+  globals.window = {
+    webkit: {
+      messageHandlers: {
+        yoteiflowLiveActivity: {
+          postMessage: (message: unknown) => {
+            sent.push(message);
+            return Promise.reject(new Error("failed"));
+          },
+        },
+      },
+    },
+  };
+  try {
+    syncNativeLiveActivity();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(sent, [{ action: "sync" }]);
+  } finally {
+    delete globals.window;
+  }
+});
