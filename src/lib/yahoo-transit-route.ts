@@ -136,7 +136,7 @@ export function parseYahooTransitRoute(text: string): YahooTransitRoute | null {
 // 鉄道ではない区間の目印。路線名の行にこれらを含むときは、始点・終点を駅とは決めない。
 const NON_RAIL_LEG = /徒歩|バス|航空|空港|フェリー|船|ＡＮＡ|ＪＡＬ|ANA|JAL|タクシー/;
 // 鉄道だと確認できる路線名の語。ここに当たらない手段（路面電車・ロープウェイなど）は駅と決めない。
-const RAIL_LEG = /線|新幹線|電鉄|鉄道|地下鉄|メトロ|ライン|特急|ＪＲ|JR/;
+const RAIL_LEG = /線|新幹線|電鉄|鉄道|地下鉄|メトロ|ライン|特急|ＪＲ|JR|モノレール|ライトレール|新交通|ゆりかもめ|ニュートラム|ライナー/;
 
 function readEdgeRails(lines: string[]): { railAtStart: boolean; railAtEnd: boolean } {
   const marks = lines.flatMap((line, index) => (line.startsWith("■") || line.startsWith("▼") ? [index] : []));

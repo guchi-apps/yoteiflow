@@ -277,6 +277,27 @@ test("yahooPlaceName: すでに駅・空港などで終わる名前や鉄道で�
   assert.equal(yahooPlaceName("高槻", false), "高槻");
 });
 
+test("モノレールで終わる経路の終点も railAtEnd が true になり「駅」が付く（issue #1829）", () => {
+  const route = parseYahooTransitRoute(`高槻市 ⇒ 大日
+2026年12月2日(水)
+06:46 ⇒ 07:09
+------------------------------
+06:46発 → 07:09着（23分）
+■高槻市
+｜ 06:46発
+↓ 阪急京都本線準急 天下茶屋行
+｜ 06:53着
+▼南茨木
+｜ 06:59発
+↓ 大阪モノレール 門真市行
+｜ 07:09着
+■大日
+`);
+  assert.ok(route);
+  assert.equal(route.railAtEnd, true);
+  assert.equal(yahooPlaceName(route.toStation ?? "", route.railAtEnd), "大日駅");
+});
+
 test("鉄道の起終点は railAtStart/railAtEnd が true、徒歩・バスは false（issue #1639）", () => {
   const rail = parseYahooTransitRoute(SAMPLE);
   assert.ok(rail);
