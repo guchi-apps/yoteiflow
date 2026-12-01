@@ -1,4 +1,5 @@
 import { matchPlaceByText, toLocationText } from "@/lib/place-text";
+import { readYahooRouteEndpoints } from "@/lib/yahoo-transit-route";
 import { canHaveSegments, segmentPlaceName, segmentsOn } from "@/lib/work-segments";
 import type { PlaceItem } from "@/services/notion/places";
 import type { TravelMode } from "@/types/calendar";
@@ -121,6 +122,21 @@ export type ExpectedItem = {
   /** 「よく使う電車」の詳細（Yahoo!乗換案内の経路テキスト・issue #1465）。移動のメモ・出どころに使う。 */
   trainNote?: string;
 };
+
+/**
+ * 電車の移動の出発地・目的地。経路の詳細から読めた駅名（「駅」付き）を使い、読めない側は
+ * 勤務先・自宅の場所名のまま返す（issue #1829）。見出し（`title`）は登録キーのため変えない。
+ */
+export function trainLegPlaces(
+  note: string | null | undefined,
+  fallback: { origin: string; destination: string },
+): { origin: string; destination: string } {
+  const stations = note ? readYahooRouteEndpoints(note) : { origin: null, destination: null };
+  return {
+    origin: stations.origin ?? fallback.origin,
+    destination: stations.destination ?? fallback.destination,
+  };
+}
 
 export type MissingRoute = { origin: string | null; destination: string };
 
@@ -396,8 +412,7 @@ export function planWorkItems(
         start: departAt,
         end: new Date(departAt.getTime() + train.durationMinutes * 60_000),
         title: `${home} → ${destination}`,
-        origin: homeText!,
-        destination: destinationText,
+        ...trainLegPlaces(train.note, { origin: homeText!, destination: destinationText }),
         mode: "PUBLIC_TRANSIT",
         ...(train.note ? { trainNote: train.note } : {}),
       });
@@ -436,8 +451,7 @@ export function planWorkItems(
         start: departAt,
         end: new Date(departAt.getTime() + train.durationMinutes * 60_000),
         title: `${destination} → ${home}`,
-        origin: destinationText,
-        destination: homeText!,
+        ...trainLegPlaces(train.note, { origin: destinationText, destination: homeText! }),
         mode: "PUBLIC_TRANSIT",
         ...(train.note ? { trainNote: train.note } : {}),
       });
