@@ -556,6 +556,22 @@ test("電車の詳細（Yahoo!の経路テキスト）は移動の trainNote に
   assert.equal(by.RETURN.trainNote, undefined);
 });
 
+test("電車の詳細から駅が読めれば、移動の出発地・目的地は「駅」付きの駅名にする。見出しは場所名のまま（issue #1829）", () => {
+  const note = "■高槻市\n↓ 06:38〜06:47\n▼南茨木\n↓ 阪急京都本線 大阪梅田行\n↓ 06:51〜07:01\n■大日";
+  const withNote = (id: string) => (id === "t1" ? { ...nozomi, note } : trains(id));
+  const { items } = planWorkItems(
+    record({ businessTrip: true, title: "門真", place: null }),
+    settings,
+    [],
+    lookup,
+    { override: { outbound: { trainId: "t1" } }, trains: withNote },
+  );
+  const out = items.find((item) => item.kind === "OUTBOUND")!;
+  assert.equal(out.origin, "高槻市駅");
+  assert.equal(out.destination, "大日駅");
+  assert.equal(out.title, "自宅 → 門真");
+});
+
 test("電車は往路を初日、復路を最終日に置く", () => {
   const { items } = planWorkItems(
     record({ businessTrip: true, title: "門真", place: null, endDate: "2026-10-07" }),
