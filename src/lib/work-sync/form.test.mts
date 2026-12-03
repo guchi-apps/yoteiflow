@@ -229,3 +229,59 @@ test("方法つきの保存は mode を送り、古い応答（modeなし）は�
   const applied = applyOverride(defaultForm(modeConfig, ctx("栗東")), { outbound: { mode: "CAR" } }, modeConfig, ctx("栗東"));
   assert.deepEqual([applied.outMode, applied.outMinutes], ["CAR", "35"]);
 });
+
+// --- 勤務先を変えたら前の勤務先の区間の指定を持ち越さない（issue #1834） ---
+
+const moveConfig: SyncConfig = {
+  ...config,
+  routes: [
+    ...config.routes,
+    { origin: "自宅", destination: "門真", minutes: 63 },
+    { origin: "門真", destination: "自宅", minutes: 67 },
+  ],
+  trains: [
+    { id: "r1", origin: "自宅", destination: "栗東", label: "新快速", departMinutes: 470, durationMinutes: 40, isDefault: true, note: null },
+    { id: "k1", origin: "自宅", destination: "門真", label: "阪急", departMinutes: 406, durationMinutes: 23, isDefault: true, note: null },
+  ],
+};
+
+test("勤務先を変えたときは、手で変えた所要時間・電車を残さず新しい勤務先の既定にする", () => {
+  const current = { ...defaultForm(moveConfig, ctx("栗東")), outMinutes: "45", outTrainId: "r1", start: "10:00" };
+  const next = withDefaultTrains(defaultForm(moveConfig, ctx("門真", true)), moveConfig, ctx("門真", true));
+  const { form, kept } = rebase(current, new Set<SyncField>(["outMinutes", "outTrainId", "start"]), next, {
+    placeChanged: true,
+  });
+  assert.equal(form.outTrainId, "k1");
+  assert.equal(form.outMinutes, "63");
+  assert.equal(form.start, "10:00");
+  assert.deepEqual(kept, ["start"]);
+});
+
+test("前の勤務先向けの指定（印が違う）は、区間の項目を適用しない", () => {
+  const override = {
+    place: { key: "栗東", isTrip: false },
+    startMinutes: 600,
+    endMinutes: 1000,
+    outbound: { enabled: true, minutes: 45, trainId: "r1" },
+  };
+  const form = applyOverride(defaultForm(moveConfig, ctx("門真", true)), override, moveConfig, ctx("門真", true));
+  assert.equal(form.outTrainId, "");
+  assert.equal(form.outMinutes, "63");
+  assert.equal(form.start, "10:00");
+  // 同じ勤務先（`名前 住所` で保存した印でも）なら適用する。
+  const same = applyOverride(
+    defaultForm(moveConfig, ctx("栗東")),
+    { ...override, place: { key: "栗東 滋賀県栗東市", isTrip: false } },
+    moveConfig,
+    ctx("栗東"),
+  );
+  assert.equal(same.outTrainId, "r1");
+});
+
+test("保存する指定に、作ったときの勤務先の印を付ける", () => {
+  const result = checkForm(defaultForm(moveConfig, ctx("門真", true)), moveConfig, ctx("門真", true), {
+    fullDayOff: false,
+  });
+  assert.ok(result.ok);
+  assert.deepEqual(result.ok && result.payload.place, { key: "門真", isTrip: true });
+});

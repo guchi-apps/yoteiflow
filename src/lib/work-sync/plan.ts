@@ -67,7 +67,48 @@ export type WorkRecordOverride = {
   days?: Record<string, { start: number; end: number }>;
   outbound?: WorkLegOverride;
   return?: WorkLegOverride;
+  /**
+   * この指定を作ったときの勤務先（issue #1834）。往路・復路の所要時間・方法・電車は区間に
+   * 依存するため、今の勤務先と違えば使わない。入力画面が「この勤務先向けに作った値」と
+   * 分かっているときだけ付ける。印の無い旧い指定は従来どおり勤務先によらず使う。
+   */
+  place?: OverridePlace;
 };
+
+/** 指定を作ったときの勤務先。`key` は勤務場所、または出張の行き先。 */
+export type OverridePlace = { key: string; isTrip: boolean };
+
+/**
+ * 指定の勤務先の印が、今の勤務先に当たるか。キーは画面（`resolveKey()`）とサーバー
+ * （`tripDestination()`）で揺れうるため、候補（元の文字列・場所名など）のどれかが一致する、
+ * または候補が `キー 住所` の形で始まれば同じ勤務先とみなす。
+ */
+export function placeMatches(
+  place: OverridePlace,
+  isTrip: boolean,
+  candidates: readonly (string | null | undefined)[],
+): boolean {
+  if (place.isTrip !== isTrip) return false;
+  const key = place.key.trim();
+  return candidates.some((candidate) => {
+    const text = candidate?.trim();
+    if (!text) return false;
+    return text === key || text.startsWith(`${key} `) || text.startsWith(`${key}　`);
+  });
+}
+
+/** 往路・復路の区間に依存する指定（所要時間・方法・電車）を外す。反映のオン・オフは残す。 */
+export function withoutLegDetails(override: WorkRecordOverride): WorkRecordOverride {
+  const strip = (leg: WorkLegOverride | undefined): WorkLegOverride | undefined =>
+    leg && leg.enabled !== undefined ? { enabled: leg.enabled } : undefined;
+  const { outbound, return: back, ...rest } = override;
+  const next: WorkRecordOverride = { ...rest };
+  const out = strip(outbound);
+  const ret = strip(back);
+  if (out) next.outbound = out;
+  if (ret) next.return = ret;
+  return next;
+}
 
 /** 利用者が登録した電車（`WorkTrain`）。時刻は出発が0時からの分、到着は出発 + 所要分。 */
 export type WorkTrainItem = {
@@ -306,7 +347,14 @@ export function planWorkItems(
     ? tripDestination(record.title, places)
     : (record.place?.trim() || null);
 
-  const override = context.override ?? null;
+  // 前の勤務先向けに作った指定（印が今の勤務先と違う）は、区間に依存する項目を使わない
+  // （Notionで勤務先を直した・設定の読み込み前に保存した等。issue #1834）。
+  const stored = context.override ?? null;
+  const override =
+    stored?.place &&
+    !placeMatches(stored.place, trip, [destination, trip ? record.title : record.place])
+      ? withoutLegDetails(stored)
+      : stored;
   const defaults = destination ? (context.placeDefaults?.(destination, trip) ?? null) : null;
 
   const effective: WorkSyncSettings = {

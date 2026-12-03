@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { decide, sameSnapshot, type Snapshot } from "@/lib/work-sync/decide";
 import { zonedTime } from "@/lib/work-sync/plan";
+import { readStoredOverride } from "@/lib/work-sync/override";
 import { applyEventTime, reflectTarget, zonedDateMinutes } from "@/lib/work-sync/reflect-event";
 
 const TZ = "Asia/Tokyo";
@@ -78,4 +79,18 @@ test("ドラッグ（場所・メモを送らない）でも、場所・メモ�
   );
   // 明示的に消した場合は変更ありとして反映しない
   assert.equal(reflectTarget(withMemo, "2026-10-06", { ...drag, location: null, description: undefined }, TZ), null);
+});
+
+test("勤務予定の時刻を反映しても、指定の勤務先の印は付け替えずに引き継ぐ（issue #1834）", () => {
+  const stored = readStoredOverride({
+    place: { key: "栗東", isTrip: false },
+    outbound: { enabled: true, minutes: 45 },
+  });
+  assert.deepEqual(stored?.place, { key: "栗東", isTrip: false });
+  const next = applyEventTime(stored, { startDate: "2026-10-06", endDate: "2026-10-06" }, {
+    date: "2026-10-06",
+    startMinutes: 540,
+    endMinutes: 1050,
+  });
+  assert.deepEqual(next.place, { key: "栗東", isTrip: false });
 });
