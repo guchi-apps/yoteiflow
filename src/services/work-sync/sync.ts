@@ -157,7 +157,12 @@ function eventInput(item: ExpectedItem, timeZone: string, recordId: string): Eve
   };
 }
 
-function travelInput(item: ExpectedItem) {
+/**
+ * @param previousTitle 更新前の控えの見出し。区間（出発地→行き先）が変わる更新では、前の区間の
+ *   経路の詳細を消す（電車から所要時間へ切り替わると前の勤務先の経路が残るため・issue #1834）。
+ */
+function travelInput(item: ExpectedItem, previousTitle?: string) {
+  const sectionChanged = previousTitle !== undefined && previousTitle !== item.title;
   return {
     origin: item.origin!,
     destination: item.destination!,
@@ -168,7 +173,11 @@ function travelInput(item: ExpectedItem) {
     // メモには入れない。駅名間の経路表示・ここから再検索は経路の詳細から読む。電車が無い回は
     // 利用者が取り込んだ経路の詳細を消さないよう、項目ごと送らない。
     note: GENERATED_NOTE,
-    ...(item.trainNote ? { routeDetail: item.trainNote } : {}),
+    ...(item.trainNote
+      ? { routeDetail: item.trainNote }
+      : sectionChanged
+        ? { routeDetail: null }
+        : {}),
     estimateSource: item.trainNote ? ("YAHOO" as const) : ("MANUAL" as const),
     returnLeg: item.kind === "RETURN",
   };
@@ -337,7 +346,7 @@ async function reconcile(
               eventInput(item!, timeZone, workRecordId),
             );
           } else {
-            const input = travelInput(item!);
+            const input = travelInput(item!, (row!.snapshot as Snapshot | null)?.title);
             if (!isTravelMode(input.mode)) throw new Error("交通手段が正しくありません。");
             await updateTravel(userId, row!.travelPlanId!, input);
           }

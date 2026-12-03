@@ -1,5 +1,7 @@
 import {
   enumerateDates,
+  placeMatches,
+  withoutLegDetails,
   workWindow,
   type WorkLegOverride,
   type WorkRecordOverride,
@@ -83,6 +85,11 @@ export function resolveKey(text: string, candidates: string[]): string {
     .filter((name) => trimmed.startsWith(`${name} `) || trimmed.startsWith(`${name}　`))
     .sort((a, b) => b.length - a.length)[0];
   return prefixed ?? trimmed;
+}
+
+/** 既定を引く勤務先名の候補（`resolveKey()` に渡す）。 */
+export function keyCandidates(config: SyncConfig): string[] {
+  return [...config.defaults.map((row) => row.key), ...config.routes.map((row) => row.destination)];
 }
 
 export type SyncContext = {
@@ -206,9 +213,10 @@ export function defaultForm(config: SyncConfig, context: SyncContext): SyncForm 
 }
 
 /**
- * 新規の記録だけに使う初期選択（issue #1371）。往路・復路が有効で、まだ電車を選んでおらず、その勤務先に
- * デフォルトの電車があれば選んだ状態にする。**既存の記録には使わない**（開いただけで電車が選ばれ、
- * 保存で既存の予定・移動の時刻が書き換わるのを避けるため。呼び出し側が新規かを判断する）。
+ * 新規の記録と、既存の記録で勤務先を変えたときに使う初期選択（issue #1371・#1834）。往路・復路が
+ * 有効で、まだ電車を選んでおらず、その勤務先にデフォルトの電車があれば選んだ状態にする。
+ * **開いただけの既存の記録には使わない**（開いて保存しただけで予定・移動の時刻が書き換わるのを
+ * 避けるため。勤務先を変えたときは前の勤務先の電車が使えないため選び直す。判断は呼び出し側）。
  */
 export function withDefaultTrains(
   form: SyncForm,
@@ -235,6 +243,10 @@ export function applyOverride(
   context?: SyncContext,
 ): SyncForm {
   if (!override) return base;
+  // 前の勤務先向けの指定なら、区間に依存する項目（所要時間・方法・電車）は使わない（issue #1834）。
+  if (override.place && config && context && !overrideMatchesContext(override, config, context)) {
+    override = withoutLegDetails(override);
+  }
   const leg = (
     value: WorkLegOverride | undefined,
     enabled: boolean,
@@ -274,18 +286,47 @@ export function applyOverride(
   };
 }
 
+/** 指定の勤務先の印が、入力中の勤務先に当たるか（印が無ければ当たる扱い）。 */
+export function overrideMatchesContext(
+  override: WorkRecordOverride,
+  config: SyncConfig,
+  context: SyncContext,
+): boolean {
+  if (!override.place) return true;
+  return placeMatches(override.place, context.isTrip, [context.key]) ||
+    placeMatches(
+      { key: resolveKey(override.place.key, keyCandidates(config)), isTrip: override.place.isTrip },
+      context.isTrip,
+      [context.key],
+    );
+}
+
+/** 区間（勤務先）に依存する項目。勤務先が変わったら前の値を残さない（issue #1834）。 */
+const LEG_FIELDS: ReadonlySet<SyncField> = new Set<SyncField>([
+  "outMinutes",
+  "backMinutes",
+  "outMode",
+  "backMode",
+  "outTrainId",
+  "backTrainId",
+]);
+
 /**
  * 勤務先などが変わったとき、新しい既定を提示しつつ、この画面で手で変えた項目は残す。
  * 残した項目があれば `kept` に挙げる（無言で失わせず、画面で知らせるため）。
+ * 勤務先そのものが変わった（`placeChanged`）ときは、所要時間・方法・電車は前の勤務先の値なので
+ * 残さず新しい勤務先の既定にする（issue #1834）。
  */
 export function rebase(
   current: SyncForm,
   touched: ReadonlySet<SyncField>,
   next: SyncForm,
+  { placeChanged = false }: { placeChanged?: boolean } = {},
 ): { form: SyncForm; kept: SyncField[] } {
   const kept: SyncField[] = [];
   const form = { ...next };
   for (const field of touched) {
+    if (placeChanged && LEG_FIELDS.has(field)) continue;
     if (current[field] !== next[field]) {
       (form as Record<SyncField, string | boolean>)[field] = current[field];
       kept.push(field);
@@ -322,6 +363,8 @@ export function checkForm(
   }
 
   const payload: WorkRecordOverride = { workEnabled: form.workEnabled };
+  // この勤務先向けに作った値だと印を付ける（勤務先を変えたら同期が区間依存の項目を使わない・issue #1834）。
+  if (context.key.trim()) payload.place = { key: context.key.trim(), isTrip: context.isTrip };
   if (start !== null && end !== null && end > start) {
     payload.startMinutes = start;
     payload.endMinutes = end;

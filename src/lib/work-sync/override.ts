@@ -121,6 +121,21 @@ export function parseWorkOverride(raw: unknown): OverrideParse {
   if (Object.keys(outbound).length > 0) override.outbound = outbound;
   if (Object.keys(back).length > 0) override.return = back;
 
+  // 指定を作ったときの勤務先（issue #1834）。読み戻し（`readStoredOverride`）でも落とさない。
+  if (body.place !== undefined && body.place !== null) {
+    const place = body.place as { key?: unknown; isTrip?: unknown };
+    if (
+      typeof place !== "object" ||
+      typeof place.key !== "string" ||
+      place.key.trim() === "" ||
+      place.key.length > 191 ||
+      typeof place.isTrip !== "boolean"
+    ) {
+      return { ok: false, message: "勤務先の指定が正しくありません。" };
+    }
+    override.place = { key: place.key.trim(), isTrip: place.isTrip };
+  }
+
   return { ok: true, override };
 }
 
