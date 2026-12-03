@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, ChevronDown, Play, Square, Unlink } from "lucide-react";
+import { Check, ChevronDown, Link2, Play, Square, Unlink } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+import { useRunningLink } from "@/components/activity/use-running-link";
 import { useSetShellRunning } from "@/components/nav/main-shell";
 import { stopRunningActivityNow } from "@/components/nav/stop-running-activity";
 import { Button } from "@/components/ui/button";
@@ -88,6 +89,13 @@ export function TravelActivitySection({
   const runningHere = running !== null && running.travelId === travel.id;
   const records = data?.records ?? [];
   const disabled = readOnly || busy || !preset;
+  // 別の記録をしている間は、切り替えずにこの移動へ紐づけられる（issue #1839）
+  const linkable = running !== null && !runningHere;
+  const runningLink = useRunningLink(running?.startedAt ?? null, readOnly);
+
+  const setLink = async (target: Parameters<typeof runningLink.save>[0]) => {
+    if (await runningLink.save(target)) reload();
+  };
 
   const start = async () => {
     if (!preset) return;
@@ -183,8 +191,38 @@ export function TravelActivitySection({
         </div>
       ))}
 
+      {linkable && (
+        <>
+          <Button
+            className="h-11"
+            disabled={readOnly || busy || runningLink.busy || !runningLink.loaded}
+            onClick={() => void setLink({ kind: "travel", travelId: travel.id })}
+          >
+            <Link2 className="size-4" aria-hidden />
+            <span className="truncate">記録中の「{running.title}」をこの移動に紐づける</span>
+          </Button>
+          {runningLink.link && (
+            <p className="type-body-small text-on-surface-variant">
+              いまは「{runningLink.link.title}」に紐づける設定です。押すと付け替えます。
+            </p>
+          )}
+        </>
+      )}
+
       {runningHere ? (
-        <RunningRow running={running} disabled={readOnly || busy} onStop={stop} />
+        <>
+          <RunningRow running={running} disabled={readOnly || busy} onStop={stop} />
+          <p className="type-body-small text-on-surface-variant">停止すると、この移動に紐づきます。</p>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={readOnly || busy || runningLink.busy}
+            onClick={() => void setLink(null)}
+          >
+            <Unlink className="size-4" aria-hidden />
+            紐づけを外す
+          </Button>
+        </>
       ) : records.length > 0 ? (
         <Button variant="ghost" disabled={disabled} onClick={start}>
           <Play className="size-4" aria-hidden />
@@ -192,13 +230,19 @@ export function TravelActivitySection({
         </Button>
       ) : (
         <div className="flex gap-0.5">
-          <Button className="h-11 min-w-0 flex-1 rounded-r-xs" disabled={disabled} onClick={start}>
+          <Button
+            variant={linkable ? "outline" : "default"}
+            className="h-11 min-w-0 flex-1 rounded-r-xs"
+            disabled={disabled}
+            onClick={start}
+          >
             <Play className="size-4" aria-hidden />
             <span className="truncate">「{preset?.name ?? DEFAULT_ITEM_NAME}」の記録を開始</span>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
+                variant={linkable ? "outline" : "default"}
                 className="h-11 w-12 rounded-l-xs"
                 aria-label="記録する項目を選ぶ"
                 disabled={disabled}
@@ -218,6 +262,7 @@ export function TravelActivitySection({
         </div>
       )}
 
+      {runningLink.error && <p className="text-xs text-destructive">{runningLink.error}</p>}
       {running && !runningHere && (
         <p className="type-body-small text-on-surface-variant">
           いま「{running.title}」を記録中です。開始すると「{running.title}」を終了して切り替えます。
