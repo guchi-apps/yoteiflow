@@ -4,6 +4,7 @@ import test from "node:test";
 import type { WorkRecordItem } from "@/types/work";
 
 import {
+  placeMatches,
   enumerateDates,
   planWorkItems,
   workDescription,
@@ -706,4 +707,66 @@ test("勤務記録のメモは勤務予定の説明になり、移動には載�
 test("勤務予定の説明はGoogleの上限に収める（issue #1446）", () => {
   assert.equal(workDescription("あ".repeat(9000))?.length, 8000);
   assert.equal(workDescription(null), undefined);
+});
+
+// --- 指定を作ったときの勤務先の印（issue #1834） ---
+
+test("前の勤務先（栗東）向けの所要時間の指定は、勤務先が門真に変わったら使わず門真の既定で作る", () => {
+  const { items } = planWorkItems(
+    record({ businessTrip: true, title: "門真", place: null }),
+    settings,
+    [],
+    lookup,
+    {
+      override: {
+        place: { key: "栗東", isTrip: false },
+        outbound: { enabled: true, minutes: 60 },
+        return: { enabled: true, minutes: 70 },
+      },
+    },
+  );
+  const by = Object.fromEntries(items.map((item) => [item.kind, item]));
+  // 門真の既定（往路50分・復路55分）。
+  assert.equal(hhmm(by.OUTBOUND.start), "07:55");
+  assert.equal(hhmm(by.RETURN.end), "18:10");
+});
+
+test("印が今の勤務先と同じなら、保存した指定（電車）をそのまま使う", () => {
+  const { items, keepKinds } = planWorkItems(
+    record({ businessTrip: true, title: "門真", place: null }),
+    settings,
+    [],
+    lookup,
+    { override: { place: { key: "門真", isTrip: true }, outbound: { trainId: "t1" } }, trains },
+  );
+  assert.deepEqual(keepKinds, []);
+  assert.equal(hhmm(items.find((item) => item.kind === "OUTBOUND")!.start), "07:30");
+});
+
+test("印が違っても反映のオフは残す", () => {
+  const { items } = planWorkItems(
+    record({ businessTrip: true, title: "門真", place: null }),
+    settings,
+    [],
+    lookup,
+    { override: { place: { key: "栗東", isTrip: false }, outbound: { enabled: false, minutes: 60 } } },
+  );
+  assert.equal(items.some((item) => item.kind === "OUTBOUND"), false);
+});
+
+test("印の無い旧い指定は、勤務先によらず従来どおり使う", () => {
+  const { items } = planWorkItems(
+    record({ businessTrip: true, title: "門真", place: null }),
+    settings,
+    [],
+    lookup,
+    { override: { outbound: { enabled: true, minutes: 60 } } },
+  );
+  assert.equal(hhmm(items.find((item) => item.kind === "OUTBOUND")!.start), "07:45");
+});
+
+test("勤務先の印の照合は `名前 住所` の形も同じ勤務先とみなし、出張かどうかの違いは別とみなす", () => {
+  assert.equal(placeMatches({ key: "門真", isTrip: true }, true, ["門真 大阪府門真市"]), true);
+  assert.equal(placeMatches({ key: "門真", isTrip: true }, false, ["門真"]), false);
+  assert.equal(placeMatches({ key: "栗東", isTrip: false }, false, ["門真", null]), false);
 });

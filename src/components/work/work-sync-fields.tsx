@@ -19,6 +19,7 @@ import {
   describePlan,
   type DayEdits,
   rebase,
+  keyCandidates,
   missingTrainLegs,
   resolveKey,
   trainMissing,
@@ -58,6 +59,7 @@ const FIELD_LABELS: Record<SyncField, string> = {
  */
 export function useWorkSyncFields({
   recordId,
+  original = null,
   text,
   isTrip,
   annualLeave,
@@ -67,6 +69,12 @@ export function useWorkSyncFields({
   segmented = false,
 }: {
   recordId: string | null;
+  /**
+   * 既存の記録の元の勤務先（issue #1834）。入力が元の記録から勤務先・出張か・全休を外れたかを、
+   * ダイアログの初期入力ではなくこれと比べて決める（全休の記録は勤務場所が無く、ダイアログは
+   * 先頭の選択肢を入れて開くため）。新規の記録は null。
+   */
+  original?: { text: string; isTrip: boolean; fullDayOff: boolean } | null;
   /** 勤務場所、または出張の行き先の入力。 */
   text: string;
   isTrip: boolean;
@@ -100,26 +108,55 @@ export function useWorkSyncFields({
     };
   }, [recordId]);
 
-  const key = config
-    ? resolveKey(text, [...config.defaults.map((row) => row.key), ...config.routes.map((row) => row.destination)])
-    : text.trim();
+  const candidates = config ? keyCandidates(config) : [];
+  const key = config ? resolveKey(text, candidates) : text.trim();
   const context: SyncContext = { key, isTrip, annualLeave };
   const contextId = `${key}|${isTrip}|${annualLeave ?? ""}`;
+  const placeId = `${key}|${isTrip}`;
 
-  // 新規の記録だけ、デフォルトの電車を最初から選ぶ（既存の記録は保存した指定のまま・issue #1371）。
+  // 既存の記録で、元の記録から勤務先が変わったか（issue #1834）。設定の読み込み後に両方を
+  // resolveKey() に通して比べる。元が全休・休みなら、勤務する日へ変えた時点で変わったとする。
+  const placeChanged = Boolean(
+    config &&
+      original &&
+      !fullDayOff &&
+      (original.fullDayOff ||
+        original.isTrip !== isTrip ||
+        resolveKey(original.text, candidates) !== key),
+  );
+
+  // 新規の記録と、勤務先を変えた既存の記録だけ、デフォルトの電車を最初から選ぶ
+  // （開いただけの既存の記録は保存した指定のまま・issue #1371・#1834）。
   const seedForm = (base: SyncForm) =>
-    config && !recordId ? withDefaultTrains(base, config, context) : base;
-  const [initialContextId] = useState(contextId);
+    config && (!recordId || placeChanged) ? withDefaultTrains(base, config, context) : base;
   const [previousContextId, setPreviousContextId] = useState(contextId);
+  const [previousPlaceId, setPreviousPlaceId] = useState(placeId);
   const [edited, setEdited] = useState<SyncForm | null>(null);
   const [touched, setTouched] = useState<ReadonlySet<SyncField>>(new Set());
   const [kept, setKept] = useState<SyncField[]>([]);
 
-  // 勤務先などが変わったら新しい既定を出す。手で変えた項目は残し、残したことを知らせる。
+  // 勤務先が変わっていなければ保存した指定（前の勤務先向けの区間の指定は除く）を、
+  // 変わっていれば新しい勤務先の既定（デフォルトの電車つき）を出す。
+  // 開いた時点の入力（年休区分を含む）は、設定の読み込み後のキーで固定する（読み込み前は
+  // resolveKey() を通せず `名前 住所` の行き先で食い違うため）。
+  const [openedContextId, setOpenedContextId] = useState<string | null>(null);
+  if (config && openedContextId === null) setOpenedContextId(contextId);
+  const initialFor = (cfg: SyncConfig) =>
+    placeChanged
+      ? seedForm(defaultForm(cfg, context))
+      : contextId === (openedContextId ?? contextId)
+        ? applyOverride(seedForm(defaultForm(cfg, context)), cfg.override, cfg, context)
+        : seedForm(defaultForm(cfg, context));
+
+  // 勤務先などが変わったら新しい既定を出す。手で変えた項目は残し、残したことを知らせる
+  // （勤務先そのものが変わったときは、所要時間・方法・電車は前の勤務先の値なので残さない）。
   if (contextId !== previousContextId) {
     setPreviousContextId(contextId);
+    setPreviousPlaceId(placeId);
     if (config && edited) {
-      const result = rebase(edited, touched, seedForm(defaultForm(config, context)));
+      const result = rebase(edited, touched, initialFor(config), {
+        placeChanged: placeId !== previousPlaceId,
+      });
       setEdited(result.form);
       setKept(result.kept);
     } else {
@@ -127,11 +164,7 @@ export function useWorkSyncFields({
     }
   }
 
-  const initial = config
-    ? contextId === initialContextId
-      ? applyOverride(seedForm(defaultForm(config, context)), config.override, config, context)
-      : seedForm(defaultForm(config, context))
-    : null;
+  const initial = config ? initialFor(config) : null;
   const form = edited ?? initial;
 
   const change = (patch: Partial<SyncForm>) => {

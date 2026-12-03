@@ -241,6 +241,16 @@ export function WorkRecordDialog({
   const workSync = useWorkSyncFields({
     segmented,
     recordId: existing?.id ?? null,
+    // 勤務先が変わったかは元の記録と比べる（issue #1834）。
+    original: existing
+      ? {
+          text: existing.businessTrip ? existing.title : (existing.place ?? ""),
+          isTrip: existing.businessTrip,
+          fullDayOff:
+            existing.companyHoliday ||
+            (existing.annualLeave !== null && !isPartialLeave(existing.annualLeave)),
+        }
+      : null,
     text: businessTrip ? destination : place,
     isTrip: businessTrip,
     annualLeave: isLeave ? annualLeave : null,
