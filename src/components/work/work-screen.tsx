@@ -246,15 +246,11 @@ function WorkMonthScreen({
 
   const openDay = (dateKey: string) => {
     const existing = records.find((record) => coversDate(record, dateKey));
-    // 新規作成の既定は常に勤務のタブから始める（isAutoOffDayでも休みのタブへは寄せない）。
-    // 会社休業日は「会社が決めた休み」で期間で1件のもの（docs/spec.md §34）。土日を1日ずつ
-    // 休みとして登録すると、月の集計（`Tally()`）で本来のお盆・年末年始の休業日数と
-    // 混ざって読めなくなる。休みとして明示的に記録したいときは、このダイアログの中でタブを切り替えて
-    // 登録する（「休みを追加」などの追加ボタンは issue #1271 で撤去した）。
+    // 登録の無い土日祝は一覧で「休み」と出しているため、押したら休みのタブで開く（issue #1833）。
+    // 押しただけでは書き込まず、「保存」で登録する。休みを持てないDBと平日は勤務のタブ。
+    const kind = capabilities.companyHoliday && isAutoOffDay(dateKey) ? "holiday" : "work";
     setDraft(
-      existing
-        ? { mode: "edit", record: existing }
-        : { mode: "create", startDate: dateKey, kind: "work" },
+      existing ? { mode: "edit", record: existing } : { mode: "create", startDate: dateKey, kind },
     );
   };
 
@@ -497,13 +493,9 @@ function WorkMonthScreen({
                         </span>
                       ) : isAutoOffDay(dateKey) ? (
                         // 登録が無い土日祝は自動的に「休み」として扱う（表示だけ、docs/spec.md §34）。
-                        // issue #536で登録済みの休み（会社休業日）の表記も「休み」にそろえたため、
-                        // 色（太字・tertiary か on-surface-variant）だけでは両者を読み分けられない。
-                        // 月間集計（`Tally()`）は登録済みの記録しか数えないため、「（自動）」を添えて
-                        // 集計に入らない行だと分かるようにする（issue #536 計画レビューG1の指摘）。
-                        // 色は登録済みの休みと同じ赤にし、読み分けは「（自動）」の表記が持つ
-                        // （issue #582。灰色のままだと「未登録」と同じ色で、休みだと読めない）。
-                        <span className={cn("type-body-medium flex-1", OFF_DAY_TONE)}>休み（自動）</span>
+                        // 表記と色は登録済みの休み（会社休業日）と同じにする（issue #1833・#582）。
+                        // 月間集計（`Tally()`）は登録済みの記録しか数えない。
+                        <span className={cn("type-body-medium flex-1", OFF_DAY_TONE)}>{HOLIDAY_TITLE}</span>
                       ) : (
                         <span className="type-body-medium flex-1 text-outline">未登録</span>
                       )}
