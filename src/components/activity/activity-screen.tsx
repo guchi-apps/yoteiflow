@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useOffline } from "next/offline";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { ArrowRight, Clock3, Moon, Settings2, Square, Timer } from "lucide-react";
 
 import {
@@ -12,6 +12,7 @@ import {
   invalidStartEdit,
   savedRangeLabel,
 } from "@/components/activity/activity-time";
+import { RunningLinkField } from "@/components/activity/running-link";
 import { formatElapsed } from "@/components/calendar/activity-format";
 import { DateTimeInput } from "@/components/calendar/date-time-input";
 import { isoToLocalInput, localInputToIso } from "@/components/calendar/datetime-fields";
@@ -40,10 +41,12 @@ export function ActivityScreen({
   presets,
   initialRunning,
   timeZone,
+  weekStartsOn,
 }: {
   presets: ActivityPresetItem[];
   initialRunning: RunningActivityItem | null;
   timeZone: string;
+  weekStartsOn: number;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -385,6 +388,14 @@ export function ActivityScreen({
                 onCancelEditEnd={() => setEditingEnd(false)}
                 onStop={stop}
                 onDiscard={discard}
+                linkField={
+                  <RunningLinkField
+                    running={running}
+                    timeZone={timeZone}
+                    weekStartsOn={weekStartsOn}
+                    offline={offline}
+                  />
+                }
               />
             ) : (
               <Card>
@@ -537,6 +548,7 @@ function RunningCard({
   onCancelEditEnd,
   onStop,
   onDiscard,
+  linkField,
 }: {
   running: RunningActivityItem;
   /** 記録中の項目（アイコンを出すため）。一覧に無ければ null。 */
@@ -564,6 +576,8 @@ function RunningCard({
   onCancelEditEnd: () => void;
   onStop: (endedAt?: string) => void;
   onDiscard: () => void;
+  /** 予定・移動との紐づけ欄（issue #1839）。 */
+  linkField: ReactNode;
 }) {
   const endInvalid = editingEnd ? invalidEnd(endInput, nowInput, running, timeZone) : null;
   // 経過時間だけ1秒刻みで進める（issue #1124）。他の表示は分単位のまま。
@@ -684,6 +698,8 @@ function RunningCard({
             </div>
           </div>
         )}
+
+        {linkField}
       </CardContent>
     </Card>
   );

@@ -362,6 +362,10 @@ model RunningActivity {
   startedAt  DateTime
   // 移動の詳細から始めた記録の移動。停止した時点で ActivityEventLink を作る（issue #1810）
   travelId   String?
+  // 記録中に紐づけた予定（issue #1839）。停止した時点で ActivityEventLink を作る。travelId とはどちらか1つ
+  plannedCalendarId String?
+  plannedEventId    String?
+  plannedTitle      String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

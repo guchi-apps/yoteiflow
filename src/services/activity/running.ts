@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getActivityCalendarId } from "@/services/activity/settings";
-import { linkRecordToTravel } from "@/services/calendar/activity-event-links";
+import { linkRecordToEvent, linkRecordToTravel } from "@/services/calendar/activity-event-links";
 import { clearTodayEventsCache } from "@/services/activity/today-cache";
 import { createEvent } from "@/services/google-calendar/events";
 import { SETTING_ORDER } from "@/services/google-calendar/settings";
@@ -135,7 +135,16 @@ export async function startActivity(
   const running = await db.runningActivity.upsert({
     where: { userId },
     create: { userId, title: input.title, calendarId, startedAt, travelId: input.travelId ?? null },
-    update: { title: input.title, calendarId, startedAt, travelId: input.travelId ?? null },
+    // 切り替えでは前の記録の紐づけ先を引き継がない（issue #1839）
+    update: {
+      title: input.title,
+      calendarId,
+      startedAt,
+      travelId: input.travelId ?? null,
+      plannedCalendarId: null,
+      plannedEventId: null,
+      plannedTitle: null,
+    },
   });
 
   return {
@@ -227,6 +236,9 @@ export async function stopRunningActivity(
       startedAt: running.startedAt,
       title: running.title,
       calendarId: running.calendarId,
+      // 読んだあとに紐づけ先が変わったら読み直す（issue #1839）
+      travelId: running.travelId,
+      plannedEventId: running.plannedEventId,
     },
   });
   if (claimed.count === 0) {
@@ -262,6 +274,9 @@ export async function stopRunningActivity(
           calendarId: running.calendarId,
           startedAt: running.startedAt,
           travelId: running.travelId,
+          plannedCalendarId: running.plannedCalendarId,
+          plannedEventId: running.plannedEventId,
+          plannedTitle: running.plannedTitle,
         },
       })
       .catch((restoreError: unknown) => {
@@ -280,18 +295,30 @@ export async function stopRunningActivity(
   // いま作ったぶんが載るまで待たせると、画面では止まっているのに合計が増えない時間ができる。
   clearTodayEventsCache(userId);
 
-  // 移動の詳細から始めた記録は、その移動へ紐づける（issue #1810）。予定はもうできているため、
-  // 紐づけの保存に失敗しても停止は成功にする（失敗にすると、止めた記録をもう一度止められない）。
+  // 記録中に紐づけた移動・予定（issue #1810・#1839）へ、できた予定を紐づける。予定はもうできて
+  // いるため、紐づけの保存に失敗しても停止は成功にする（失敗にすると、もう一度止められない）。
+  const record = {
+    calendarId: running.calendarId,
+    eventId: created.id,
+    title: running.title,
+    start,
+    end,
+  };
+  const logLinkError = (error: unknown) => {
+    console.error("[dayspan] failed to link activity record:", error);
+  };
   if (running.travelId) {
-    await linkRecordToTravel(userId, running.travelId, {
-      calendarId: running.calendarId,
-      eventId: created.id,
-      title: running.title,
-      start,
-      end,
-    }).catch((error: unknown) => {
-      console.error("[dayspan] failed to link activity record to travel:", error);
-    });
+    await linkRecordToTravel(userId, running.travelId, record).catch(logLinkError);
+  } else if (running.plannedEventId) {
+    await linkRecordToEvent(
+      userId,
+      {
+        calendarId: running.plannedCalendarId ?? "",
+        eventId: running.plannedEventId,
+        title: running.plannedTitle ?? "",
+      },
+      record,
+    ).catch(logLinkError);
   }
 
   return { status: "saved", range: { start: start.toISOString(), end: end.toISOString() } };

@@ -173,6 +173,30 @@ export async function linkRecordToTravel(
   });
 }
 
+/** 停止してできた記録の予定を、記録中に紐づけた予定へ紐づける（issue #1839）。 */
+export async function linkRecordToEvent(
+  userId: string,
+  planned: { calendarId: string; eventId: string; title: string },
+  record: { calendarId: string; eventId: string; title: string; start: Date; end: Date },
+): Promise<void> {
+  const data = {
+    recordCalendarId: record.calendarId,
+    recordTitle: record.title.slice(0, 191),
+    recordStart: record.start,
+    recordEnd: record.end,
+    plannedCalendarId: planned.calendarId,
+    plannedEventId: planned.eventId,
+    plannedTitle: planned.title.slice(0, 191),
+    travelId: null,
+  };
+
+  await db.activityEventLink.upsert({
+    where: { userId_recordEventId: { userId, recordEventId: record.eventId } },
+    create: { userId, recordEventId: record.eventId, ...data },
+    update: data,
+  });
+}
+
 /** 移動に紐づいた活動記録。古い順。 */
 export async function listActivityLinksForTravel(
   userId: string,
@@ -188,6 +212,7 @@ export async function listActivityLinksForTravel(
 /** 移動を消したときに、指す先が無くなる紐づけを消す（記録の予定は残る）。 */
 export async function dropActivityLinksForTravel(userId: string, travelId: string): Promise<void> {
   await db.activityEventLink.deleteMany({ where: { userId, travelId } });
+  await db.runningActivity.updateMany({ where: { userId, travelId }, data: { travelId: null } });
 }
 
 /** 紐づけを外す（記録・予定は残る）。 */
@@ -212,6 +237,10 @@ export async function moveActivityLinkCalendar(
     where: { userId, recordEventId: eventId },
     data: { recordCalendarId: calendarId },
   });
+  await db.runningActivity.updateMany({
+    where: { userId, plannedEventId: eventId },
+    data: { plannedCalendarId: calendarId },
+  });
 }
 
 /**
@@ -225,8 +254,15 @@ export async function dropActivityLinksForEvent(
   scope: "single" | "following" | "all",
 ): Promise<number> {
   const separator = eventId.indexOf("_");
+  // 記録中の紐づけ先も同じ範囲で外す（issue #1839）
+  const clearRunning = (plannedEventId: string | { startsWith: string; gte?: string }) =>
+    db.runningActivity.updateMany({
+      where: { userId, plannedEventId },
+      data: { plannedCalendarId: null, plannedEventId: null, plannedTitle: null },
+    });
 
   if (scope === "single" || separator < 0) {
+    await clearRunning(eventId);
     const result = await db.activityEventLink.deleteMany({
       where: { userId, OR: [{ recordEventId: eventId }, { plannedEventId: eventId }] },
     });
@@ -235,6 +271,7 @@ export async function dropActivityLinksForEvent(
 
   const prefix = `${eventId.slice(0, separator)}_`;
   const range = scope === "all" ? { startsWith: prefix } : { startsWith: prefix, gte: eventId };
+  await clearRunning(range);
   const result = await db.activityEventLink.deleteMany({
     where: { userId, OR: [{ recordEventId: range }, { plannedEventId: range }] },
   });

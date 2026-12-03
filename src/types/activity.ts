@@ -26,6 +26,16 @@ export type RunningActivityItem = {
   color?: string | null;
 };
 
+/** 記録中の1件に紐づけてある相手（issue #1839）。停止した時点で紐づけが確定する。 */
+export type RunningLink =
+  | { kind: "event"; calendarId: string; eventId: string; title: string }
+  | { kind: "travel"; travelId: string; title: string; start: string; end: string };
+
+/** 紐づけ先の指定。 */
+export type RunningLinkTarget =
+  | { kind: "event"; calendarId: string; eventId: string; title: string }
+  | { kind: "travel"; travelId: string };
+
 /**
  * どの画面からでも記録中を示すための最小限の情報（issue #629）。
  *
