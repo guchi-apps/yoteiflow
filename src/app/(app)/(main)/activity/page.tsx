@@ -39,6 +39,7 @@ export default async function ActivityPage() {
         presets={presets}
         initialRunning={running}
         timeZone={uiSetting?.timeZone ?? "Asia/Tokyo"}
+        weekStartsOn={uiSetting?.weekStartsOn ?? 0}
       />
     </>
   );

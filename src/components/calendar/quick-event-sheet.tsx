@@ -91,6 +91,7 @@ export function QuickEventSheet({
   onClose,
   onSaved,
   onOpenDetail,
+  saveLabel,
   travelCalendarId,
   onOpenTravel,
   activityCalendarIds,
@@ -105,7 +106,9 @@ export function QuickEventSheet({
   /** 第2引数は、取り直しを待たずに画面へ重ねる保存後の予定（issue #787）。 */
   onSaved: (touched: TouchedRange[] | null, change?: OptimisticEventChange) => void;
   /** 入力済みの値を持ったまま、通常の入力画面へ移る。 */
-  onOpenDetail: (draft: EventDraft) => void;
+  /** 渡さないと「詳細」を出さない（記録中の紐づけで新しい予定を作る入口・issue #1839）。 */
+  onOpenDetail?: (draft: EventDraft) => void;
+  saveLabel?: string;
   /** 移動の書き出し先カレンダー。設定が無ければ移動への入口は出さない（issue #895）。 */
   travelCalendarId?: string | null;
   /** 入力中の日時を持ったまま、予定に紐づかない移動の入力へ移る。 */
@@ -285,7 +288,7 @@ export function QuickEventSheet({
     setOpen(false);
     setTimeout(
       () =>
-        onOpenDetail({
+        onOpenDetail?.({
           allDay: false,
           start: join(date, startTime),
           end: join(endDate, endTime),
@@ -485,16 +488,19 @@ export function QuickEventSheet({
             (isTask && taskNeedsConfirmation) ||
             (isTask ? !date : !calendarId || rangeError !== null)
           }
+          saveLabel={saveLabel}
           onSave={save}
         >
-          <Button
-            variant="ghost"
-            className="w-full"
-            disabled={busy || (isTask && !onOpenTaskDetail)}
-            onClick={openDetail}
-          >
-            詳細
-          </Button>
+          {onOpenDetail && (
+            <Button
+              variant="ghost"
+              className="w-full"
+              disabled={busy || (isTask && !onOpenTaskDetail)}
+              onClick={openDetail}
+            >
+              詳細
+            </Button>
+          )}
         </ItemFormActions>
       </DialogContent>
     </Dialog>

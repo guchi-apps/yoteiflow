@@ -8,10 +8,10 @@ import { beforeEach, test } from "node:test";
  */
 const STUBS: Record<string, string> = {
   "@/lib/db": "export const db = globalThis.__stub.db;",
-  "@/services/activity/settings": "export const getActivityCalendarId = async () => 'cal';",
+  "@/services/activity/settings": "export const getActivityCalendarId = async () => 'cal'; export const listActivityCalendarIds = async () => ['cal'];",
   "@/services/activity/today-cache": "export const clearTodayEventsCache = () => {};",
   "@/services/calendar/activity-event-links":
-    "export const linkRecordToTravel = async (userId, travelId, record) => { await globalThis.__stub.link(travelId, record); };",
+    "export const linkRecordToTravel = async (userId, travelId, record) => { await globalThis.__stub.link(travelId, record); }; export const linkRecordToEvent = async (userId, planned, record) => { globalThis.__stub.eventLinks.push({ plannedEventId: planned.eventId, eventId: record.eventId }); };",
   "@/services/google-calendar/events":
     "export const createEvent = async (...args) => ({ id: 'ev' + globalThis.__stub.events.push(args[2]) });",
   "@/services/google-calendar/settings": "export const SETTING_ORDER = [];",
@@ -30,7 +30,17 @@ register(
   `)}`,
 );
 
-type Row = { id: string; userId: string; title: string; calendarId: string; startedAt: Date; travelId?: string };
+type Row = {
+  id: string;
+  userId: string;
+  title: string;
+  calendarId: string;
+  startedAt: Date;
+  travelId?: string | null;
+  plannedCalendarId?: string | null;
+  plannedEventId?: string | null;
+  plannedTitle?: string | null;
+};
 type Where = Partial<Row>;
 
 let row: Row | null = null;
@@ -45,6 +55,7 @@ const stub = {
   events: [] as { start: string }[],
   interrupt: async () => {},
   links: [] as { travelId: string; eventId: string }[],
+  eventLinks: [] as { plannedEventId: string; eventId: string }[],
   linkError: false,
   link: async (travelId: string, record: { eventId: string }) => {
     if (stub.linkError) throw new Error("db down");
@@ -52,6 +63,7 @@ const stub = {
   },
   db: {
     uiSetting: { findUnique: async () => null },
+    travelPlan: { findFirst: async () => ({ id: "t1" }) },
     runningActivity: {
       findUnique: async () => (row ? { ...row } : null),
       deleteMany: async ({ where }: { where: Where }) => {
@@ -73,6 +85,8 @@ const { ActivityRecordChangedError, stopRunningActivity, updateRunningActivitySt
   "@/services/activity/running"
 );
 
+const { setRunningLink } = await import("@/services/activity/running-link");
+
 const OLD = new Date("2026-11-29T09:00:00.000Z");
 const FIXED = new Date("2026-11-29T08:30:00.000Z");
 const END = new Date("2026-11-29T10:00:00.000Z");
@@ -81,6 +95,7 @@ beforeEach(() => {
   row = { id: "r1", userId: "u", title: "A", calendarId: "cal", startedAt: OLD };
   stub.events.length = 0;
   stub.links.length = 0;
+  stub.eventLinks.length = 0;
   stub.linkError = false;
   // 停止が行を読んでから確保するまでの間に、開始時刻の修正を1回だけ割り込ませる
   let done = false;
@@ -129,4 +144,30 @@ test("紐づけの保存に失敗しても、停止は成功する", async (t) =
   row!.travelId = "t1";
   assert.equal((await stopRunningActivity("u", END)).status, "saved");
   assert.equal(row, null);
+});
+
+test("移動から始めた記録を予定へ付け替えて停止すると、予定だけに紐づく", async () => {
+  stub.interrupt = async () => {};
+  row!.travelId = "t1";
+  await setRunningLink("u", OLD, { kind: "event", calendarId: "work", eventId: "plan1", title: "会議" });
+  await stopRunningActivity("u", END);
+  assert.deepEqual(stub.links, []);
+  assert.deepEqual(stub.eventLinks, [{ plannedEventId: "plan1", eventId: "ev1" }]);
+});
+
+test("停止の途中で紐づけ先が変わったら、読み直して新しい相手に紐づける", async () => {
+  let done = false;
+  stub.interrupt = async () => {
+    if (done) return;
+    done = true;
+    await setRunningLink("u", OLD, { kind: "travel", travelId: "t1" });
+  };
+  row!.travelId = null;
+  row!.plannedEventId = null;
+  await stopRunningActivity("u", END);
+  assert.deepEqual(stub.links, [{ travelId: "t1", eventId: "ev1" }]);
+});
+
+test("別の記録に切り替わっていたら、紐づけない", async () => {
+  await assert.rejects(setRunningLink("u", FIXED, null), ActivityRecordChangedError);
 });
