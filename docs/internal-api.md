@@ -333,9 +333,16 @@ curl -s -X POST -H "Authorization: Bearer $DAYSPAN_INTERNAL_EVENTS_API_KEY" \
   "allDay": false,              // true で終日へ（時刻・endDateと同時指定は400）。終日→時刻ありは時刻が要る
   "location": "〇〇歯科",       // 空文字で消す
   "description": "持ち物: 保険証", // メモ（Googleの予定の説明）。空文字で消す。省略で触らない
+  "appendDescription": "座席 12A", // 今の説明の末尾へ改行区切りで追記。description と同時指定は400
   "tentative": false            // 仮の予定⇄確定
 }
 ```
+
+`description` か `appendDescription` を送った応答には、書いた説明 `description` と直前の説明 `previousDescription`（無ければ空文字）も含める（issue #1853）。追記はYoteiFlowが読んで結合する。結合後が8000字を超えると `400`（`description_too_long`）で何も変えない（置き換えの `description` にはこの上限を掛けない）。空の `appendDescription` は `400`。追記に冪等キーは無く、同じ要求を再送すると2回足される。繰り返しの親・複数日にまたがる終日予定は、追記も `409`。
+
+### `GET`
+
+`GET /api/internal/events/[id]?calendarId=...`（issue #1853）。置き換える前に説明の全文を読むための口で、認証は `PATCH` と同じ書き込み用の鍵（カレンダーも書き込めるものに限る）。応答は `{ "id", "title", "description" }`（説明は切り詰めない。無ければ空文字）。予定が無い・取り消し済みは `404`（`event_not_found`）。
 
 応答は `{ "id": "...", "url": "..." }`。日付のみ・時刻のみの指定は、もう一方を今の値のまま保つ。`endDate` を省いたときは、`date`（開始日）を動かしたぶんだけ今のまたぎ幅（開始日から終了日までの日数。日をまたがない予定は0日）を保って一緒にずらし、`date` も送らなければ今の終了日のまま保つ。終了日時は開始日時より後であることを検証する（実際の日時どうしの比較で、`endTime` が `startTime` より前の時刻でも、日をまたいでいれば通る）。
 
@@ -405,9 +412,9 @@ AIDEが会話から活動記録を始める・止める・直すための入口�
 - 過去の記録の修正は保存先カレンダーの予定に限り（他は `403 not_activity_record`）、`expectedTitle` が現在の項目名と違えば `409 title_mismatch`。送らなかった時刻は秒まで今のまま。予定との紐づけの写しも合わせる
 - 取消（予定にせず捨てる）・過去の記録の手入力追加は持たない。過去の記録の削除は `DELETE /api/internal/events/[id]`
 
-## `POST /api/internal/travels` / `GET /api/internal/travels/[id]`
+## `POST /api/internal/travels` / `GET`・`PATCH /api/internal/travels/[id]`
 
-AIDEが会話から航空便などの移動を登録し、登録結果を読み戻すための入口（issue #1432）。通常のGoogle予定（`POST /api/internal/events`）では移動（`TravelPlan`）にならないため、既存の `createTravel`（DB保存→Google書き出し）と `validateTravelInput` を通す。既存の通常予定・推定移動は変更も削除もしない（作成専用で、更新・削除の口は持たない）。
+AIDEが会話から航空便などの移動を登録し、登録結果を読み戻すための入口（issue #1432）。通常のGoogle予定（`POST /api/internal/events`）では移動（`TravelPlan`）にならないため、既存の `createTravel`（DB保存→Google書き出し）と `validateTravelInput` を通す。既存の通常予定・推定移動は変更も削除もしない（更新できるのは下の `PATCH` のメモだけで、削除の口は持たない）。
 
 ### 認証
 
@@ -465,6 +472,27 @@ Google書き出しが `failed` でも移動は保存済み（`saved: true`）。
 ### `GET /api/internal/travels/[id]`
 
 `{ "travel": { id, title, origin, destination, via, mode, start, end, note, estimated, estimateSource, linkedEventId, returnLeg }, "googleExport": { exported, calendarId, eventId } }` を返す。`GET /api/internal/schedule` の `travels` と同じ正本（`TravelPlan`）で、同じ `id`・日時・交通手段・メモで現れる。無ければ `404`（`travel_not_found`）。
+
+### `PATCH /api/internal/travels/[id]`
+
+移動のメモだけを書き換える（issue #1853）。認証は `POST` と同じ書き込み用の鍵と `X-Target-Email`。
+
+本文は次の**どちらか一方**（両方・どちらも無し・他の項目は `400` の `invalid_request` / `unsupported_field`）。
+
+```jsonc
+{ "note": "予約番号 X1" }      // 置き換え。空文字で消去
+{ "appendNote": "座席 12A" }  // 末尾へ改行区切りで追記
+```
+
+応答は `{ "id", "note", "previousNote", "googleExport": { "status" } }`（`note` / `previousNote` はメモが無ければ空文字）。
+
+- メモ以外は変えず、通知も作り直さない
+- Googleへ書き出し済みなら同じカレンダーの予定の説明にも反映する（`status: "exported"`。失敗は `"failed"` と `message` で、メモは保存済み）。未書き出しは `"skipped"`（`reason: "not_exported"`）
+- 結合後が2000字を超えると `400`（`note_too_long`）で何も変えない。移動が無ければ `404`（`travel_not_found`）。同時の書き換えが続いて確定できないときは `409`（`travel_changed`。読み直して再送）
+- 勤務記録から自動生成した移動の固定文（`勤務記録から自動生成（既定の移動時間）`）の行は、置き換え・消去でも残る（応答の `note` にも含まれる）
+- 旧データで経路の全文がメモに入っている移動（経路の詳細が空）を置き換え・消去すると、経路は経路の詳細へ移して残す。追記はそのまま末尾へ足す
+- 追記に冪等キーは無く、再送すると2回足される
+- メモ・本文はログへ出さない
 
 ## `POST /api/internal/notifications/dispatch`
 

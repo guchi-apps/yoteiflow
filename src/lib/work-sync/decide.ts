@@ -51,11 +51,13 @@ export function keepSnapshotLocation(expected: Snapshot, row: Snapshot | null): 
  * @param expected 勤務記録から導いた、あるべき中身。無ければ null
  * @param row 控え。無ければ null（生成したことが無い）
  * @param current 生成物の現在の中身。消されていれば null。控えが無い・手動扱いのときは見ない
+ * @param hasUserMemo 生成物に利用者のメモがある（issue #1853）。更新はするが削除はせず、控えだけ捨てる
  */
 export function decide(
   expected: Snapshot | null,
   row: RowState | null,
   current: Snapshot | null,
+  hasUserMemo = false,
 ): Decision {
   if (!row) return expected ? "create" : "keep";
   // 手動扱いの生成物は、以後も更新も削除もしない。対応表の行だけ、不要になれば捨てる。
@@ -77,6 +79,6 @@ export function decide(
     // 利用者が直した・消した。作り直さず、削除もしない。
     return expected ? "markManual" : "forget";
   }
-  if (!expected) return "delete";
+  if (!expected) return hasUserMemo ? "forget" : "delete";
   return sameSnapshot(expected, recordedWithMode) ? "keep" : "update";
 }
