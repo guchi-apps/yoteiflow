@@ -29,6 +29,16 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.62.2",
+    date: "2026-12-06",
+    changes: [
+      "アプリのアイコンを、2本の流れが合流するYの形の新しいデザインに変更しました。ホーム画面やブラウザのタブに表示されるアイコンが新しくなります。",
+    ],
+    usage: [
+      "ホーム画面に追加済みの端末では、いったん削除して追加し直すと新しいアイコンになります。",
+    ],
+  },
+  {
     version: "4.62.1",
     date: "2026-12-06",
     changes: [
