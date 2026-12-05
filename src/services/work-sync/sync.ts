@@ -1,6 +1,7 @@
 import type { WorkGenerated } from "@prisma/client";
 
 import { db } from "@/lib/db";
+import { mergeWorkTravelNote, userMemoOfWorkTravel } from "@/lib/travel-note";
 import { GENERATED_NOTE } from "@/lib/work-generated-note";
 import { withWorkPlaceLinks } from "@/lib/work-place-link";
 import {
@@ -158,6 +159,24 @@ function eventInput(item: ExpectedItem, timeZone: string, recordId: string): Eve
 }
 
 /**
+ * 生成した移動の今のメモと、同期自身がメモへ書いたことのある文（旧形式の電車の経路全文）。
+ * 後者を利用者のメモと取り違えないために渡す（issue #1853）。
+ */
+async function readTravelNote(userId: string, travelPlanId: string) {
+  const plan = await db.travelPlan.findFirst({
+    where: { id: travelPlanId, userId },
+    select: { note: true },
+  });
+  const note = plan?.note ?? null;
+  // 固定文だけ・空なら電車の一覧を読むまでもない。
+  const plain = !note || note === GENERATED_NOTE;
+  const machineTexts = plain
+    ? []
+    : (await loadTrains(userId)).flatMap((train) => (train.note ? [train.note] : []));
+  return { note, machineTexts };
+}
+
+/**
  * @param previousTitle 更新前の控えの見出し。区間（出発地→行き先）が変わる更新では、前の区間の
  *   経路の詳細を消す（電車から所要時間へ切り替わると前の勤務先の経路が残るため・issue #1834）。
  */
@@ -172,7 +191,8 @@ function travelInput(item: ExpectedItem, previousTitle?: string) {
     // 電車の詳細があれば経路の詳細（専用項目）へ入れ、出どころをYahoo!乗換案内にする（issue #1465・#1701）。
     // メモには入れない。駅名間の経路表示・ここから再検索は経路の詳細から読む。電車が無い回は
     // 利用者が取り込んだ経路の詳細を消さないよう、項目ごと送らない。
-    note: GENERATED_NOTE,
+    // メモは作成時だけ固定文を入れる。更新では利用者のメモを残して組み立て直す（issue #1853）。
+    note: GENERATED_NOTE as string | undefined,
     ...(item.trainNote
       ? { routeDetail: item.trainNote }
       : sectionChanged
@@ -256,10 +276,16 @@ async function reconcile(
         expected = keepSnapshotLocation(expected, row.snapshot as Snapshot);
         item.location = expected.location;
       }
+      let hasUserMemo = false;
+      if (!expected && current && row && row.kind !== "WORK" && row.travelPlanId) {
+        const { note, machineTexts } = await readTravelNote(userId, row.travelPlanId);
+        hasUserMemo = userMemoOfWorkTravel(note, machineTexts) !== "";
+      }
       const decision = decide(
         expected,
         row ? { status: row.status, snapshot: row.snapshot as Snapshot } : null,
         current,
+        hasUserMemo,
       );
 
       switch (decision) {
@@ -348,6 +374,10 @@ async function reconcile(
           } else {
             const input = travelInput(item!, (row!.snapshot as Snapshot | null)?.title);
             if (!isTravelMode(input.mode)) throw new Error("交通手段が正しくありません。");
+            const { note, machineTexts } = await readTravelNote(userId, row!.travelPlanId!);
+            const merged = mergeWorkTravelNote(note, machineTexts);
+            // 変わらないなら送らない（読んだ後に足されたメモを古い内容で上書きしない）。
+            input.note = merged === note ? undefined : merged;
             await updateTravel(userId, row!.travelPlanId!, input);
           }
           await db.workGenerated.update({

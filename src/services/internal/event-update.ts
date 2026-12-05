@@ -5,6 +5,9 @@ import type { InternalUpdateEventRequest } from "@/types/internal-api";
 
 const TIME_KEY = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** 追記したあとの説明の上限（issue #1853）。 */
+export const MAX_APPENDED_DESCRIPTION_LENGTH = 8000;
+
 export type MergeResult =
   | { ok: true; input: EventWriteInput }
   | { ok: false; status: 400 | 409; error: string; message?: string };
@@ -121,6 +124,22 @@ export function mergeInternalEventUpdate(
     }
   }
 
+  let description = body.description !== undefined ? (body.description ?? "").trim() : undefined;
+  if (body.appendDescription !== undefined) {
+    if (body.description !== undefined) {
+      return { ok: false, status: 400, error: "description cannot be combined with appendDescription" };
+    }
+    if (typeof body.appendDescription !== "string" || !body.appendDescription.trim()) {
+      return { ok: false, status: 400, error: "appendDescription must be a non-empty string" };
+    }
+    const head = (existing.description ?? "").trimEnd();
+    const tail = body.appendDescription.trim();
+    description = head ? `${head}\n${tail}` : tail;
+    if (description.length > MAX_APPENDED_DESCRIPTION_LENGTH) {
+      return { ok: false, status: 400, error: "description_too_long" };
+    }
+  }
+
   const start = allDay ? date : localInputToIso(`${date}T${startTime}`, timeZone);
   const end = allDay ? date : localInputToIso(`${endDate}T${endTime}`, timeZone);
 
@@ -137,7 +156,7 @@ export function mergeInternalEventUpdate(
       start,
       end,
       location: body.location !== undefined ? (body.location ?? "").trim() : undefined,
-      description: body.description !== undefined ? (body.description ?? "").trim() : undefined,
+      description,
       timeZone,
       tentative: body.tentative,
     },

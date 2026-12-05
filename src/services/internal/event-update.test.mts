@@ -119,3 +119,23 @@ test("descriptionは省略で触らず、文字列で書き、空文字で消す
   assert.ok(clear.ok);
   assert.equal(clear.input.description, "");
 });
+
+test("appendDescriptionは今の説明の末尾へ改行区切りで足す（issue #1853）", () => {
+  const r = mergeInternalEventUpdate({ ...timed, description: "NH22\n" }, { appendDescription: " 座席 12A " }, "Asia/Tokyo");
+  assert.ok(r.ok);
+  assert.equal(r.input.description, "NH22\n座席 12A");
+  assert.equal(r.input.start, "2026-09-07T01:00:00.000Z");
+  const first = mergeInternalEventUpdate(timed, { appendDescription: "座席" }, "Asia/Tokyo");
+  assert.ok(first.ok && first.input.description === "座席");
+});
+
+test("appendDescriptionはdescriptionと併用・空は400、結合後8000字超はdescription_too_long（issue #1853）", () => {
+  const both = mergeInternalEventUpdate(timed, { description: "a", appendDescription: "b" }, "Asia/Tokyo");
+  assert.ok(!both.ok && both.status === 400);
+  const empty = mergeInternalEventUpdate(timed, { appendDescription: " " }, "Asia/Tokyo");
+  assert.ok(!empty.ok && empty.status === 400);
+  const full = { ...timed, description: "a".repeat(7998) };
+  assert.ok(mergeInternalEventUpdate(full, { appendDescription: "b" }, "Asia/Tokyo").ok);
+  const over = mergeInternalEventUpdate(full, { appendDescription: "bb" }, "Asia/Tokyo");
+  assert.ok(!over.ok && over.status === 400 && over.error === "description_too_long");
+});

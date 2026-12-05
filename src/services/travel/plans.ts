@@ -494,7 +494,8 @@ function toWriteData(input: TravelWriteInput) {
     mode: input.mode,
     departAt,
     arriveAt,
-    note: input.note?.trim() || null,
+    // 項目ごと省くと触らない（勤務同期が利用者のメモを上書きしないため・issue #1853）。
+    ...(input.note !== undefined ? { note: input.note?.trim() || null } : {}),
     ...(input.routeDetail !== undefined ? { routeDetail: input.routeDetail?.trim() || null } : {}),
     estimateSource: resolveEstimateSource(input),
     // 項目ごと渡されなかったときは触らない。編集の保存で紐づけが外れないようにするため

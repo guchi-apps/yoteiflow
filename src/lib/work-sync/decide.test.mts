@@ -95,3 +95,8 @@ test("移動の控えにtitleを足しても手動調整とは見なさず、旧
   // 旧い控え: titleが無いまま期待値だけtitleを持つ → 更新して補う（手動扱いにしない）
   assert.equal(decide(withTitle, { status: "ACTIVE", snapshot: base }, base), "update");
 });
+
+test("利用者のメモがある移動は、不要になっても削除せず控えだけ捨てる（issue #1853）", () => {
+  assert.equal(decide(null, active(), snap(), true), "forget");
+  assert.equal(decide(snap("2026-10-05T01:00:00.000Z"), active(), snap(), true), "update");
+});

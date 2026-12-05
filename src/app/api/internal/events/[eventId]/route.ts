@@ -19,6 +19,7 @@ const UPDATE_FIELDS = [
   "allDay",
   "location",
   "description",
+  "appendDescription",
   "tentative",
 ];
 
@@ -28,6 +29,7 @@ const UPDATE_FIELDS = [
  * 認証は作成と同じ `DAYSPAN_INTERNAL_EVENTS_API_KEY`。ブラウザ用の `PATCH /api/events/[eventId]` と同じ
  * 更新処理（`updateEvent`・書き込み可否の判定・紐づけたタスクの日付の追随）を通す。
  * 送った項目だけを変える。対象は `calendarId` と予定のIDで必ず名指しさせる。
+ * `description` か `appendDescription` を送った応答には、書いた説明と直前の説明を添える（issue #1853）。
  */
 export async function PATCH(request: Request, { params }: { params: Promise<{ eventId: string }> }) {
   const unauthorized = await requireInternalEventsApiKey(request);
@@ -76,9 +78,48 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ev
       title: merged.input.title,
     });
 
-    return json({ id: eventId, url: existing.htmlLink ?? null }, 200);
+    const memo =
+      body.description !== undefined || body.appendDescription !== undefined
+        ? { description: merged.input.description ?? "", previousDescription: existing.description ?? "" }
+        : {};
+    return json({ id: eventId, url: existing.htmlLink ?? null, ...memo }, 200);
   } catch (error) {
     return externalApiError("google", "予定の更新", error);
+  }
+}
+
+/**
+ * サーバー間（AIDE）から予定1件のメモを全文で読む（issue #1853）。置き換える前に読むための入口で、
+ * 認証・書き込み可否の判定は更新と同じ。予定一覧（`/api/internal/schedule`）と違い説明を切り詰めない。
+ */
+export async function GET(request: Request, { params }: { params: Promise<{ eventId: string }> }) {
+  const unauthorized = await requireInternalEventsApiKey(request);
+  if (unauthorized) return unauthorized;
+
+  const calendarId = new URL(request.url).searchParams.get("calendarId")?.trim();
+  if (!calendarId) return json({ error: "calendarId is required" }, 400);
+
+  const { eventId } = await params;
+
+  try {
+    const userId = await resolveInternalUserId(request);
+    if (!userId) return json({ error: "target_user_not_resolvable" }, 500);
+
+    const target = await resolveGoogleAccountForCalendar(userId, calendarId);
+    if (!target.ok) return calendarWriteError(target.reason);
+
+    const existing = await getEvent(target.account, calendarId, eventId);
+    if (existing.status === "cancelled") return json({ error: "event_not_found" }, 404);
+
+    return json(
+      { id: eventId, title: existing.summary ?? "", description: existing.description ?? "" },
+      200,
+    );
+  } catch (error) {
+    if (error instanceof Error && /returned (404|410)\b/.test(error.message)) {
+      return json({ error: "event_not_found" }, 404);
+    }
+    return externalApiError("google", "予定の取得", error);
   }
 }
 

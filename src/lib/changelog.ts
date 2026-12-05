@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.62.0",
+    date: "2026-12-06",
+    changes: [
+      "勤務記録から自動で作られる移動のメモに、手で書き足した内容（座席番号など）が残るようになりました。これまでは次の勤務同期でメモが消えることがありました。",
+    ],
+  },
+  {
     version: "4.61.0",
     date: "2026-12-05",
     changes: [
