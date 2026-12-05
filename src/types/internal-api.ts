@@ -232,6 +232,8 @@ export type InternalUpdateEventRequest = {
   location?: string | null;
   /** メモ（Googleの予定の説明）。空文字で消す。省略で触らない */
   description?: string | null;
+  /** メモの末尾へ改行区切りで追記する。`description` とは同時に指定できない（issue #1853） */
+  appendDescription?: string;
   tentative?: boolean;
 };
 
