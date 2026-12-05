@@ -57,6 +57,7 @@ import { BringItemsSection } from "./bring-items-section";
 import { tintedEventColors } from "./calendar-color";
 import { DeleteItemDialog } from "./delete-item-dialog";
 import { EventOutcomeMark } from "./event-outcome-mark";
+import { LinkedMailSection } from "./linked-mail-section";
 import { placeCoordinates } from "./location-input";
 import { readErrorMessage } from "./response-error";
 import { taskLinkTargetLabel } from "./task-link-label";
@@ -589,6 +590,11 @@ export function EventDetailDialog({
             <DetailRow icon={<Bell className="size-4" />}>
               通知：{event.notification.leadMinutes.map(eventLeadLabel).join("・")}
             </DetailRow>
+          )}
+
+          {/* Morrowで紐づけたメール（issue #1843）。活動記録は紐づけの対象外。 */}
+          {!isActivity && (
+            <LinkedMailSection kind="event" targetId={event.id} timeZone={timeZone} offline={readOnly} />
           )}
 
           {event.description && (
