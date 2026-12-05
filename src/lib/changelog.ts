@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.62.1",
+    date: "2026-12-06",
+    changes: [
+      "勤務記録から自動で作られる移動のメモを更新するとき、同じタイミングで他のアプリなどから追記されたメモを上書きして消してしまうことがあった問題を修正しました。",
+    ],
+  },
+  {
     version: "4.62.0",
     date: "2026-12-06",
     changes: [
