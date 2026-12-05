@@ -1,7 +1,7 @@
 import type { WorkGenerated } from "@prisma/client";
 
 import { db } from "@/lib/db";
-import { mergeWorkTravelNote, userMemoOfWorkTravel } from "@/lib/travel-note";
+import { userMemoOfWorkTravel } from "@/lib/travel-note";
 import { GENERATED_NOTE } from "@/lib/work-generated-note";
 import { withWorkPlaceLinks } from "@/lib/work-place-link";
 import {
@@ -11,6 +11,7 @@ import {
   type ReserveOutcome,
   type ReserveStore,
 } from "@/lib/work-sync/reserve";
+import { writeWithMergedNote } from "@/lib/work-sync/note-write";
 import { buildRouteLookup } from "@/lib/work-sync/route-modes";
 import { decide, keepSnapshotLocation, type Snapshot } from "@/lib/work-sync/decide";
 import {
@@ -28,7 +29,13 @@ import {
   type EventWriteInput,
 } from "@/services/google-calendar/events";
 import { listPlaces, type PlaceItem } from "@/services/notion/places";
-import { createTravel, deleteTravel, setTravelLink, updateTravel } from "@/services/travel/plans";
+import {
+  createTravel,
+  deleteTravel,
+  setTravelLink,
+  TravelVersionChangedError,
+  updateTravel,
+} from "@/services/travel/plans";
 import { isTravelMode } from "@/types/calendar";
 import type { WorkRecordItem } from "@/types/work";
 
@@ -165,7 +172,7 @@ function eventInput(item: ExpectedItem, timeZone: string, recordId: string): Eve
 async function readTravelNote(userId: string, travelPlanId: string) {
   const plan = await db.travelPlan.findFirst({
     where: { id: travelPlanId, userId },
-    select: { note: true },
+    select: { note: true, updatedAt: true },
   });
   const note = plan?.note ?? null;
   // 固定文だけ・空なら電車の一覧を読むまでもない。
@@ -173,7 +180,7 @@ async function readTravelNote(userId: string, travelPlanId: string) {
   const machineTexts = plain
     ? []
     : (await loadTrains(userId)).flatMap((train) => (train.note ? [train.note] : []));
-  return { note, machineTexts };
+  return { note, machineTexts, updatedAt: plan?.updatedAt ?? null };
 }
 
 /**
@@ -374,11 +381,20 @@ async function reconcile(
           } else {
             const input = travelInput(item!, (row!.snapshot as Snapshot | null)?.title);
             if (!isTravelMode(input.mode)) throw new Error("交通手段が正しくありません。");
-            const { note, machineTexts } = await readTravelNote(userId, row!.travelPlanId!);
-            const merged = mergeWorkTravelNote(note, machineTexts);
-            // 変わらないなら送らない（読んだ後に足されたメモを古い内容で上書きしない）。
-            input.note = merged === note ? undefined : merged;
-            await updateTravel(userId, row!.travelPlanId!, input);
+            const travelPlanId = row!.travelPlanId!;
+            // 読んだ後に足されたメモを古い内容で上書きしない（issue #1857）。
+            await writeWithMergedNote({
+              read: () => readTravelNote(userId, travelPlanId),
+              write: async (note, updatedAt) => {
+                try {
+                  await updateTravel(userId, travelPlanId, { ...input, note }, { updatedAt });
+                  return true;
+                } catch (error) {
+                  if (error instanceof TravelVersionChangedError) return false;
+                  throw error;
+                }
+              },
+            });
           }
           await db.workGenerated.update({
             where: { id: row!.id },
