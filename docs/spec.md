@@ -4383,3 +4383,14 @@ Morrowのメール画面から作ったタスクを完了にした直後に、�
 - 確認: 一覧のチェック・表示画面の「完了にする」で完了にできた直後、未アーカイブなら中央のダイアログ（しない／アーカイブする）。完了を外したとき・対応しないにしたとき・オフライン中・端末にためた操作（オンラインでも未送信の操作が残っていてキューに入った完了を含む。一覧・表示画面とも。issue #1801）では出さない。「しない」でも表示画面からあとで行える。完了を戻してもメールは受信トレイへ戻さない
 - アーカイブ: `POST /api/tasks/[taskId]/mail-archive` が AIDE の YoteiFlow 専用の口（`POST /api/mail/archive`・本文 `{ messageId, owner }`・`Authorization: Bearer <YOTEIFLOW_MAIL_ARCHIVE_TOKEN>`）を呼ぶ。トークンはissue-deckの共有トークン（環境変数は同名のフォールバック）。宛先は既定 `https://aide.gucchii.com`（本番のみ）、`AIDE_MAIL_ARCHIVE_URL` で上書き。`owner` はログイン中の利用者のメールで、AIDEはメールボックスの持ち主と違えばアーカイブせず `403 not_owner` を返す（Morrowのトークンは共用しない）。成功したら `archivedAt` を記録する。アーカイブ済みかはYoteiFlowから押した記録だけで判定し、Morrowでアーカイブ済みのメールでも確認は出る（アーカイブは冪等で害は無い）
 - 削除: タスクを削除したら紐づけも外す（メールには触らない）
+
+## 51. 予定・移動に紐づけたメールの表示（issue #1843）
+
+Morrowで予定・移動に紐づけたメールを、予定・移動の表示画面で確認できるようにする。
+
+- 正: 紐づけはMorrowのDB（`MailLink`）で、**YoteiFlowは保存しない**。表示画面を開いたときだけ問い合わせる（カレンダーの取得には混ぜず、Service Workerにも保存しない）。紐づけ・解除はMorrowで行う
+- 表示: 日時などの行の下の「紐づいたメール」に、件名・差出人・受信日を1通1行で出す。行を押すとMorrowのメール画面（`/mail/<ID>`）が開く。本文はYoteiFlowに出さない。紐づけが無い・オフライン・未設定のときは区画ごと出さない。活動記録の予定は対象外。問い合わせに失敗したら「メールを取得できませんでした。」と「もう一度試す」を出す
+- アーカイブ後: IMAPのメッセージIDはフォルダを移すと変わるため、Morrowが紐づけを保存した時点で `Message-ID` ヘッダーを控え、AIDEが今のIDを探し直す（guchi-apps/morrow#1417・guchi-apps/aide#967）。**この対応より前に紐づけて移したメールは引けないことがある**
+- 引けないメール: `not_found` の行は「件名を取得できません（移動・削除された可能性）」、そのメールだけ一時的に読めない `error` の行は「件名を取得できませんでした」。件名などは保存して補わない。どちらも押すとMorrowを開き、引けないメールの紐づけはそこで解除する
+- 口: `GET /api/linked-mails?kind=event|travel&targetId=` がMorrowの `GET /api/mail/linked?owner=&kind=&targetId=`（`Authorization: Bearer <YOTEIFLOW_MAIL_LINKS_TOKEN>`）を呼ぶ。応答は `{ ok: true, mails: [{ messageId, status, subject, from, receivedAt }] }`（最大10件。Morrowは並列で取り全体15秒、YoteiFlowは20秒待つ）。`owner` はログイン中の利用者のメール。トークンはissue-deckの共有トークン（環境変数は同名のフォールバック）。宛先は既定 `https://aide-bot.gucchii.com`（本番のみ）、`MORROW_MAIL_LINKS_URL` で上書き
+- 使えない構成: トークン未設定、またはMorrowが401（取り直し後）・404・503・転送を返す間は、紐づけ無しと同じ扱いにして何も出さない（サーバーのログにだけ残す）

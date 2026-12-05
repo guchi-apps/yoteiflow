@@ -32,6 +32,7 @@ import {
 
 import { tintedEventColors } from "./calendar-color";
 import { DeleteItemDialog } from "./delete-item-dialog";
+import { LinkedMailSection } from "./linked-mail-section";
 import { placeCoordinates } from "./location-input";
 import { TravelActivitySection } from "./travel-activity-section";
 import { TravelNote } from "./travel-note";
@@ -272,6 +273,9 @@ export function TravelDetailDialog({
               </span>
             </DetailRow>
           )}
+
+          {/* Morrowで紐づけたメール（issue #1843）。経路カードより上に置いて開いてすぐ見えるようにする */}
+          <LinkedMailSection kind="travel" targetId={travel.id} timeZone={timeZone} offline={readOnly} />
 
           {/* 経路カードは長いため、その上に置いて最初の画面で押せるようにする（issue #1810） */}
           <TravelActivitySection
