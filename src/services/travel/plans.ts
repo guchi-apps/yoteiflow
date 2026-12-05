@@ -368,22 +368,42 @@ export async function createContinuedTravel(
   return { travels: results.map((r) => toTravelItem(r.plan)), exports: results.map((r) => r.exported) };
 }
 
+/** `expect.updatedAt` を渡した更新で、読んだ後に他の操作が書いていた（issue #1857）。 */
+export class TravelVersionChangedError extends Error {
+  constructor() {
+    super("移動が別の操作で変更されています。");
+  }
+}
+
 /** 移動を書き換え、Google側の予定も同じ内容へ揃える。 */
 export async function updateTravel(
   userId: string,
   travelId: string,
   input: TravelWriteInput,
-  /** 共有から戻した経路での更新。紐づく予定が変わっていたら書かずに断る（issue #1332） */
-  expect?: { linkedEventId: string },
+  /**
+   * 書く前の状態の条件。違えば書かずに投げる。`linkedEventId` は共有から戻した経路での更新
+   * （issue #1332）、`updatedAt` は読んで結合した値を書き戻す更新（issue #1857）が使う。
+   */
+  expect?: { linkedEventId?: string; updatedAt?: Date },
 ): Promise<TravelSaveResult | null> {
   const existing = await getTravel(userId, travelId);
   if (!existing) return null;
-  if (expect && existing.linkedEventId !== expect.linkedEventId) throw new TravelLinkChangedError();
+  if (expect?.linkedEventId !== undefined && existing.linkedEventId !== expect.linkedEventId) {
+    throw new TravelLinkChangedError();
+  }
 
-  const updated = await db.travelPlan.update({
-    where: { id: existing.id },
-    data: toWriteData(input),
-  });
+  let updated: TravelPlan;
+  if (expect?.updatedAt) {
+    // 確認と書き込みを1文にする（読み直して比べるだけだと、その直後の書き込みを上書きする）。
+    const claimed = await db.travelPlan.updateMany({
+      where: { id: existing.id, userId, updatedAt: expect.updatedAt },
+      data: toWriteData(input),
+    });
+    if (claimed.count === 0) throw new TravelVersionChangedError();
+    updated = await db.travelPlan.findUniqueOrThrow({ where: { id: existing.id } });
+  } else {
+    updated = await db.travelPlan.update({ where: { id: existing.id }, data: toWriteData(input) });
+  }
 
   // 出発時刻が変わったら通知の下書きを作り直させる（issue #1112。次の作り直しまで古い時刻で送られない）。
   if (existing.departAt.getTime() !== updated.departAt.getTime()) await replanNotifications(userId);
