@@ -7,8 +7,10 @@
 # - src/lib/brand/icon-png.ts … favicon(64px)・apple-touch-icon(180px)のPNGをbase64で持つモジュール。
 #   本番の成果物には assets/ も src/ も入らず、実行時にファイルを読めないため、
 #   ビルドに同梱される形にしてある
+# - ios/.../AppIcon.appiconset/yoteiflow-app-icon-1024.png … iOSアプリのアイコン。
+#   App Storeは透過を含む画像を受け付けないため、アルファチャンネルを落とす
 #
-# 必要なもの: rsvg-convert（librsvg2-bin）。値を変えたらこのスクリプトを再実行してコミットする。
+# 必要なもの: rsvg-convert（librsvg2-bin）・convert（imagemagick）。値を変えたらこのスクリプトを再実行してコミットする。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -33,6 +35,9 @@ render "$TMP/maskable.svg" 192 public/icon-maskable-192.png
 render "$TMP/maskable.svg" 512 public/icon-maskable-512.png
 render "$SRC" 64 "$TMP/icon-64.png"
 render "$SRC" 180 "$TMP/apple-180.png"
+render "$SRC" 1024 "$TMP/ios-1024.png"
+convert "$TMP/ios-1024.png" -alpha remove -alpha off -strip \
+  PNG24:ios/YoteiFlow/Assets.xcassets/AppIcon.appiconset/yoteiflow-app-icon-1024.png
 
 {
   echo '// scripts/generate-brand-assets.sh が生成する。手で編集しない。'
