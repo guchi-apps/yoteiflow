@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.65.1",
+    date: "2026-12-06",
+    changes: [
+      "iPhoneの「次の予定」ウィジェットで、明日の予定の行が収まらないときに2行に分けて表示するようにしました。また、コントロールの「活動記録」のアイコンをロック画面のものと同じ表示にそろえました。",
+    ],
+  },
+  {
     version: "4.65.0",
     date: "2026-12-06",
     changes: [
