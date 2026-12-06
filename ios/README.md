@@ -196,6 +196,8 @@ Scriptableなしで、ホーム画面・ロック画面に今日の予定と次�
 5. 記録中にWeb側で別の項目へ切り替える → 表示が項目名だけ入れ替わる（2つ並ばない）
 6. アプリのログアウト後、表示が消えることを確かめる
 
+**ロック画面の活動記録ウィジェット（#1917）**: ロック画面に accessoryCircular / Rectangular / Inline を置ける（`ios/YoteiFlowWidget/RecordingLockScreenWidget.swift`）。記録していないときは記録の記号と「押して開始」、記録中は項目名と経過時間（`Text(timerInterval:)`）と「押して停止」を出す。単色描画のため色に頼らず記号と文字で示す。押したときはコントロールと同じ `ToggleRecordingIntent` を使う（インラインは押しても開くだけ）。確認: 実機のロック画面を長押し→カスタマイズ→ウィジェットを追加→「活動記録」。Xcodeの無い環境のため未ビルド・実機未確認。
+
 **記録のコントロール（#1281）**: iOS 18のコントロール（コントロールセンター・ロック画面・アクションボタン）に「活動記録」のトグルを置ける。記録中はオン（アプリの紫でタイルが塗られ、項目名と「記録中」）、記録していないときはオフ（「活動記録」「停止中」）。オフで押すと、iOS 26以降はアプリが前面に出て記録の画面（`/activity`）が開き、そこで項目を選んで始める（コントロールからはシステムの選択が出せず何も起きなかったため・#1296。`supportedModes` の `.foreground(.dynamic)` と `continueInForeground`）。iOS 18〜25はシステムの選択（`requestDisambiguation`。項目が1つなら選ばずに始める）、オンで押すと表示していた記録（開始時刻・項目名）を添えて止める（他端末で別の記録に切り替わっていたら止めずに表示を取り直す・#1288）。表示はウィジェット拡張の `ios/YoteiFlowWidget/RecordingControl.swift`、押したときの処理はアプリと拡張の2ターゲットに入る `ios/RecordingControlIntents/ToggleRecordingIntent.swift`（`ToggleRecordingIntent`。アプリへ前面に切り替えるにはアプリにも入っている必要がある）が、停止専用トークンで `GET /api/shortcuts/activity/presets`・`POST /api/shortcuts/activity/start`（登録済み項目のIDだけ受ける）・`/stop` を呼ぶ。止めたときのライブアクティビティの終了は拡張から触らず、サーバーのAPNs end とアプリの突き合わせに任せる。表示はサーバーの記録中で決まり、他端末での開始・停止はコントロールセンターを開いたとき・アプリの前面/背面の遷移（`ControlCenter.shared.reloadControls`）で映る。
 
 記録のコントロールの確認手順（iOS 18以降の実機）:

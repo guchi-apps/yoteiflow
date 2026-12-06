@@ -61,6 +61,7 @@ struct YoteiFlowWidgetBundle: WidgetBundle {
     var body: some Widget {
         ScheduleWidget()
         NextWidget()
+        RecordingLockScreenWidget()
         RecordingLiveActivity()
         RecordingControl()
     }
