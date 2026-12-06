@@ -39,7 +39,9 @@ private func notice<P>(_ state: WidgetState<P>) -> String? {
 /// 何分前の内容かを読めるようにするため。ロック画面の枠は幅が無いため出さない
 struct StaleNote: ViewModifier {
     let staleAt: Date?
-    @Environment(\.widgetFamily) private var family
+    /// 枠の大きさを引数で受けるビュー（画像書き出し・#1877）から渡す。nilなら環境の値を使う
+    var family: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var environmentFamily
 
     @ViewBuilder func body(content: Content) -> some View {
         if let staleAt, !isAccessory {
@@ -56,7 +58,7 @@ struct StaleNote: ViewModifier {
     }
 
     private var isAccessory: Bool {
-        switch family {
+        switch family ?? environmentFamily {
         case .accessoryInline, .accessoryCircular, .accessoryRectangular: true
         default: false
         }
