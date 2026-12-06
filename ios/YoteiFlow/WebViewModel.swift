@@ -645,6 +645,8 @@ extension WebViewModel {
             hasSyncedWidgetToken = false
             hasSyncedActivityToken = false
             WidgetCredentials.clear()
+            // Apple Watchのトークンと取っておいた予定も消させる（issue #1881）
+            WatchSync.shared.send(token: nil)
             // 保存してある応答（予定・タスク・買い物の中身）も消す。別の利用者で再ログインした
             // 最初の取得が失敗したときに、前の利用者の中身を出さないため（issue #1255）
             WidgetRefreshStore.clear()
@@ -679,6 +681,7 @@ extension WebViewModel {
                 let value = try? await webView.callAsyncJavaScript(script, contentWorld: .page)
                 if let token = value as? String, !token.isEmpty, WidgetCredentials.save(token: token) {
                     hasSyncedWidgetToken = true
+                    WatchSync.shared.send(token: token)
                     WidgetRefreshStore.markRefreshRequested()
                     WidgetCenter.shared.reloadAllTimelines()
                 }

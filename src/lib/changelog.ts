@@ -29,6 +29,19 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.63.0",
+    date: "2026-12-06",
+    changes: [
+      "iPhoneのウィジェットに「次の予定」が加わり、直近の予定をホーム画面で確認できるようになりました。Apple Watchの文字盤とWatchアプリで、今日の予定を見られるようになりました。",
+    ],
+    usage: [
+      "iPhoneのホーム画面を長押しして「+」からYoteiFlowのウィジェットを選びます。",
+      "「次の予定」を選んで配置すると、直近の予定が表示されます。",
+      "Apple Watchでは、YoteiFlowアプリを開くか、文字盤にコンプリケーションを追加します。",
+      "iPhoneでYoteiFlowにログインしておくと、Watchに今日の予定が表示されます。",
+    ],
+  },
+  {
     version: "4.62.3",
     date: "2026-12-06",
     changes: [

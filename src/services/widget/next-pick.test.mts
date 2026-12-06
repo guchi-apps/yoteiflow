@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { pickNextEvents, workLabel } from "@/services/widget/next-pick";
+
+const ev = (title: string, date: string, start: string | null, end: string | null) => ({
+  title, allDay: start === null, date, start, end, detail: null,
+});
+const now = new Date("2026-12-06T05:00:00Z");
+
+test("今日の済んだ予定は出さず、今日に残りが無ければ明日の予定が先頭になる", () => {
+  const picked = pickNextEvents(
+    [
+      ev("朝会", "2026-12-06", "2026-12-06T00:00:00Z", "2026-12-06T01:00:00Z"),
+      ev("明日の会議", "2026-12-07", "2026-12-07T01:00:00Z", "2026-12-07T02:00:00Z"),
+    ],
+    now, "2026-12-06", "2026-12-07",
+  );
+  assert.deepEqual(picked.map((e) => e.title), ["明日の会議"]);
+});
+
+test("今日のこれからの予定が先、続けて明日。2件に限らず並べる", () => {
+  const picked = pickNextEvents(
+    [
+      ev("明日", "2026-12-07", "2026-12-07T01:00:00Z", "2026-12-07T02:00:00Z"),
+      ev("夕食", "2026-12-06", "2026-12-06T10:00:00Z", "2026-12-06T11:00:00Z"),
+      ev("打合せ", "2026-12-06", "2026-12-06T06:00:00Z", "2026-12-06T07:00:00Z"),
+      ev("明後日", "2026-12-08", "2026-12-08T01:00:00Z", "2026-12-08T02:00:00Z"),
+    ],
+    now, "2026-12-06", "2026-12-07",
+  );
+  assert.deepEqual(picked.map((e) => e.title), ["打合せ", "夕食", "明日"]);
+});
+
+test("勤務先の文字", () => {
+  const base = { title: "", place: "在宅", businessTrip: false, annualLeave: null, companyHoliday: false };
+  assert.equal(workLabel(base), "在宅");
+  assert.equal(workLabel({ ...base, businessTrip: true, title: "大阪" }), "出張 大阪");
+  assert.equal(workLabel({ ...base, annualLeave: "全休" }), "年休");
+  assert.equal(workLabel({ ...base, place: null }), null);
+});
