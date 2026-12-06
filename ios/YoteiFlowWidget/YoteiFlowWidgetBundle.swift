@@ -123,7 +123,6 @@ struct NextWidget: Widget {
 @main
 struct YoteiFlowWidgetBundle: WidgetBundle {
     var body: some Widget {
-        TodayWidget()
         ActivityWidget()
         ScheduleWidget()
         TasksWidget()
