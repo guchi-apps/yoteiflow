@@ -6,26 +6,6 @@ private let allFamilies: [WidgetFamily] = [
     .accessoryRectangular, .accessoryCircular, .accessoryInline,
 ]
 
-struct ActivityWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(
-            kind: "YoteiFlowActivity",
-            provider: SurfaceProvider(
-                surface: "activity",
-                sample: ActivityPayload(
-                    timeZone: "Asia/Tokyo",
-                    running: .init(title: "仕事", startedAt: ISO8601DateFormatter().string(from: .now.addingTimeInterval(-3600))),
-                    today: .init(totalMinutes: 240, items: [.init(title: "仕事", minutes: 180), .init(title: "睡眠", minutes: 60)], last: nil),
-                    todayUnavailable: nil
-                )
-            )
-        ) { entry in ActivityWidgetView(entry: entry) }
-        .configurationDisplayName("活動記録")
-        .description("記録中の項目と経過時間、今日の合計を出します。")
-        .supportedFamilies(allFamilies)
-    }
-}
-
 struct ScheduleWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(
@@ -101,7 +81,6 @@ struct NextWidget: Widget {
 @main
 struct YoteiFlowWidgetBundle: WidgetBundle {
     var body: some Widget {
-        ActivityWidget()
         ScheduleWidget()
         TasksWidget()
         NextWidget()
