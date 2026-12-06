@@ -117,7 +117,6 @@
 			membershipExceptions = (
 				RecordingControl.swift,
 				RecordingLiveActivity.swift,
-				TodayWidget.swift,
 				YoteiFlowWidgetBundle.swift,
 			);
 			target = 4B52A6003061890000F8C8D5 /* YoteiFlowSnapshotTests */;
