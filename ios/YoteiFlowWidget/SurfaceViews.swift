@@ -457,69 +457,6 @@ struct TasksWidgetView: View {
     }
 }
 
-// MARK: - 買い物リスト
-
-struct ShoppingWidgetView: View {
-    let entry: SurfaceEntry<ShoppingPayload>
-    @Environment(\.widgetFamily) private var family
-
-    var body: some View {
-        content
-            .modifier(StaleNote(staleAt: entry.staleAt))
-            .widgetURL(SharedConfig.deepLink(path: "/shopping"))
-            .containerBackground(.fill.tertiary, for: .widget)
-    }
-
-    @ViewBuilder private var content: some View {
-        switch entry.state {
-        case .ready(let payload): ready(payload)
-        default: NoticeView(text: notice(entry.state) ?? "")
-        }
-    }
-
-    private func shoppingRow(_ item: ShoppingPayload.Item) -> some View {
-        HStack(spacing: 6) {
-            Capsule().fill(priorityColor(item.priority)).frame(width: 3, height: 12)
-            Text(item.name).lineLimit(1)
-            Spacer(minLength: 4)
-            if let category = item.category {
-                Text(category).foregroundStyle(.secondary).lineLimit(1)
-            }
-        }
-        .font(.caption)
-    }
-
-    @ViewBuilder private func ready(_ payload: ShoppingPayload) -> some View {
-        if let reason = payload.unavailable {
-            NoticeView(text: reason == "shopping_not_ready"
-                ? "設定でNotionの買い物リストDBを選ぶと、残りが出ます"
-                : "買い物リストを取得できませんでした")
-        } else if family == .accessoryInline {
-            Text(payload.remaining > 0 ? "買い物 残り\(payload.remaining)" : "買うものなし")
-        } else if family == .accessoryCircular {
-            VStack(spacing: 0) {
-                Image(systemName: "cart")
-                Text("\(payload.remaining)").font(.title3.bold())
-            }
-        } else if payload.items.isEmpty {
-            NoticeView(text: "買うものはありません")
-        } else {
-            VStack(alignment: .leading, spacing: 3) {
-                if family != .accessoryRectangular {
-                    Header(title: "買い物リスト", trailing: "残り \(payload.remaining)")
-                }
-                if family == .accessoryRectangular {
-                    RowList(rows: payload.items.map(shoppingRow), total: payload.remaining, limit: rowLimit(family))
-                } else {
-                    FittedRowList(count: payload.items.count, total: payload.remaining) { shoppingRow(payload.items[$0]) }
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
 /// 優先度の帯。高・中・低以外（未設定）は透明で、同じ幅の場所だけ空ける
 private func priorityColor(_ priority: String?) -> Color {
     switch priority {
