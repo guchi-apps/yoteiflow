@@ -93,7 +93,7 @@ ios/scripts/remote-build-check.sh         # 署名なしでMacへ送り、コミ
 
 `main` へのデプロイ（`Deploy to Production`）が成功すると、`ios-testflight-trigger.yml` が `ios-testflight.yml`（`iOS TestFlight`）を起動します。kurashio（#591）と同じ構成で、issue-deck のブランチ画面の「iOS配布（TestFlight）の結果」がこのワークフローの段階（判定・署名・ビルド・アップロード・処理待ち・内部グループ配布）を読んで表示します。
 
-- 判定は `ios/scripts/ios-changes.mjs`。配布物（`YoteiFlow/`・`YoteiFlowWidget/`・`YoteiFlowShare/`・`YoteiFlowIntents/`・`Shared/`・`Config/`・`AppInfo.plist`・`YoteiFlow.xcodeproj/`。README・scripts・版番号の行だけの差分は除く）に、最後の配布印（タグ `ios-testflight/<ビルド番号>`）以降の変更があるときだけ配布する。印は配布し終えたときだけ進むので、失敗した配布の変更は次の判定にも残る
+- 判定は `ios/scripts/ios-changes.mjs`。配布物（`YoteiFlow/`・`YoteiFlowWidget/`・`YoteiFlowShare/`・`YoteiFlowIntents/`・`Shared/`・`Config/`・`AppInfo.plist`・`YoteiFlow.xcodeproj/`。README・scripts・版番号の行だけの差分は除く。アイコンなどの画像だけの差し替えも対象）に、最後の配布印（タグ `ios-testflight/<ビルド番号>`）以降の変更があるときだけ配布する。印は配布し終えたときだけ進むので、失敗した配布の変更は次の判定にも残る
 - ビルド番号は `run_number*100+run_attempt`。**手動の `upload-testflight.sh`（日時 `YYYYMMDDHHMM`）より小さくなる**ため、同じ版番号で手動のあとに自動配信すると App Store Connect が「ビルド番号が小さい」として拒否する。自動配信へ移したあとは手動アップロードを使わないか、`IOS_BUILD_NUMBER` で自動側より大きい値を指定する
 - App Store Connect API は処理待ちのポーリング中に一時的な HTTP 500（`UNEXPECTED_ERROR`）を返すことがあり、応答まで数分かかることもある（#1334 で v4.24.0 の配布がこの1回で失敗した）。`asc-api.mjs` は **GET に限り** 5xx・429・通信エラー・タイムアウト（1回60秒）を10秒→30秒→60秒→120秒の間隔で再試行する。POST（グループ割当て）・DELETE（証明書の失効）は、届いていたのに応答だけ失われると2回目が409・404になるため再試行しない。再試行しきっても失敗したら、Apple側の障害が長引いているので時間を置いて配布し直す
 - 手動実行: `gh workflow run ios-testflight.yml -f sha=<main上のコミット> [-f dry_run=true]`。`dry_run` は判定だけ行いビルドしない
