@@ -12,6 +12,7 @@
 		4B52A2013061850000F8C8D5 /* YoteiFlowWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = YoteiFlowWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		4B52A2203061860000F8C8D5 /* YoteiFlowShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = YoteiFlowShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		4B52A3013061870000F8C8D5 /* YoteiFlowTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YoteiFlowTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B52A6013061890000F8C8D5 /* YoteiFlowSnapshotTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YoteiFlowSnapshotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXBuildFile section */
@@ -70,6 +71,19 @@
 		};
 /* End PBXCopyFilesBuildPhase section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		4B52A6023061890000F8C8D5 /* Exceptions for "YoteiFlowWidget" folder in "YoteiFlowSnapshotTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				RecordingControl.swift,
+				RecordingLiveActivity.swift,
+				TodayWidget.swift,
+				YoteiFlowWidgetBundle.swift,
+			);
+			target = 4B52A6003061890000F8C8D5 /* YoteiFlowSnapshotTests */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		4B52A4053061870000F8C8D5 /* YoteiFlowIntents */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -83,6 +97,9 @@
 		};
 		4B52A2033061850000F8C8D5 /* YoteiFlowWidget */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				4B52A6023061890000F8C8D5 /* Exceptions for "YoteiFlowWidget" folder in "YoteiFlowSnapshotTests" target */,
+			);
 			path = YoteiFlowWidget;
 			sourceTree = "<group>";
 		};
@@ -104,6 +121,11 @@
 		4B52A3023061870000F8C8D5 /* YoteiFlowTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = YoteiFlowTests;
+			sourceTree = "<group>";
+		};
+		4B52A6033061890000F8C8D5 /* SnapshotTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SnapshotTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -144,6 +166,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4B52A6043061890000F8C8D5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -157,6 +186,7 @@
 				4B52A2233061860000F8C8D5 /* YoteiFlowShare */,
 				4B52A4053061870000F8C8D5 /* YoteiFlowIntents */,
 				4B52A3023061870000F8C8D5 /* YoteiFlowTests */,
+				4B52A6033061890000F8C8D5 /* SnapshotTests */,
 				4B52A1F23061842200F8C8D5 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -169,6 +199,7 @@
 				4B52A2203061860000F8C8D5 /* YoteiFlowShare.appex */,
 				4B52A4013061870000F8C8D5 /* YoteiFlowIntents.appex */,
 				4B52A3013061870000F8C8D5 /* YoteiFlowTests.xctest */,
+				4B52A6013061890000F8C8D5 /* YoteiFlowSnapshotTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -288,6 +319,28 @@
 			productReference = 4B52A3013061870000F8C8D5 /* YoteiFlowTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		4B52A6003061890000F8C8D5 /* YoteiFlowSnapshotTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4B52A6083061890000F8C8D5 /* Build configuration list for PBXNativeTarget "YoteiFlowSnapshotTests" */;
+			buildPhases = (
+				4B52A6053061890000F8C8D5 /* Sources */,
+				4B52A6043061890000F8C8D5 /* Frameworks */,
+				4B52A60A3061890000F8C8D5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4B52A6033061890000F8C8D5 /* SnapshotTests */,
+				4B52A2033061850000F8C8D5 /* YoteiFlowWidget */,
+				4B52A2043061850000F8C8D5 /* Shared */,
+			);
+			name = YoteiFlowSnapshotTests;
+			productName = YoteiFlowSnapshotTests;
+			productReference = 4B52A6013061890000F8C8D5 /* YoteiFlowSnapshotTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -313,6 +366,9 @@
 					4B52A3003061870000F8C8D5 = {
 						CreatedOnToolsVersion = 27.0;
 					};
+					4B52A6003061890000F8C8D5 = {
+						CreatedOnToolsVersion = 27.0;
+					};
 				};
 			};
 			buildConfigurationList = 4B52A1EC3061842200F8C8D5 /* Build configuration list for PBXProject "YoteiFlow" */;
@@ -335,6 +391,7 @@
 				4B52A21F3061860000F8C8D5 /* YoteiFlowShare */,
 				4B52A4093061870000F8C8D5 /* YoteiFlowIntents */,
 				4B52A3003061870000F8C8D5 /* YoteiFlowTests */,
+				4B52A6003061890000F8C8D5 /* YoteiFlowSnapshotTests */,
 			);
 		};
 /* End PBXProject section */
@@ -375,6 +432,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4B52A60A3061890000F8C8D5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -407,6 +471,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		4B52A3033061870000F8C8D5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4B52A6053061890000F8C8D5 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -825,6 +896,38 @@
 			};
 			name = Release;
 		};
+		4B52A663061890000F8C8D5 /* Debug configuration for PBXNativeTarget "YoteiFlowSnapshotTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6AA3WFTR94;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 4.62.4;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gucchii.yoteiflow.snapshottests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4B52A673061890000F8C8D5 /* Release configuration for PBXNativeTarget "YoteiFlowSnapshotTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6AA3WFTR94;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 4.62.4;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gucchii.yoteiflow.snapshottests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -873,6 +976,14 @@
 			buildConfigurations = (
 				4B52A3073061870000F8C8D5 /* Debug configuration for PBXNativeTarget "YoteiFlowTests" */,
 				4B52A3083061870000F8C8D5 /* Release configuration for PBXNativeTarget "YoteiFlowTests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		4B52A6083061890000F8C8D5 /* Build configuration list for PBXNativeTarget "YoteiFlowSnapshotTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4B52A6063061890000F8C8D5 /* Debug configuration for PBXNativeTarget "YoteiFlowSnapshotTests" */,
+				4B52A6073061890000F8C8D5 /* Release configuration for PBXNativeTarget "YoteiFlowSnapshotTests" */,
 			);
 			defaultConfigurationName = Release;
 		};
