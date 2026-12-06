@@ -29,6 +29,18 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.64.0",
+    date: "2026-12-06",
+    changes: [
+      "iPhoneアプリで、記録中の活動がApple Watchのスマートスタックにも表示されるようになりました（項目名と経過時間）。また、iPhoneアプリのウィジェット「今日の予定とタスク」を廃止しました。",
+    ],
+    usage: [
+      "iPhoneでYoteiFlowアプリを開き、活動記録を開始します。",
+      "iOS 18以降のiPhoneとwatchOS 11以降のApple Watchを使っている場合、Apple Watchのスマートスタックに項目名と経過時間が表示されます。",
+      "停止はiPhoneのロック画面やアプリから行います。",
+    ],
+  },
+  {
     version: "4.63.0",
     date: "2026-12-06",
     changes: [
