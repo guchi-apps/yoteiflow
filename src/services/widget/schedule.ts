@@ -9,6 +9,7 @@ import { attachEventOutcomes, listEventOutcomes } from "@/services/calendar/even
 import { getActivityCalendarId } from "@/services/activity/settings";
 import { listEvents, toCalendarItems } from "@/services/google-calendar/events";
 import { listTravelsInRange, toTravelItem } from "@/services/travel/plans";
+import { resolveScheduleDate } from "@/lib/widget-schedule-date";
 import { orderScheduleItems } from "@/services/widget/schedule-order";
 import { readWidgetCache, type WidgetFetchOptions, writeWidgetCache } from "@/services/widget/cache";
 import type { CalendarEventItem } from "@/types/calendar";
@@ -24,8 +25,8 @@ import type { WidgetNextEvent, WidgetScheduleItem, WidgetSchedulePayload } from 
  */
 export async function buildWidgetSchedule(
   userId: string,
-  options: WidgetFetchOptions = {},
-): Promise<WidgetSchedulePayload> {
+  options: WidgetFetchOptions & { dateParam?: string | null } = {},
+): Promise<WidgetSchedulePayload | { error: "invalid_date" }> {
   const now = new Date();
 
   const uiSetting = await db.uiSetting.findUnique({
@@ -34,7 +35,9 @@ export async function buildWidgetSchedule(
   });
   const timeZone = uiSetting?.timeZone ?? "Asia/Tokyo";
   const utils = createCalendarDateUtils(timeZone);
-  const dateKey = utils.todayKey();
+  // 日付の指定は Apple Watch のアプリが日ごとに読むため（issue #1881）。未指定は従来どおり今日
+  const dateKey = resolveScheduleDate(options.dateParam ?? null, utils.todayKey());
+  if (!dateKey) return { error: "invalid_date" };
 
   const source = await loadSource(userId, timeZone, dateKey, now, options);
 
