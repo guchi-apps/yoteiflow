@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { activityConflictResponse } from "@/app/api/activities/shared";
 import { requireUserId } from "@/lib/auth-user";
+import { getRunningActivity } from "@/services/activity/running";
+import { notifyLiveActivity } from "@/services/live-activity/notify";
 import { getRunningLink, RunningLinkError, setRunningLink } from "@/services/activity/running-link";
 import type { RunningLinkTarget } from "@/types/activity";
 
@@ -42,6 +44,11 @@ export async function PUT(request: Request) {
         { status: 404 },
       );
     }
+    // 移動の紐づけが変わると経路の表示も変わる（issue #1923）。ベストエフォートで送る
+    after(async () => {
+      const running = await getRunningActivity(userId);
+      if (running) await notifyLiveActivity(userId, { type: "updated", running });
+    });
     return NextResponse.json({ link: await getRunningLink(userId) });
   } catch (error) {
     if (error instanceof RunningLinkError) {

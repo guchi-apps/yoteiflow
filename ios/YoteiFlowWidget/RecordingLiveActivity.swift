@@ -24,6 +24,9 @@ struct RecordingLiveActivity: Widget {
                     ElapsedText(startedAt: context.state.startedAt)
                         .font(.system(size: 32, weight: .semibold, design: .rounded))
                         .monospacedDigit()
+                    if let transit = context.state.transit {
+                        TransitSection(transit: transit)
+                    }
                 }
             } compactLeading: {
                 Image(systemName: "record.circle").foregroundStyle(.red)
