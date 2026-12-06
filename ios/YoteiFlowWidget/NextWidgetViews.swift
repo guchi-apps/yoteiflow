@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 
 // 「次の予定」の面（予定・タスク・明日のゴミ出しと勤務先・docs/spec.md §28）。小 2×2 と中 2×4。
-// 予定は枠の高さに入るだけ並べ（FittedRowList）、移動は出さない。明日のゴミ出し・勤務先は、あれば下部に1行。
+// 予定は枠の高さに入るだけ並べ（FittedRowList）、移動は出さない。明日のゴミ出し・勤務先は、あれば下部に1行（入らなければ2行）。
 // 取得元ごとの状態（status）で「0件」と「取れなかった・未接続」を描き分ける。
 
 struct NextWidgetView: View {
@@ -125,16 +125,31 @@ struct NextWidgetView: View {
 
     // MARK: 明日
 
-    /// 明日にゴミ出し・勤務先があれば下部に1行。無ければ行ごと出さない
+    /// 明日にゴミ出し・勤務先があれば下部に1行。無ければ行ごと出さない。
+    /// ゴミと勤務先が1行に入らない（小サイズ）ときは2行に分け、勤務先が「…」で切れて消えないようにする（issue #1907）
     @ViewBuilder private func tomorrowLine(_ payload: NextPayload) -> some View {
         let parts = tomorrowParts(payload)
         if !parts.isEmpty {
             Divider()
-            HStack(spacing: 4) {
-                Text("明日").font(.caption2.bold()).foregroundStyle(.secondary)
-                Text(parts.joined(separator: " ｜ ")).font(.caption2).lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) {
+                    tomorrowLabel
+                    Text(parts.joined(separator: " ｜ ")).font(.caption2).lineLimit(1)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    tomorrowLabel
+                    VStack(alignment: .leading, spacing: 1) {
+                        ForEach(parts, id: \.self) { part in
+                            Text(part).font(.caption2).lineLimit(1)
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private var tomorrowLabel: some View {
+        Text("明日").font(.caption2.bold()).foregroundStyle(.secondary)
     }
 
     private func tomorrowParts(_ payload: NextPayload) -> [String] {
