@@ -154,6 +154,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // 作られない。ここで監視を始めないと activity push token が登録されず、他の端末で止めた end が
         // この端末へ届かない（#1280）。二重に呼ばれても startObserving 側で1回に収まる
         Task { @MainActor in LiveActivityCoordinator.shared.startObserving() }
+        // Apple Watchへトークンを渡す準備（Watchアプリが後から入ったときの再送もここで受ける・issue #1881）
+        WatchSync.shared.activate()
         return true
     }
 

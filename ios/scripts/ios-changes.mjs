@@ -8,7 +8,7 @@
 // 印は処理済み・内部グループへの割当てが済んだあとにだけ付けるので、途中で失敗した配布の
 // 変更も、次のリリースの判定に残る（リリースごとの差分ではなく、配布済みとの差分で見る）。
 //
-// 配布物に入るのは YoteiFlow/・YoteiFlowWidget/・YoteiFlowShare/・Shared/・Config/・AppInfo.plist・YoteiFlow.xcodeproj/ だけ。README・scripts は
+// 配布物に入るのは YoteiFlow/・YoteiFlowWidget/・YoteiFlowShare/・YoteiFlowWatch*/・WatchShared/・Shared/・Config/・AppInfo.plist・YoteiFlow.xcodeproj/ だけ。README・scripts は
 // 入らないので除外し、pbxproj の版番号の行（MARKETING_VERSION・CURRENT_PROJECT_VERSION）だけの
 // 差分も数えない（リリースのバンプで毎回書き換わる・#535）。
 
@@ -24,6 +24,10 @@ export const DISTRIBUTED_PATHSPEC = [
   "ios/YoteiFlowWidget",
   "ios/YoteiFlowShare",
   "ios/YoteiFlowIntents",
+  // Apple Watchのアプリ・文字盤の拡張と、その2つが共有するソース（#1881）
+  "ios/YoteiFlowWatch",
+  "ios/YoteiFlowWatchWidget",
+  "ios/WatchShared",
   "ios/YoteiFlow.xcodeproj",
   // アプリとウィジェットの両ターゲットが共有するソース・設定（pbxprojの Shared グループ、
   // INFOPLIST_FILE、CODE_SIGN_ENTITLEMENTS が指す先）

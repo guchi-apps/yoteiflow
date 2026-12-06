@@ -92,14 +92,42 @@ struct ShoppingWidget: Widget {
     }
 }
 
+struct NextWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(
+            kind: "YoteiFlowNext",
+            provider: SurfaceProvider(
+                surface: "next",
+                sample: NextPayload(
+                    timeZone: "Asia/Tokyo", date: "2026-01-01", tomorrow: "2026-01-02",
+                    events: [
+                        .init(title: "定例会議", allDay: false, date: "2026-01-01", start: "2026-01-01T05:00:00.000Z", end: "2026-01-01T06:00:00.000Z", detail: nil),
+                        .init(title: "歯医者", allDay: false, date: "2026-01-01", start: "2026-01-01T08:30:00.000Z", end: "2026-01-01T09:30:00.000Z", detail: nil),
+                        .init(title: "朝会", allDay: false, date: "2026-01-02", start: "2026-01-02T00:30:00.000Z", end: "2026-01-02T01:00:00.000Z", detail: nil),
+                    ],
+                    tasks: [
+                        .init(title: "資料を提出", bucket: "overdue", dueLabel: "1日超過", priority: "高"),
+                        .init(title: "請求書の確認", bucket: "today", dueLabel: "今日", priority: nil),
+                    ],
+                    garbage: ["燃えるごみ"], work: "在宅",
+                    status: .init(events: "ok", tasks: "ok", garbage: "ok", work: "ok")
+                )
+            )
+        ) { entry in NextWidgetView(entry: entry) }
+        .configurationDisplayName("次の予定")
+        .description("これからの予定と今日までのタスク、明日のゴミ出し・勤務先を出します。")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
 @main
 struct YoteiFlowWidgetBundle: WidgetBundle {
     var body: some Widget {
-        TodayWidget()
         ActivityWidget()
         ScheduleWidget()
         TasksWidget()
         ShoppingWidget()
+        NextWidget()
         RecordingLiveActivity()
         RecordingControl()
     }

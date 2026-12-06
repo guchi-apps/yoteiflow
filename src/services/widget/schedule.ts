@@ -9,10 +9,11 @@ import { attachEventOutcomes, listEventOutcomes } from "@/services/calendar/even
 import { getActivityCalendarId } from "@/services/activity/settings";
 import { listEvents, toCalendarItems } from "@/services/google-calendar/events";
 import { listTravelsInRange, toTravelItem } from "@/services/travel/plans";
+import { resolveScheduleDate } from "@/lib/widget-schedule-date";
 import { orderScheduleItems } from "@/services/widget/schedule-order";
 import { readWidgetCache, type WidgetFetchOptions, writeWidgetCache } from "@/services/widget/cache";
 import type { CalendarEventItem } from "@/types/calendar";
-import type { WidgetScheduleItem, WidgetSchedulePayload } from "@/types/widget";
+import type { WidgetNextEvent, WidgetScheduleItem, WidgetSchedulePayload } from "@/types/widget";
 
 /**
  * iPhoneウィジェットの「今日の予定」（docs/spec.md §28）。
@@ -24,8 +25,8 @@ import type { WidgetScheduleItem, WidgetSchedulePayload } from "@/types/widget";
  */
 export async function buildWidgetSchedule(
   userId: string,
-  options: WidgetFetchOptions = {},
-): Promise<WidgetSchedulePayload> {
+  options: WidgetFetchOptions & { dateParam?: string | null } = {},
+): Promise<WidgetSchedulePayload | { error: "invalid_date" }> {
   const now = new Date();
 
   const uiSetting = await db.uiSetting.findUnique({
@@ -34,7 +35,9 @@ export async function buildWidgetSchedule(
   });
   const timeZone = uiSetting?.timeZone ?? "Asia/Tokyo";
   const utils = createCalendarDateUtils(timeZone);
-  const dateKey = utils.todayKey();
+  // 日付の指定は Apple Watch のアプリが日ごとに読むため（issue #1881）。未指定は従来どおり今日
+  const dateKey = resolveScheduleDate(options.dateParam ?? null, utils.todayKey());
+  if (!dateKey) return { error: "invalid_date" };
 
   const source = await loadSource(userId, timeZone, dateKey, now, options);
 
@@ -145,6 +148,81 @@ async function loadSource(
   writeWidgetCache(cacheKey, source, now);
 
   return source;
+}
+
+/**
+ * 「次の予定」面（`/api/widget/next`）が読む、今日と明日の予定。
+ *
+ * 今日だけを読む `loadSource()` とは別に持つ（既存の今日の予定の面の応答を変えないため）。
+ * 移動は出さないので `listTravelsInRange()` も呼ばない。Googleへ書き出した移動は予定としても
+ * 返ってくるが、書き出した移動の予定IDを知るにはそれを読む必要があるため、移動カレンダーの
+ * 予定は活動記録の保存先と同様に、DaySpanのDBの書き出しIDで落とす（読み取りは1回で済む）。
+ * 中止・不参加の予定は出さない。
+ */
+export async function loadWidgetNextEvents(
+  userId: string,
+  timeZone: string,
+  todayKey: string,
+  now: Date,
+  options: WidgetFetchOptions,
+): Promise<{ events: WidgetNextEvent[]; status: "ok" | "not_connected" | "failed" }> {
+  const cacheKey = { userId, view: "next" as const, dateKey: todayKey, timeZone };
+  const cached = options.fresh ? null : readWidgetCache<WidgetNextEvent[]>(cacheKey, now);
+  if (cached) return { events: cached, status: "ok" };
+
+  const accounts = await db.googleAccount.findMany({ where: { userId } });
+  if (accounts.length === 0) return { events: [], status: "not_connected" };
+
+  const tomorrowKey = toDateKey(addDays(parseDateKey(todayKey), 1));
+  const range = {
+    timeMin: localInputToIso(`${todayKey}T00:00`, timeZone),
+    timeMax: localInputToIso(`${toDateKey(addDays(parseDateKey(todayKey), 2))}T00:00`, timeZone),
+  };
+
+  const [events, travelPlans, outcomes, activityCalendarId] = await Promise.all([
+    loadEvents(accounts, range),
+    db.travelPlan.findMany({
+      where: { userId, googleEventId: { not: null } },
+      select: { googleEventId: true },
+    }),
+    listEventOutcomes(userId),
+    getActivityCalendarId(userId),
+  ]);
+
+  if (events.items.length === 0 && events.attempted > 0 && events.failed === events.attempted) {
+    return { events: [], status: "failed" };
+  }
+
+  const utils = createCalendarDateUtils(timeZone);
+  const exportedEventIds = new Set(
+    travelPlans.map((plan) => plan.googleEventId).filter((id): id is string => Boolean(id)),
+  );
+
+  const result: WidgetNextEvent[] = [];
+  for (const event of attachEventOutcomes(events.items, outcomes)) {
+    if (exportedEventIds.has(event.id)) continue;
+    if (activityCalendarId && event.calendarId === activityCalendarId) continue;
+    if (event.outcome) continue;
+    // 時刻ありは開始日の1件だけ（前日から続くものは今日の分として出す）。終日は覆う日ごとに1件。
+    const days = event.allDay
+      ? [todayKey, tomorrowKey].filter((date) => utils.eventCoversDay(event, date))
+      : [utils.itemDateKey(event.start) < todayKey ? todayKey : utils.itemDateKey(event.start)].filter(
+          (date) => date === todayKey || date === tomorrowKey,
+        );
+    for (const date of days) {
+      result.push({
+        title: event.title,
+        allDay: event.allDay,
+        date,
+        start: event.allDay ? null : event.start,
+        end: event.allDay ? null : event.end,
+        detail: event.location,
+      });
+    }
+  }
+
+  writeWidgetCache(cacheKey, result, now);
+  return { events: result, status: "ok" };
 }
 
 /**

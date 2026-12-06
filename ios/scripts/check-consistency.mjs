@@ -162,6 +162,54 @@ export function checkConsistency() {
   if (!pbxproj.includes("YoteiFlowWidget.appex in Embed Foundation Extensions")) {
     problems.push("ウィジェット拡張がアプリへ埋め込まれていません");
   }
+  // Apple Watch（#1881）: アプリ・文字盤の拡張が埋め込まれ、App Group・トークンの受け渡しのキー・API日付範囲が揃っている
+  const watchConfig = read("ios/WatchShared/WatchConfig.swift");
+  const watchAppGroup = watchConfig.match(/appGroup = "([^"]+)"/)?.[1];
+  if (!watchAppGroup || watchAppGroup !== appGroup) {
+    problems.push(`WatchConfig.appGroup（${watchAppGroup}）が SharedConfig.appGroup（${appGroup}）と一致しません`);
+  }
+  for (const entitlements of ["ios/Config/YoteiFlowWatch.entitlements", "ios/Config/YoteiFlowWatchWidget.entitlements"]) {
+    if (!appGroup || !read(entitlements).includes(`<string>${appGroup}</string>`)) {
+      problems.push(`${entitlements} の App Group が SharedConfig.appGroup と一致しません`);
+    }
+  }
+  const watchBaseURL = watchConfig.match(/baseURL = URL\(string: "([^"]+)"\)/)?.[1];
+  const phoneBaseURL = sharedConfig.match(/baseURL = URL\(string: "([^"]+)"\)/)?.[1];
+  if (!watchBaseURL || watchBaseURL !== phoneBaseURL) {
+    problems.push(`WatchConfig.baseURL（${watchBaseURL}）が SharedConfig.baseURL（${phoneBaseURL}）と一致しません`);
+  }
+  const watchContextKey = watchConfig.match(/tokenContextKey = "([^"]+)"/)?.[1];
+  if (!watchContextKey || !read("ios/YoteiFlow/WatchSync.swift").includes(`contextKey = "${watchContextKey}"`)) {
+    problems.push("iPhone側 WatchSync の contextKey が WatchConfig.tokenContextKey と一致しません");
+  }
+  const watchRange = watchConfig.match(/dateRangeDays = (\d+)/)?.[1];
+  const serverRange = read("src/lib/widget-schedule-date.ts").match(/WIDGET_SCHEDULE_DATE_RANGE_DAYS = (\d+)/)?.[1];
+  if (!watchRange || watchRange !== serverRange) {
+    problems.push(`Watchの日付範囲（${watchRange}）がサーバーの WIDGET_SCHEDULE_DATE_RANGE_DAYS（${serverRange}）と一致しません`);
+  }
+  for (const [needle, message] of [
+    ["PRODUCT_BUNDLE_IDENTIFIER = com.gucchii.yoteiflow.watchkitapp;", "Watchアプリの Bundle ID が com.gucchii.yoteiflow.watchkitapp ではありません"],
+    ["PRODUCT_BUNDLE_IDENTIFIER = com.gucchii.yoteiflow.watchkitapp.widget;", "Watchの文字盤拡張の Bundle ID が com.gucchii.yoteiflow.watchkitapp.widget ではありません"],
+    ["YoteiFlowWatch.app in Embed Watch Content", "WatchアプリがiPhoneアプリへ埋め込まれていません"],
+    ["YoteiFlowWatchWidget.appex in Embed Foundation Extensions", "Watchの文字盤拡張がWatchアプリへ埋め込まれていません"],
+    ["INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.gucchii.yoteiflow;", "WatchアプリのコンパニオンのBundle IDが iPhoneアプリと一致しません"],
+  ]) {
+    if (!pbxproj.includes(needle)) problems.push(message);
+  }
+  for (const target of ["YoteiFlowWatch", "YoteiFlowWatchWidget"]) {
+    for (const configuration of ["Debug", "Release"]) {
+      const settings = pbxproj.match(new RegExp(`/\\* ${configuration} configuration for PBXNativeTarget "${target}" \\*/ = \\{([\\s\\S]*?)\\n\\t\\t\\};`))?.[1];
+      if (!settings?.includes("TARGETED_DEVICE_FAMILY = 4;") || !settings.includes("SDKROOT = watchos;")) {
+        problems.push(`${target} ${configuration} が watchOS 向けではありません`);
+      }
+    }
+  }
+  // Shared（ActivityKit等のiOS専用コードを含む）は Watch のターゲットへ入れない。入れるとwatchOSでビルドできない
+  for (const target of ["YoteiFlowWatch", "YoteiFlowWatchWidget"]) {
+    const block = pbxproj.match(new RegExp(`/\\* ${target} \\*/ = \\{\\n\\t\\t\\t\\isa = PBXNativeTarget;[\\s\\S]*?\\n\\t\\t\\};`))?.[0] ?? "";
+    const groups = block.match(/fileSystemSynchronizedGroups = \(([^)]*)\);/)?.[1] ?? "";
+    if (/\/\* Shared \*\//.test(groups)) problems.push(`${target} に iOS専用の Shared グループが入っています`);
+  }
   // 共有拡張（#1026）: 埋め込み・App Group・呼び先のAPIが揃っている
   if (!read("ios/Config/YoteiFlowShare.entitlements").includes(`<string>${appGroup}</string>`)) {
     problems.push("ios/Config/YoteiFlowShare.entitlements の App Group が SharedConfig.appGroup と一致しません");

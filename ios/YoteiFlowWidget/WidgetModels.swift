@@ -79,6 +79,57 @@ struct ShoppingPayload: WidgetPayload {
     let unavailable: String?
 }
 
+/// `/api/widget/next`（`WidgetNextPayload`）。取得元ごとの状態を持ち、「0件」と「取れなかった」を描き分ける
+struct NextPayload: WidgetPayload {
+    struct Event: Decodable {
+        let title: String
+        let allDay: Bool
+        /// 開始日（YYYY-MM-DD・設定タイムゾーン）
+        let date: String
+        let start: String?
+        let end: String?
+        let detail: String?
+    }
+    struct TaskRow: Decodable {
+        let title: String
+        let bucket: String
+        let dueLabel: String
+        let priority: String?
+    }
+    struct Status: Decodable {
+        let events: String
+        let tasks: String
+        let garbage: String
+        let work: String
+    }
+
+    let timeZone: String
+    let date: String
+    let tomorrow: String
+    let events: [Event]
+    let tasks: [TaskRow]
+    let garbage: [String]
+    let work: String?
+    let status: Status
+}
+
+extension NextPayload {
+    /// 予定が終わるごとに「次の予定」が変わる
+    var boundaries: [Date] { events.compactMap { ISODate.parse($0.end) } }
+
+    /// `date` の時点で終わっている予定を外す（取り直さずに先の時刻のエントリを作る・issue #1255）。
+    /// 規則はサーバーの `pickNextEvents()`（src/services/widget/next-pick.ts）と同じ
+    func at(_ date: Date) -> NextPayload {
+        let remaining = events.filter { event in
+            if event.allDay { return true }
+            guard let end = ISODate.parse(event.end) else { return true }
+            return end > date
+        }
+        return NextPayload(timeZone: timeZone, date: self.date, tomorrow: tomorrow, events: remaining,
+                           tasks: tasks, garbage: garbage, work: work, status: status)
+    }
+}
+
 extension SchedulePayload {
     /// 予定が終わるごとに「済んだ」へ移り、次の予定が変わる
     var boundaries: [Date] { items.compactMap { ISODate.parse($0.end) } }
