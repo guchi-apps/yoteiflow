@@ -7,7 +7,7 @@ import WidgetKit
 struct RecordingLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RecordingActivityAttributes.self) { context in
-            RecordingLockScreenView(state: context.state)
+            RecordingActivityContent(state: context.state)
                 .activityBackgroundTint(Color.black.opacity(0.35))
                 .widgetURL(SharedConfig.deepLink(path: "/activity"))
         } dynamicIsland: { context in
@@ -35,6 +35,23 @@ struct RecordingLiveActivity: Widget {
                 Image(systemName: "record.circle").foregroundStyle(.red)
             }
             .widgetURL(SharedConfig.deepLink(path: "/activity"))
+        }
+        // Apple Watch のスマートスタックには小サイズの専用表示を出す（#1880）
+        .supplementalActivityFamilies([.small])
+    }
+}
+
+/// 表示先（iPhone のロック画面 / Apple Watch）で中身を切り替える
+private struct RecordingActivityContent: View {
+    @Environment(\.activityFamily) private var family
+    let state: RecordingActivityAttributes.ContentState
+
+    var body: some View {
+        switch family {
+        case .small:
+            RecordingWatchView(state: state)
+        default:
+            RecordingLockScreenView(state: state)
         }
     }
 }

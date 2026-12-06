@@ -43,6 +43,24 @@ struct RecordingLockScreenView: View {
     }
 }
 
+/// Apple Watch のスマートスタック（小サイズ・#1880）。停止ボタンは誤タップを避けて置かない
+struct RecordingWatchView: View {
+    let state: RecordingActivityAttributes.ContentState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label(state.title, systemImage: "record.circle")
+                .font(.headline)
+                .lineLimit(1)
+            ElapsedText(startedAt: state.startedAt)
+                .font(.system(size: 28, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .minimumScaleFactor(0.6)
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
 extension RecordingActivityAttributes.ContentState {
     /// 画像書き出し（ios/SnapshotTests・#1877）用の見本
     static var sample: Self {
