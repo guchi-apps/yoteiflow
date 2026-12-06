@@ -11,7 +11,6 @@
 // 配布物に入るのは YoteiFlow/・YoteiFlowWidget/・YoteiFlowShare/・Shared/・Config/・AppInfo.plist・YoteiFlow.xcodeproj/ だけ。README・scripts は
 // 入らないので除外し、pbxproj の版番号の行（MARKETING_VERSION・CURRENT_PROJECT_VERSION）だけの
 // 差分も数えない（リリースのバンプで毎回書き換わる・#535）。
-// ios-rebuild-notice.yml も同じ判定を呼ぶ（食い違わせない）。
 
 import { execFileSync } from "node:child_process";
 import { dirname } from "node:path";
