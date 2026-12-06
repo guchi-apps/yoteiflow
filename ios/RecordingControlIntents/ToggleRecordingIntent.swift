@@ -41,7 +41,11 @@ struct ToggleRecordingIntent: SetValueIntent {
     func perform() async throws -> some IntentResult {
         // 押すとiOSが見た目を先に反転させる。開始・停止できなかったとき（選ぶのをやめた等）に
         // 実態と違う色のまま残さないよう、どの結果でも最後に取り直させる
-        defer { ControlCenter.shared.reloadControls(ofKind: SharedConfig.recordingControlKind) }
+        defer {
+            ControlCenter.shared.reloadControls(ofKind: SharedConfig.recordingControlKind)
+            // ロック画面のウィジェット（#1917）も同じ intent を使うため、そちらの表示も取り直させる
+            WidgetCenter.shared.reloadTimelines(ofKind: SharedConfig.recordingLockScreenKind)
+        }
 
         if !value {
             // 止めるのはHTTPだけ。ライブアクティビティはここからは終わらせず、
