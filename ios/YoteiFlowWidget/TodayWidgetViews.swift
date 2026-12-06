@@ -43,8 +43,7 @@ struct TodayWidgetView: View {
 
     var body: some View {
         content
-            .modifier(StaleNote(staleAt: entry.staleAt))
-            .environment(\.widgetFamily, family)
+            .modifier(StaleNote(staleAt: entry.staleAt, family: family))
     }
 
     // MARK: 面の取り出し
