@@ -29,6 +29,18 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.66.0",
+    date: "2026-12-06",
+    changes: [
+      "iPhoneアプリのロック画面に、活動記録の開始・停止ができるウィジェットを追加しました。",
+    ],
+    usage: [
+      "iPhoneのロック画面を長押しして「カスタマイズ」を選びます。",
+      "ウィジェット欄をタップし、YoteiFlowの活動記録ウィジェットを追加します。",
+      "ロック画面から、ウィジェットをタップして記録を開始・停止します。",
+    ],
+  },
+  {
     version: "4.65.1",
     date: "2026-12-06",
     changes: [
