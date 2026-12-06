@@ -20,7 +20,9 @@ struct RecordingControl: ControlWidget {
             ) {
                 Label(value.isRunning ? (value.title ?? "活動記録") : "活動記録", systemImage: "record.circle")
             } valueLabel: { isOn in
-                Label(isOn ? "記録中" : "停止中", systemImage: isOn ? "stop.fill" : "play.fill")
+                // ロック画面のライブアクティビティと同じアイコン（record.circle）にそろえる（#1903）。
+                // 状態は文字とオンのときのタイルの塗りで見分ける
+                Label(isOn ? "記録中" : "停止中", systemImage: "record.circle")
             }
             // アプリのテーマ色（primary・`--md-primary` = #544fc1）。オンのときだけタイルに乗る
             .tint(Color(red: 0x54 / 255, green: 0x4F / 255, blue: 0xC1 / 255))
