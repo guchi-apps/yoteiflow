@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.62.3",
+    date: "2026-12-06",
+    changes: [
+      "iPhoneアプリで、記録していないときのロック画面の丸い枠に、YoteiFlowのアイコンが表示されるようになりました。",
+    ],
+  },
+  {
     version: "4.62.2",
     date: "2026-12-06",
     changes: [
