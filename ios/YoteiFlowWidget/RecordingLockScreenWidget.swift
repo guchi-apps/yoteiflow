@@ -9,8 +9,8 @@ import WidgetKit
 /// ロック画面は単色（vibrant）描画のため、色に頼らず記号と文字で状態を示す。
 struct RecordingLockScreenWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: SharedConfig.recordingLockScreenKind, provider: RecordingLockScreenProvider()) { entry in
-            RecordingLockScreenView(entry: entry)
+        StaticConfiguration(kind: SharedConfig.recordingLockScreenKind, provider: RecordingAccessoryProvider()) { entry in
+            RecordingAccessoryView(entry: entry)
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("活動記録")
@@ -19,7 +19,7 @@ struct RecordingLockScreenWidget: Widget {
     }
 }
 
-struct RecordingLockScreenEntry: TimelineEntry {
+struct RecordingAccessoryEntry: TimelineEntry {
     let date: Date
     let isRunning: Bool
     let title: String?
@@ -28,12 +28,12 @@ struct RecordingLockScreenEntry: TimelineEntry {
     var startedAt: Date? { startedAtEpoch.map { Date(timeIntervalSince1970: $0) } }
 }
 
-struct RecordingLockScreenProvider: TimelineProvider {
-    func placeholder(in context: Context) -> RecordingLockScreenEntry {
+struct RecordingAccessoryProvider: TimelineProvider {
+    func placeholder(in context: Context) -> RecordingAccessoryEntry {
         .init(date: .now, isRunning: false, title: nil, startedAtEpoch: nil)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (RecordingLockScreenEntry) -> Void) {
+    func getSnapshot(in context: Context, completion: @escaping (RecordingAccessoryEntry) -> Void) {
         if context.isPreview {
             completion(.init(date: .now, isRunning: true, title: "仕事", startedAtEpoch: Date().addingTimeInterval(-3600).timeIntervalSince1970))
             return
@@ -41,7 +41,7 @@ struct RecordingLockScreenProvider: TimelineProvider {
         Task { completion(await fetch()) }
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<RecordingLockScreenEntry>) -> Void) {
+    func getTimeline(in context: Context, completion: @escaping (Timeline<RecordingAccessoryEntry>) -> Void) {
         Task {
             let entry = await fetch()
             // 経過時間はOSが数える。取り直しは、アプリの前面・背面の遷移と押したあとの reload が主で、
@@ -52,7 +52,7 @@ struct RecordingLockScreenProvider: TimelineProvider {
 
     /// 取れないとき（未ログイン・通信不達）は停止中として出す。押しても記録の画面・開始の選択か断りの文面に
     /// なるだけで、記録を止めることはない（コントロールと同じ）
-    private func fetch() async -> RecordingLockScreenEntry {
+    private func fetch() async -> RecordingAccessoryEntry {
         guard case .running(let running) = await LiveActivityClient.fetchRunning(), let running else {
             return .init(date: .now, isRunning: false, title: nil, startedAtEpoch: nil)
         }
@@ -60,8 +60,8 @@ struct RecordingLockScreenProvider: TimelineProvider {
     }
 }
 
-struct RecordingLockScreenView: View {
-    let entry: RecordingLockScreenEntry
+struct RecordingAccessoryView: View {
+    let entry: RecordingAccessoryEntry
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
