@@ -28,28 +28,6 @@ struct ScheduleWidget: Widget {
     }
 }
 
-struct ShoppingWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(
-            kind: "YoteiFlowShopping",
-            provider: SurfaceProvider(
-                surface: "shopping",
-                sample: ShoppingPayload(
-                    timeZone: "Asia/Tokyo", remaining: 2,
-                    items: [
-                        .init(name: "牛乳", category: "食品", priority: "高"),
-                        .init(name: "洗剤", category: "日用品", priority: nil),
-                    ],
-                    unavailable: nil
-                )
-            )
-        ) { entry in ShoppingWidgetView(entry: entry) }
-        .configurationDisplayName("買い物リスト")
-        .description("まだ買っていないものを優先度順に出します。")
-        .supportedFamilies(allFamilies)
-    }
-}
-
 struct NextWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(
@@ -82,7 +60,6 @@ struct NextWidget: Widget {
 struct YoteiFlowWidgetBundle: WidgetBundle {
     var body: some Widget {
         ScheduleWidget()
-        ShoppingWidget()
         NextWidget()
         RecordingLiveActivity()
         RecordingControl()

@@ -25,19 +25,6 @@ struct SchedulePayload: WidgetPayload {
     let unavailable: String?
 }
 
-struct ShoppingPayload: WidgetPayload {
-    struct Item: Decodable {
-        let name: String
-        let category: String?
-        let priority: String?
-    }
-
-    let timeZone: String
-    let remaining: Int
-    let items: [Item]
-    let unavailable: String?
-}
-
 /// `/api/widget/next`（`WidgetNextPayload`）。取得元ごとの状態を持ち、「0件」と「取れなかった」を描き分ける
 struct NextPayload: WidgetPayload {
     struct Event: Decodable {

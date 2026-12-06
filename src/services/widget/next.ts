@@ -96,10 +96,16 @@ async function loadTomorrow(
   const notion = createNotionClient(connection);
   const utils = createCalendarDateUtils(timeZone);
   const range = { from: tomorrowKey, to: tomorrowKey };
+  // 時刻付きの収集日（例: 朝7時＝UTCでは前日）は、日付だけのNotionフィルタを1日に絞ると漏れる。
+  // 前後1日ずつ広めに取り、明日かどうかは下の itemDateKey（設定タイムゾーン）で決める（issue #1897）
+  const garbageRange = {
+    from: toDateKey(addDays(parseDateKey(tomorrowKey), -1)),
+    to: toDateKey(addDays(parseDateKey(tomorrowKey), 1)),
+  };
 
   const [garbage, work] = await Promise.all([
     connection.garbageDataSourceId
-      ? listGarbageDaysInRange(notion, connection, range).then(
+      ? listGarbageDaysInRange(notion, connection, garbageRange).then(
           (items) => ({
             status: "ok" as const,
             // 時刻付きの収集日も日付で見る。品目名の重複は潰す
