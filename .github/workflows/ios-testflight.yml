@@ -138,24 +138,41 @@ jobs:
           chmod 600 "$KEY_DIR/AuthKey_${ASC_KEY_ID}.p8"
 
       # API作成の Development 証明書は使い捨てランナーに秘密鍵が残らず、アーカイブのたびに溜まって上限に達する（#966・#975）。
-      # 署名の前にも掃除する（前回の失敗で残った分で上限に達しないように）
+      # 署名の前にも掃除する（前回の失敗で残った分で上限に達しないように）。
+      # Teamは他アプリ（Morrow等）のTestFlight配布と共用で、同時に走る相手の署名中の証明書を消すと相手が
+      # 「Provisioning profile … doesn't include signing certificate」で落ちる（#1914）。発行から2時間以上たった残骸だけを消す
       - name: 溜まった Development 証明書を失効させる（署名の前）
-        run: node ios/scripts/asc-api.mjs revoke-api-dev-certs
+        run: node ios/scripts/asc-api.mjs revoke-api-dev-certs --min-age-minutes 120
 
       - name: 署名・アーカイブ（アプリ本体とWidgetに同じビルド番号）
         run: |
           # パイプの左（xcodebuild）の失敗を握り潰さない（既定の bash -e は pipefail なし）
           set -o pipefail
-          xcodebuild archive \
-            -project ios/YoteiFlow.xcodeproj -scheme YoteiFlow -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/YoteiFlow.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            CURRENT_PROJECT_VERSION="$BUILD" \
-            | tail -n 60
+          archive() {
+            xcodebuild archive \
+              -project ios/YoteiFlow.xcodeproj -scheme YoteiFlow -configuration Release \
+              -destination 'generic/platform=iOS' \
+              -archivePath "$RUNNER_TEMP/YoteiFlow.xcarchive" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+              -authenticationKeyID "$ASC_KEY_ID" \
+              -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+              CURRENT_PROJECT_VERSION="$BUILD" \
+              > "$RUNNER_TEMP/archive.log" 2>&1
+          }
+          # 同じTeamの他アプリの掃除が、署名中にこちらの証明書を失効させると、プロファイルが失効済みの
+          # 証明書のまま残って落ちる（#1914）。その失敗に限り1回だけやり直す（Xcodeが証明書・プロファイルを作り直す）
+          rc=0
+          archive || rc=$?
+          if [ "$rc" -ne 0 ] && grep -q "doesn't include signing certificate" "$RUNNER_TEMP/archive.log"; then
+            tail -n 20 "$RUNNER_TEMP/archive.log"
+            echo "::warning::署名中に証明書が失効させられたため、アーカイブをやり直します（#1914）"
+            rm -rf "$RUNNER_TEMP/YoteiFlow.xcarchive"
+            rc=0
+            archive || rc=$?
+          fi
+          tail -n 60 "$RUNNER_TEMP/archive.log"
+          exit "$rc"
 
       - name: エクスポート（IPA）
         run: |
@@ -186,10 +203,14 @@ jobs:
             --file "$(ls "$RUNNER_TEMP"/export/*.ipa | head -n 1)" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
 
+      # このランナーのキーチェーンにある証明書（＝この実行でXcodeが作ったもの）だけを消す。
+      # 同時に走っている他アプリの署名中の証明書は消さない（#1914）。取りこぼしは次回以降の「署名の前」が2時間後に消す
       - name: 今回作られた Development 証明書を失効させる（署名の後）
         if: always()
         continue-on-error: true
-        run: node ios/scripts/asc-api.mjs revoke-api-dev-certs
+        run: |
+          security find-certificate -a -c "Created via API" -p > "$RUNNER_TEMP/own-certs.pem" 2>/dev/null || true
+          node ios/scripts/asc-api.mjs revoke-api-dev-certs --keychain-pem "$RUNNER_TEMP/own-certs.pem"
 
       - name: APIキーを消す
         if: always()

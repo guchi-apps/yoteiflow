@@ -4,7 +4,8 @@
 //
 //   node ios/scripts/asc-api.mjs build-exists   --version 4.30.0 --build 1234
 //   node ios/scripts/asc-api.mjs wait-and-assign --version 4.30.0 --build 1234
-//   node ios/scripts/asc-api.mjs revoke-api-dev-certs [--dry-run true]   （#975。--version/--build は不要）
+//   node ios/scripts/asc-api.mjs revoke-api-dev-certs [--dry-run true] [--min-age-minutes N] [--serials "S1,S2" | --keychain-pem <file>]
+//     （#975。--version/--build は不要。条件の意味は selectCertificatesToRevoke・#1914）
 //
 // 環境変数: ASC_KEY_ID・ASC_ISSUER_ID・ASC_KEY_P8（.p8 の中身をbase64にした1行）
 //   TESTFLIGHT_GROUP（内部グループ名。省略時は内部グループが1つだけなら自動で選ぶ）
@@ -16,7 +17,8 @@
 //   2=待ちきれなかった（Appleの処理が遅い。再実行で続きから確かめられる）
 //   1=それ以外の失敗（認証・処理失敗・割当て失敗）
 
-import { createPrivateKey, sign } from "node:crypto";
+import { X509Certificate, createPrivateKey, sign } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const API = "https://api.appstoreconnect.apple.com";
@@ -65,6 +67,62 @@ export function pickApiCreatedDevCertificates(certs) {
   return certs.filter(
     (c) => /DEVELOPMENT$/.test(c.attributes?.certificateType ?? "") && c.attributes?.displayName === "Created via API"
   );
+}
+
+/** シリアル番号の表記をそろえる（大文字小文字・区切り・先頭の0の違いを吸収する）。 */
+export function normalizeSerial(serial) {
+  return String(serial ?? "")
+    .replace(/[^0-9a-f]/gi, "")
+    .replace(/^0+/, "")
+    .toUpperCase();
+}
+
+/** PEM（複数可）からシリアル番号を取り出す。`security find-certificate -a -p` の出力を読む。読めないブロックは飛ばす。 */
+export function serialsFromPem(text) {
+  const blocks = String(text ?? "").match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? [];
+  const serials = [];
+  for (const pem of blocks) {
+    try {
+      serials.push(new X509Certificate(pem).serialNumber);
+    } catch {
+      // 壊れたブロックは無視する（消す対象を増やす方向には倒れない）
+    }
+  }
+  return serials;
+}
+
+/** 証明書の発行日時（ミリ秒）。APIの属性に作成日時が無いため certificateContent（DER）から読む。読めなければ null。 */
+export function certificateIssuedAt(cert) {
+  const content = cert.attributes?.certificateContent;
+  if (!content) return null;
+  try {
+    const t = Date.parse(new X509Certificate(Buffer.from(content, "base64")).validFrom);
+    return Number.isNaN(t) ? null : t;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 失効させる証明書を選ぶ（#1914）。Teamは他アプリのTestFlight配布と共用で、無差別に消すと
+ * 同時に走っている他アプリの署名中の証明書まで失効させる（Morrowの掃除がYoteiFlowの証明書を消して落ちた）。
+ * - serials を渡したとき: そのシリアルの証明書だけ（このランナーが作ったもの）
+ * - minAgeMinutes を渡したとき: 発行からその分数以上たったものだけ（発行日時が読めないものは消さない）
+ * どちらも無ければ従来どおり API作成の Development 証明書すべて。
+ */
+export function selectCertificatesToRevoke(certs, { serials, minAgeMinutes, now = Date.now() } = {}) {
+  let targets = pickApiCreatedDevCertificates(certs);
+  if (serials) {
+    const own = new Set(serials.map(normalizeSerial).filter(Boolean));
+    targets = targets.filter((c) => own.has(normalizeSerial(c.attributes?.serialNumber)));
+  }
+  if (minAgeMinutes != null) {
+    targets = targets.filter((c) => {
+      const issued = certificateIssuedAt(c);
+      return issued != null && now - issued >= minAgeMinutes * 60_000;
+    });
+  }
+  return targets;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -230,10 +288,18 @@ async function waitAndAssign(client, { version, build, bundleId, groupName }) {
 
 /** 使い捨てランナーでは秘密鍵が残らず、アーカイブのたびに Development 証明書が Apple 側へ溜まって上限に達する（#966・#975）。
  *  署名の前後に呼び、API作成の Development 証明書をRevokeする。 */
-async function revokeApiDevCerts(client, { dryRun }) {
+async function revokeApiDevCerts(client, { dryRun, serials, minAgeMinutes }) {
   const certs = (await client.request("GET", "/v1/certificates?limit=200")).data ?? [];
-  const targets = pickApiCreatedDevCertificates(certs);
-  console.log(`証明書 ${certs.length} 件のうち、API作成の Development 証明書は ${targets.length} 件`);
+  const apiCreated = pickApiCreatedDevCertificates(certs);
+  const targets = selectCertificatesToRevoke(certs, { serials, minAgeMinutes });
+  const condition =
+    serials != null
+      ? `このランナーのキーチェーンにある ${serials.length} 件に一致するもの`
+      : minAgeMinutes != null
+        ? `発行から ${minAgeMinutes} 分以上たったもの`
+        : "すべて";
+  console.log(`証明書 ${certs.length} 件のうち、API作成の Development 証明書は ${apiCreated.length} 件`);
+  console.log(`失効させる対象（${condition}）は ${targets.length} 件`);
   for (const c of targets) {
     if (dryRun) {
       console.log(`  （dry-run）${c.id} を失効させます`);
@@ -256,7 +322,20 @@ async function main() {
   const client = new AscClient(process.env);
   const bundleId = process.env.BUNDLE_ID || "com.gucchii.yoteiflow";
   if (command === "revoke-api-dev-certs") {
-    await revokeApiDevCerts(client, { dryRun: opts["dry-run"] === "true" });
+    // --keychain-pem: このランナーのキーチェーンから書き出したPEM。ファイルが無い・空なら0件として扱う（何も消さない）
+    const serials =
+      opts["keychain-pem"] != null
+        ? serialsFromPem(existsSync(opts["keychain-pem"]) ? readFileSync(opts["keychain-pem"], "utf8") : "")
+        : opts.serials != null
+          ? opts.serials.split(/[\s,]+/).filter(Boolean)
+          : undefined;
+    if (opts["keychain-pem"] != null && serials.length === 0) {
+      // 黙って0件で終わると、取りこぼしが溜まっても気付けない（署名の前の2時間条件だけが頼りになる）
+      console.log("::warning::キーチェーンから「Created via API」の証明書を読めなかったため、この実行では何も失効させません（#1914）");
+    }
+    const minAge = opts["min-age-minutes"] != null ? Number(opts["min-age-minutes"]) : undefined;
+    if (minAge != null && !(minAge >= 0)) throw new Error("--min-age-minutes は0以上の数で指定してください");
+    await revokeApiDevCerts(client, { dryRun: opts["dry-run"] === "true", serials, minAgeMinutes: minAge });
     return;
   }
   if (!opts.version || !opts.build) {
