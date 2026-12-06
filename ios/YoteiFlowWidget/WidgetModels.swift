@@ -3,31 +3,6 @@ import Foundation
 // `/api/widget/*` の応答（`src/types/widget.ts`・`src/types/activity.ts`）。
 // 新しい項目はサーバー側で足されても読めるよう、必須でないものは Optional にしている。
 
-struct ActivityPayload: WidgetPayload {
-    struct Running: Decodable {
-        let title: String
-        let startedAt: String
-    }
-    struct Totals: Decodable {
-        struct Item: Decodable {
-            let title: String
-            let minutes: Int
-        }
-        struct Last: Decodable {
-            let title: String
-            let endedAt: String
-        }
-        let totalMinutes: Int
-        let items: [Item]
-        let last: Last?
-    }
-
-    let timeZone: String
-    let running: Running?
-    let today: Totals?
-    let todayUnavailable: String?
-}
-
 struct SchedulePayload: WidgetPayload {
     struct Item: Decodable {
         let kind: String
@@ -46,35 +21,6 @@ struct SchedulePayload: WidgetPayload {
     }
 
     let timeZone: String
-    let items: [Item]
-    let unavailable: String?
-}
-
-struct TasksPayload: WidgetPayload {
-    struct Item: Decodable {
-        let title: String
-        let bucket: String
-        let dueLabel: String
-        let priority: String?
-    }
-
-    let timeZone: String
-    let overdueCount: Int
-    let todayCount: Int
-    let total: Int
-    let items: [Item]
-    let unavailable: String?
-}
-
-struct ShoppingPayload: WidgetPayload {
-    struct Item: Decodable {
-        let name: String
-        let category: String?
-        let priority: String?
-    }
-
-    let timeZone: String
-    let remaining: Int
     let items: [Item]
     let unavailable: String?
 }
@@ -176,15 +122,5 @@ enum ISODate {
         formatter.timeZone = TimeZone(identifier: timeZone) ?? .current
         formatter.dateFormat = "H:mm"
         return formatter.string(from: date)
-    }
-}
-
-enum MinutesLabel {
-    /// 90 → 「1時間30分」、45 → 「45分」
-    static func text(_ minutes: Int) -> String {
-        if minutes < 60 { return "\(minutes)分" }
-        let hours = minutes / 60
-        let rest = minutes % 60
-        return rest == 0 ? "\(hours)時間" : "\(hours)時間\(rest)分"
     }
 }
