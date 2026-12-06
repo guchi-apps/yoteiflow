@@ -57,6 +57,8 @@ struct NextPayload: WidgetPayload {
     let garbage: [String]
     let work: String?
     let status: Status
+    /// 下部欄の対象日。"today"（8:00前）か "tomorrow"。古いサーバーの応答では無く、明日として扱う（issue #1924）
+    var infoDay: String? = nil
 }
 
 extension NextPayload {
@@ -72,7 +74,7 @@ extension NextPayload {
             return end > date
         }
         return NextPayload(timeZone: timeZone, date: self.date, tomorrow: tomorrow, events: remaining,
-                           tasks: tasks, garbage: garbage, work: work, status: status)
+                           tasks: tasks, garbage: garbage, work: work, status: status, infoDay: infoDay)
     }
 }
 

@@ -9,6 +9,7 @@ import { attachEventOutcomes, listEventOutcomes } from "@/services/calendar/even
 import { getActivityCalendarId } from "@/services/activity/settings";
 import { listEvents, toCalendarItems } from "@/services/google-calendar/events";
 import { listTravelsInRange, toTravelItem } from "@/services/travel/plans";
+import { travelWidgetTitle } from "@/services/widget/next-pick";
 import { resolveScheduleDate } from "@/lib/widget-schedule-date";
 import { orderScheduleItems } from "@/services/widget/schedule-order";
 import { readWidgetCache, type WidgetFetchOptions, writeWidgetCache } from "@/services/widget/cache";
@@ -151,12 +152,11 @@ async function loadSource(
 }
 
 /**
- * 「次の予定」面（`/api/widget/next`）が読む、今日と明日の予定。
+ * 「次の予定」面（`/api/widget/next`）が読む、今日と明日の予定と移動。
  *
  * 今日だけを読む `loadSource()` とは別に持つ（既存の今日の予定の面の応答を変えないため）。
- * 移動は出さないので `listTravelsInRange()` も呼ばない。Googleへ書き出した移動は予定としても
- * 返ってくるが、書き出した移動の予定IDを知るにはそれを読む必要があるため、移動カレンダーの
- * 予定は活動記録の保存先と同様に、DaySpanのDBの書き出しIDで落とす（読み取りは1回で済む）。
+ * 移動はDaySpanのDBから読んで混ぜる（issue #1924）。Googleへ書き出した移動は予定としても
+ * 返ってくるため、DaySpanのDBの書き出しIDで予定側を落とす。
  * 中止・不参加の予定は出さない。
  */
 export async function loadWidgetNextEvents(
@@ -179,7 +179,7 @@ export async function loadWidgetNextEvents(
     timeMax: localInputToIso(`${toDateKey(addDays(parseDateKey(todayKey), 2))}T00:00`, timeZone),
   };
 
-  const [events, travelPlans, outcomes, activityCalendarId] = await Promise.all([
+  const [events, travelPlans, outcomes, activityCalendarId, travelsInRange] = await Promise.all([
     loadEvents(accounts, range),
     db.travelPlan.findMany({
       where: { userId, googleEventId: { not: null } },
@@ -187,6 +187,8 @@ export async function loadWidgetNextEvents(
     }),
     listEventOutcomes(userId),
     getActivityCalendarId(userId),
+    // 移動はDaySpanのDBの読み取りだけで、外部APIの往復は増えない（issue #1924）
+    listTravelsInRange(userId, range),
   ]);
 
   if (events.items.length === 0 && events.attempted > 0 && events.failed === events.attempted) {
@@ -219,6 +221,22 @@ export async function loadWidgetNextEvents(
         detail: event.location,
       });
     }
+  }
+
+  for (const plan of travelsInRange) {
+    const travel = toTravelItem(plan);
+    // 時刻ありの予定と同じく開始日の1件。前日から続くものは今日の分
+    const startKey = utils.itemDateKey(travel.start);
+    const date = startKey < todayKey ? todayKey : startKey;
+    if (date !== todayKey && date !== tomorrowKey) continue;
+    result.push({
+      title: travelWidgetTitle(travel.mode, placeDisplayName(travel.destination)),
+      allDay: false,
+      date,
+      start: travel.start,
+      end: travel.end,
+      detail: `${minutesBetween(travel.start, travel.end)}分`,
+    });
   }
 
   writeWidgetCache(cacheKey, result, now);
