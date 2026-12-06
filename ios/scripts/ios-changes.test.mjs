@@ -127,4 +127,25 @@ describe("decide", () => {
     commit("info plist");
     assert.deepEqual(decide({ cwd: dir }).changedFiles, ["ios/AppInfo.plist"]);
   });
+
+  it("画像（バイナリ）だけの追加・差し替えも要配布（#1865）", () => {
+    const icon = "ios/YoteiFlow/Assets.xcassets/AppIcon.appiconset/icon.png";
+    git("tag", "ios-testflight/600");
+    write(icon, Buffer.from([0x89, 0x50, 0x00, 0x01]));
+    commit("add icon");
+    assert.deepEqual(decide({ cwd: dir }).changedFiles, [icon]);
+    git("tag", "ios-testflight/700");
+    write(icon, Buffer.from([0x89, 0x50, 0x00, 0x02]));
+    commit("replace icon");
+    const r = decide({ cwd: dir });
+    assert.equal(r.needed, true);
+    assert.deepEqual(r.changedFiles, [icon]);
+  });
+
+  it("中身が同じ改名も要配布", () => {
+    git("tag", "ios-testflight/800");
+    git("mv", "ios/Shared/S.swift", "ios/Shared/T.swift");
+    commit("rename");
+    assert.equal(decide({ cwd: dir }).needed, true);
+  });
 });
