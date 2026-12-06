@@ -270,6 +270,12 @@ export function checkConsistency() {
   if (!read("ios/YoteiFlowWidget/YoteiFlowWidgetBundle.swift").includes("RecordingControl()")) {
     problems.push("ウィジェットバンドルに RecordingControl がありません");
   }
+  if (!read("ios/YoteiFlowWidget/YoteiFlowWidgetBundle.swift").includes("RecordingLockScreenWidget()")) {
+    problems.push("ウィジェットバンドルに RecordingLockScreenWidget がありません（#1917）");
+  }
+  if (!read("ios/YoteiFlowWidget/RecordingLockScreenWidget.swift").includes("kind: SharedConfig.recordingLockScreenKind")) {
+    problems.push("RecordingLockScreenWidget の kind が SharedConfig.recordingLockScreenKind ではありません");
+  }
   if (!sharedConfig.includes('static let recordingControlKind = "')) {
     problems.push("SharedConfig.swift に recordingControlKind がありません");
   }

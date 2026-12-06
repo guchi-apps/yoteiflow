@@ -15,6 +15,9 @@ enum SharedConfig {
     /// （`ios/scripts/check-consistency.mjs` がウィジェット側の登録と照合する）
     static let recordingControlKind = "com.gucchii.yoteiflow.RecordingControl"
 
+    /// ロック画面の活動記録ウィジェット（#1917）の kind。アプリは前面・背面の遷移でこの kind を取り直させる
+    static let recordingLockScreenKind = "YoteiFlowRecordingLockScreen"
+
     /// ウィジェットを押したときにアプリへ渡すURLのスキーム・ホスト。アプリは `onOpenURL` で受ける
     static let deepLinkScheme = "yoteiflow"
     static let deepLinkHost = "open"
