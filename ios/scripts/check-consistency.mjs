@@ -202,6 +202,11 @@ export function checkConsistency() {
       if (!settings?.includes("TARGETED_DEVICE_FAMILY = 4;") || !settings.includes("SDKROOT = watchos;")) {
         problems.push(`${target} ${configuration} が watchOS 向けではありません`);
       }
+      // 埋め込むターゲットは SKIP_INSTALL = YES。無いとアーカイブの Products に2つ目のアプリが入り、
+      // 汎用アーカイブ扱いで TestFlight へエクスポートできない（#1890）
+      if (!settings?.includes("SKIP_INSTALL = YES;")) {
+        problems.push(`${target} ${configuration} に SKIP_INSTALL = YES がありません（アーカイブをエクスポートできなくなります）`);
+      }
     }
   }
   // Shared（ActivityKit等のiOS専用コードを含む）は Watch のターゲットへ入れない。入れるとwatchOSでビルドできない
