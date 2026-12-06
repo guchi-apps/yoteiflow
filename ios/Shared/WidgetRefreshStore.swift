@@ -15,6 +15,7 @@ import Foundation
 /// 最初の取得が失敗したときに、前の利用者の中身を出さない）。
 enum WidgetRefreshStore {
     /// ウィジェットが読む面（`/api/widget/<面>`）
+    /// 買い物リストのウィジェットは廃止したが、配布済みの端末に残った保存分をログアウトで消すため "shopping" は残す
     static let surfaces = ["schedule", "tasks", "shopping"]
 
     private static let defaults = UserDefaults(suiteName: SharedConfig.appGroup)
