@@ -29,6 +29,26 @@ export function pickNextEvents(
     .slice(0, NEXT_EVENTS_LIMIT);
 }
 
+/** ゴミ出し・勤務先を今日の分に切り替える時刻の境（設定タイムゾーンの時）。8:00前は今日、以降は明日。 */
+export const INFO_SWITCH_HOUR = 8;
+
+/** 下部欄の対象日。`hour` は設定タイムゾーンでの現在の時（0〜23）。 */
+export function infoDayFor(hour: number): "today" | "tomorrow" {
+  return hour < INFO_SWITCH_HOUR ? "today" : "tomorrow";
+}
+
+/** 設定タイムゾーンでの現在の時（0〜23）。 */
+export function hourInZone(now: Date, timeZone: string): number {
+  const h = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone }).format(now);
+  return Number(h) % 24;
+}
+
+/** 移動の見出し。交通手段の絵文字＋行き先。 */
+export function travelWidgetTitle(mode: string, destination: string): string {
+  const icon = mode === "CAR" ? "🚗" : mode === "WALK" ? "🚶" : mode === "PUBLIC_TRANSIT" ? "🚃" : "➡️";
+  return `${icon} ${destination}`;
+}
+
 /** 明日の勤務先として出す文字。出張は行き先、年休・休みはその旨、通常は勤務場所。 */
 export function workLabel(record: {
   title: string;

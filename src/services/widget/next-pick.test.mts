@@ -39,3 +39,18 @@ test("勤務先の文字", () => {
   assert.equal(workLabel({ ...base, annualLeave: "全休" }), "年休");
   assert.equal(workLabel({ ...base, place: null }), null);
 });
+
+import { hourInZone, infoDayFor, travelWidgetTitle } from "@/services/widget/next-pick";
+
+test("下部欄の対象日は8時を境に今日から明日へ切り替わる", () => {
+  assert.equal(infoDayFor(7), "today");
+  assert.equal(infoDayFor(8), "tomorrow");
+  assert.equal(hourInZone(new Date("2026-12-05T22:59:00Z"), "Asia/Tokyo"), 7);
+  assert.equal(hourInZone(new Date("2026-12-05T23:00:00Z"), "Asia/Tokyo"), 8);
+  assert.equal(hourInZone(new Date("2026-12-05T15:00:00Z"), "Asia/Tokyo"), 0);
+});
+
+test("移動の見出しは交通手段の絵文字と行き先", () => {
+  assert.equal(travelWidgetTitle("PUBLIC_TRANSIT", "大阪駅"), "🚃 大阪駅");
+  assert.equal(travelWidgetTitle("CAR", "梅田"), "🚗 梅田");
+});
