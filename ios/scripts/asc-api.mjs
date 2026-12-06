@@ -329,6 +329,10 @@ async function main() {
         : opts.serials != null
           ? opts.serials.split(/[\s,]+/).filter(Boolean)
           : undefined;
+    if (opts["keychain-pem"] != null && serials.length === 0) {
+      // 黙って0件で終わると、取りこぼしが溜まっても気付けない（署名の前の2時間条件だけが頼りになる）
+      console.log("::warning::キーチェーンから「Created via API」の証明書を読めなかったため、この実行では何も失効させません（#1914）");
+    }
     const minAge = opts["min-age-minutes"] != null ? Number(opts["min-age-minutes"]) : undefined;
     if (minAge != null && !(minAge >= 0)) throw new Error("--min-age-minutes は0以上の数で指定してください");
     await revokeApiDevCerts(client, { dryRun: opts["dry-run"] === "true", serials, minAgeMinutes: minAge });
