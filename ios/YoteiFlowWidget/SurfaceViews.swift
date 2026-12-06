@@ -143,6 +143,45 @@ struct FittedRowList<Row: View>: View {
     }
 }
 
+/// アプリアイコンの図柄（2本の流れが合流する頭文字Yと点）。ロック画面は単色の濃淡で描き直されるため、
+/// 色の代わりに支流を薄くして2本を分ける。座標は `assets/brand/yoteiflow-icon.svg`（256四方）と同じで、
+/// 図柄がある範囲（x 50…212・y 46…208）だけを枠へ合わせる。原本を変えたらここも直す
+private struct BrandMark: View {
+    var body: some View {
+        GeometryReader { proxy in
+            let scale = min(proxy.size.width, proxy.size.height) / 162
+            let offset = CGPoint(
+                x: (proxy.size.width - 162 * scale) / 2,
+                y: (proxy.size.height - 162 * scale) / 2
+            )
+            let point = { (x: CGFloat, y: CGFloat) in
+                CGPoint(x: offset.x + (x - 50) * scale, y: offset.y + (y - 46) * scale)
+            }
+            let stroke = StrokeStyle(lineWidth: 32 * scale, lineCap: .round)
+            ZStack {
+                Path { path in
+                    path.move(to: point(184, 68))
+                    path.addCurve(to: point(128, 144), control1: point(184, 108), control2: point(128, 104))
+                }
+                .stroke(style: stroke)
+                .opacity(0.55)
+                Path { path in
+                    path.move(to: point(72, 68))
+                    path.addCurve(to: point(128, 144), control1: point(72, 108), control2: point(128, 104))
+                    path.addLine(to: point(128, 192))
+                }
+                .stroke(style: stroke)
+                Path { path in
+                    let origin = point(162, 46)
+                    path.addEllipse(in: CGRect(x: origin.x, y: origin.y, width: 44 * scale, height: 44 * scale))
+                }
+                .fill()
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+}
+
 // MARK: - 活動記録
 
 struct ActivityWidgetView: View {
@@ -203,15 +242,13 @@ struct ActivityWidgetView: View {
             case .accessoryInline:
                 Text(payload.today.map { "今日 \(MinutesLabel.text($0.totalMinutes))" } ?? "記録していません")
             case .accessoryCircular:
+                // どのアプリの枠かが分かるように、停止中は文字を置かずアイコンだけを出す（issue #1868）
                 ZStack {
                     AccessoryWidgetBackground()
-                    VStack(spacing: 0) {
-                        Text("停止").font(.caption.bold())
-                        Text(payload.today.map { MinutesLabel.text($0.totalMinutes) } ?? "−")
-                            .font(.caption2).minimumScaleFactor(0.6).lineLimit(1)
-                    }
-                    .padding(2)
+                    BrandMark().padding(12)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("YoteiFlow 活動記録 停止中")
             case .accessoryRectangular:
                 VStack(alignment: .leading) {
                     Text("記録していません").font(.headline)
