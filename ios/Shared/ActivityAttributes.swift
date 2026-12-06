@@ -12,7 +12,28 @@ struct RecordingActivityAttributes: ActivityAttributes {
         /// 開始時刻（Unix秒）。ActivityKit は既定の JSONDecoder で復号するため、Date ではなく
         /// 数値で持つ（サーバーが ISO 文字列を送ると復号に失敗して更新が無視される）
         var startedAtEpoch: Double
+        /// 記録に紐づく移動の乗る区間（乗換案内の経路があるときだけ・#1923）。サーバーが送る。
+        /// 無いときは従来の表示（項目名と経過時間）のまま
+        var transit: Transit? = nil
 
         var startedAt: Date { Date(timeIntervalSince1970: startedAtEpoch) }
+    }
+}
+
+extension RecordingActivityAttributes.ContentState {
+    /// 乗る区間の並び。時刻は Unix 秒（サーバーの src/lib/live-activity/transit.ts と揃える）
+    struct Transit: Codable, Hashable {
+        var rides: [Ride]
+    }
+
+    struct Ride: Codable, Hashable {
+        var from: String
+        var to: String
+        var line: String?
+        var dep: Double
+        var arr: Double
+
+        var departure: Date { Date(timeIntervalSince1970: dep) }
+        var arrival: Date { Date(timeIntervalSince1970: arr) }
     }
 }

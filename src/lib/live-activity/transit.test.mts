@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { buildLiveActivityPayload } from "@/lib/live-activity/payload";
+import { buildLiveActivityTransit, MAX_RIDES } from "@/lib/live-activity/transit";
+
+const ROUTE = `草津(滋賀県) ⇒ 高槻
+2026年8月28日(金)
+20:58 ⇒ 21:46
+------------------------------
+所要時間 48分
+乗換 1回
+------------------------------
+
+■草津(滋賀県)
+↓ 20:58〜21:21
+↓ ＪＲ琵琶湖線 姫路行
+▼[乗換不要] 京都
+↓ 21:24〜21:46
+↓ ＪＲ京都線 姫路行
+■高槻
+`;
+
+const DEPART_AT = new Date("2026-08-28T11:50:00.000Z"); // 20:50 JST
+
+test("乗る区間を時刻順に作り、時刻はUnix秒（Asia/Tokyo）", () => {
+  const transit = buildLiveActivityTransit(ROUTE, DEPART_AT, "Asia/Tokyo");
+  assert.ok(transit);
+  assert.equal(transit.rides.length, 2);
+  assert.deepEqual(
+    transit.rides.map((r) => [r.from, r.to, r.dep, r.arr]),
+    [
+      ["草津", "京都", Date.parse("2026-08-28T20:58:00+09:00") / 1000, Date.parse("2026-08-28T21:21:00+09:00") / 1000],
+      ["京都", "高槻", Date.parse("2026-08-28T21:24:00+09:00") / 1000, Date.parse("2026-08-28T21:46:00+09:00") / 1000],
+    ],
+  );
+  assert.equal(transit.rides[0].line, "ＪＲ琵琶湖線 姫路行");
+});
+
+test("日をまたぐ経路は翌日へ繰り上げる", () => {
+  const route = ROUTE.replace("20:58〜21:21", "23:40〜23:58").replace("21:24〜21:46", "00:05〜00:20");
+  const transit = buildLiveActivityTransit(route, new Date("2026-08-28T14:30:00.000Z"), "Asia/Tokyo");
+  assert.ok(transit);
+  assert.equal(transit.rides[1].dep, Date.parse("2026-08-29T00:05:00+09:00") / 1000);
+  assert.equal(transit.rides[1].arr, Date.parse("2026-08-29T00:20:00+09:00") / 1000);
+});
+
+test("経路が無い・読めないときはnull", () => {
+  assert.equal(buildLiveActivityTransit(null, DEPART_AT, "Asia/Tokyo"), null);
+  assert.equal(buildLiveActivityTransit("メモです", DEPART_AT, "Asia/Tokyo"), null);
+});
+
+test("乗る区間は最大件数に絞り、本文は4KBに収まる", () => {
+  let route = "A ⇒ B\n20:00 ⇒ 23:00\n\n■" + "あ".repeat(30) + "\n";
+  for (let i = 0; i < 12; i += 1) {
+    const h = 20 + Math.floor(i / 4);
+    const m = (i % 4) * 15;
+    const t = `${h}:${String(m).padStart(2, "0")}`;
+    const u = `${h}:${String(m + 10).padStart(2, "0")}`;
+    route += `↓ ${t}〜${u}\n↓ ${"路線".repeat(20)} 行\n▼${"駅".repeat(30)}${i}\n`;
+  }
+  route += "■終点\n";
+  const transit = buildLiveActivityTransit(route, new Date("2026-08-28T10:00:00.000Z"), "Asia/Tokyo");
+  assert.ok(transit);
+  assert.ok(transit.rides.length <= MAX_RIDES);
+  const payload = buildLiveActivityPayload(
+    "start",
+    { title: "移動", startedAt: "2026-08-28T11:00:00.000Z" },
+    1,
+    transit,
+  );
+  assert.ok(Buffer.byteLength(JSON.stringify(payload)) < 4096);
+});
+
+test("経路が無ければContentStateにtransitを含めない", () => {
+  const payload = buildLiveActivityPayload(
+    "update",
+    { title: "仕事", startedAt: "2026-08-28T11:00:00.000Z" },
+    1,
+    null,
+  ) as { aps: { "content-state": object } };
+  assert.equal("transit" in payload.aps["content-state"], false);
+});

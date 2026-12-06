@@ -16,14 +16,39 @@ export const LIVE_ACTIVITY_ATTRIBUTES_TYPE = "RecordingActivityAttributes";
 export type LiveActivityContentState = {
   title: string;
   startedAtEpoch: number;
+  /** 記録に紐づく移動の乗る区間（乗換案内の経路があるときだけ・issue #1923）。 */
+  transit?: LiveActivityTransit;
 };
 
-export type LiveActivityRunning = { title: string; startedAt: string };
+/**
+ * 乗る区間。経路の解釈は `transit.ts` が行い、ここは型だけを受け取る（このファイルは他を読み込まない）。
+ * 時刻はUnix秒。端末が現在時刻から「次の発車・降車・乗換」を選ぶ。
+ */
+export type LiveActivityTransit = {
+  rides: {
+    from: string;
+    to: string;
+    line?: string;
+    dep: number;
+    arr: number;
+  }[];
+};
 
-export function toContentState(running: LiveActivityRunning): LiveActivityContentState {
+export type LiveActivityRunning = {
+  title: string;
+  startedAt: string;
+  /** 記録に紐づく移動（あれば、送信時に経路をContentStateへ載せる）。 */
+  travelId?: string | null;
+};
+
+export function toContentState(
+  running: LiveActivityRunning,
+  transit?: LiveActivityTransit | null,
+): LiveActivityContentState {
   return {
     title: running.title,
     startedAtEpoch: new Date(running.startedAt).getTime() / 1000,
+    ...(transit ? { transit } : {}),
   };
 }
 
@@ -56,9 +81,10 @@ export function buildLiveActivityPayload(
   plan: LiveActivityPlan,
   running: LiveActivityRunning | null,
   nowSeconds: number,
+  transit?: LiveActivityTransit | null,
 ): object {
   const state: LiveActivityContentState = running
-    ? toContentState(running)
+    ? toContentState(running, transit)
     : { title: "", startedAtEpoch: nowSeconds };
 
   if (plan === "start") {
