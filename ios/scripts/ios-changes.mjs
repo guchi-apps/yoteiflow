@@ -11,7 +11,6 @@
 // 配布物に入るのは YoteiFlow/・YoteiFlowWidget/・YoteiFlowShare/・Shared/・Config/・AppInfo.plist・YoteiFlow.xcodeproj/ だけ。README・scripts は
 // 入らないので除外し、pbxproj の版番号の行（MARKETING_VERSION・CURRENT_PROJECT_VERSION）だけの
 // 差分も数えない（リリースのバンプで毎回書き換わる・#535）。
-// ios-rebuild-notice.yml も同じ判定を呼ぶ（食い違わせない）。
 
 import { execFileSync } from "node:child_process";
 import { dirname } from "node:path";
@@ -39,11 +38,18 @@ export const DISTRIBUTED_PATHSPEC = [
 const VERSION_LINE =
   /^[+-][\t ]*(MARKETING_VERSION|CURRENT_PROJECT_VERSION) = [^;]+;[\t ]*$/;
 
+// 画像などのバイナリは `+`/`-` の行を持たず、この1行だけになる。数えないと、
+// アイコンの差し替えだけのリリースが「変更なし」で配布されない（#1865）。
+const BINARY_LINE = /^Binary files .+ differ$/;
+
 /** `git diff -U0` の出力から、配布物に影響する変更行だけを返す（純関数）。 */
 export function meaningfulChangeLines(diffText) {
   return diffText
     .split("\n")
-    .filter((line) => /^[+-]/.test(line) && !/^(\+\+\+|---)/.test(line))
+    .filter(
+      (line) =>
+        BINARY_LINE.test(line) || (/^[+-]/.test(line) && !/^(\+\+\+|---)/.test(line))
+    )
     .filter((line) => !VERSION_LINE.test(line));
 }
 
@@ -86,8 +92,9 @@ export function decide({ cwd, base, head = "HEAD" }) {
       changedFiles: [],
     };
   }
+  // --no-renames: 中身が同じ改名は変更行が出ないため、削除と追加として数える
   const diff = git(
-    ["diff", "-U0", `${baseRef}..${head}`, "--", ...DISTRIBUTED_PATHSPEC],
+    ["diff", "-U0", "--no-renames", `${baseRef}..${head}`, "--", ...DISTRIBUTED_PATHSPEC],
     cwd
   );
   const lines = meaningfulChangeLines(diff);

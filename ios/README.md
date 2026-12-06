@@ -93,7 +93,7 @@ ios/scripts/remote-build-check.sh         # 署名なしでMacへ送り、コミ
 
 `main` へのデプロイ（`Deploy to Production`）が成功すると、`ios-testflight-trigger.yml` が `ios-testflight.yml`（`iOS TestFlight`）を起動します。kurashio（#591）と同じ構成で、issue-deck のブランチ画面の「iOS配布（TestFlight）の結果」がこのワークフローの段階（判定・署名・ビルド・アップロード・処理待ち・内部グループ配布）を読んで表示します。
 
-- 判定は `ios/scripts/ios-changes.mjs`。配布物（`YoteiFlow/`・`YoteiFlowWidget/`・`YoteiFlowShare/`・`YoteiFlowIntents/`・`Shared/`・`Config/`・`AppInfo.plist`・`YoteiFlow.xcodeproj/`。README・scripts・版番号の行だけの差分は除く）に、最後の配布印（タグ `ios-testflight/<ビルド番号>`）以降の変更があるときだけ配布する。印は配布し終えたときだけ進むので、失敗した配布の変更は次の判定にも残る
+- 判定は `ios/scripts/ios-changes.mjs`。配布物（`YoteiFlow/`・`YoteiFlowWidget/`・`YoteiFlowShare/`・`YoteiFlowIntents/`・`Shared/`・`Config/`・`AppInfo.plist`・`YoteiFlow.xcodeproj/`。README・scripts・版番号の行だけの差分は除く。アイコンなどの画像だけの差し替えも対象）に、最後の配布印（タグ `ios-testflight/<ビルド番号>`）以降の変更があるときだけ配布する。印は配布し終えたときだけ進むので、失敗した配布の変更は次の判定にも残る
 - ビルド番号は `run_number*100+run_attempt`。**手動の `upload-testflight.sh`（日時 `YYYYMMDDHHMM`）より小さくなる**ため、同じ版番号で手動のあとに自動配信すると App Store Connect が「ビルド番号が小さい」として拒否する。自動配信へ移したあとは手動アップロードを使わないか、`IOS_BUILD_NUMBER` で自動側より大きい値を指定する
 - App Store Connect API は処理待ちのポーリング中に一時的な HTTP 500（`UNEXPECTED_ERROR`）を返すことがあり、応答まで数分かかることもある（#1334 で v4.24.0 の配布がこの1回で失敗した）。`asc-api.mjs` は **GET に限り** 5xx・429・通信エラー・タイムアウト（1回60秒）を10秒→30秒→60秒→120秒の間隔で再試行する。POST（グループ割当て）・DELETE（証明書の失効）は、届いていたのに応答だけ失われると2回目が409・404になるため再試行しない。再試行しきっても失敗したら、Apple側の障害が長引いているので時間を置いて配布し直す
 - 手動実行: `gh workflow run ios-testflight.yml -f sha=<main上のコミット> [-f dry_run=true]`。`dry_run` は判定だけ行いビルドしない
@@ -208,7 +208,7 @@ Scriptableなしで、ホーム画面・ロック画面に活動記録・今日�
 ロック画面ウィジェット（活動記録の accessory 枠・#979）の確認手順:
 1. ロック画面を長押し ▸ カスタマイズ ▸ ロック画面 ▸ 時計の下の枠 / 時計の上の1行から「活動記録」を追加する
 2. 記録中: 丸い枠に項目名の先頭2文字と経過時間、横長の枠に項目名と経過時間、1行の枠に項目名と経過時間が出る（経過時間が進み続ける）
-3. 停止中: 丸い枠に「停止」と今日の合計、横長の枠に「記録していません」と今日の合計が出る
+3. 停止中: 丸い枠にYoteiFlowのアイコン（支流が薄いY と点）だけ、横長の枠に「記録していません」と今日の合計が出る（#1868）。壁紙の明暗を変えてもアイコンの形が読める
 
 ## 実機確認手順
 
