@@ -896,7 +896,7 @@
 			};
 			name = Release;
 		};
-		4B52A663061890000F8C8D5 /* Debug configuration for PBXNativeTarget "YoteiFlowSnapshotTests" */ = {
+		4B52A6063061890000F8C8D5 /* Debug configuration for PBXNativeTarget "YoteiFlowSnapshotTests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
@@ -912,7 +912,7 @@
 			};
 			name = Debug;
 		};
-		4B52A673061890000F8C8D5 /* Release configuration for PBXNativeTarget "YoteiFlowSnapshotTests" */ = {
+		4B52A6073061890000F8C8D5 /* Release configuration for PBXNativeTarget "YoteiFlowSnapshotTests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
