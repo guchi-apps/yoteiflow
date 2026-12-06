@@ -232,69 +232,6 @@ struct ScheduleWidgetView: View {
     }
 }
 
-// MARK: - タスク
-
-struct TasksWidgetView: View {
-    let entry: SurfaceEntry<TasksPayload>
-    @Environment(\.widgetFamily) private var family
-
-    var body: some View {
-        content
-            .modifier(StaleNote(staleAt: entry.staleAt))
-            .widgetURL(SharedConfig.deepLink(path: "/tasks"))
-            .containerBackground(.fill.tertiary, for: .widget)
-    }
-
-    @ViewBuilder private var content: some View {
-        switch entry.state {
-        case .ready(let payload): ready(payload)
-        default: NoticeView(text: notice(entry.state) ?? "")
-        }
-    }
-
-    private func taskRow(_ item: TasksPayload.Item) -> some View {
-        HStack(spacing: 6) {
-            Capsule().fill(priorityColor(item.priority)).frame(width: 3, height: 12)
-            Text(item.title).lineLimit(1)
-            Spacer(minLength: 4)
-            Text(item.dueLabel)
-                .foregroundStyle(item.bucket == "overdue" ? Color.red : Color.secondary)
-        }
-        .font(.caption)
-    }
-
-    @ViewBuilder private func ready(_ payload: TasksPayload) -> some View {
-        let due = payload.overdueCount + payload.todayCount
-        if let reason = payload.unavailable {
-            NoticeView(text: reason == "notion_not_connected"
-                ? "設定でNotionのタスクDBを選ぶと、タスクが出ます"
-                : "タスクを取得できませんでした")
-        } else if family == .accessoryInline {
-            Text(due > 0 ? "タスク 期限\(due)件" : "期限の来たタスクなし")
-        } else if family == .accessoryCircular {
-            VStack(spacing: 0) {
-                Image(systemName: "checklist")
-                Text("\(due)").font(.title3.bold())
-            }
-        } else if payload.items.isEmpty {
-            NoticeView(text: "期限のあるタスクはありません")
-        } else {
-            VStack(alignment: .leading, spacing: 3) {
-                if family != .accessoryRectangular {
-                    Header(title: "タスク", trailing: due > 0 ? "期限 \(due)件" : nil)
-                }
-                if family == .accessoryRectangular {
-                    RowList(rows: payload.items.map(taskRow), total: payload.total, limit: rowLimit(family))
-                } else {
-                    FittedRowList(count: payload.items.count, total: payload.total) { taskRow(payload.items[$0]) }
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
 /// 優先度の帯。高・中・低以外（未設定）は透明で、同じ幅の場所だけ空ける
 private func priorityColor(_ priority: String?) -> Color {
     switch priority {
