@@ -48,28 +48,6 @@ struct ScheduleWidget: Widget {
     }
 }
 
-struct TasksWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(
-            kind: "YoteiFlowTasks",
-            provider: SurfaceProvider(
-                surface: "tasks",
-                sample: TasksPayload(
-                    timeZone: "Asia/Tokyo", overdueCount: 1, todayCount: 1, total: 2,
-                    items: [
-                        .init(title: "資料を提出", bucket: "overdue", dueLabel: "1日超過", priority: "高"),
-                        .init(title: "請求書の確認", bucket: "today", dueLabel: "今日", priority: nil),
-                    ],
-                    unavailable: nil
-                )
-            )
-        ) { entry in TasksWidgetView(entry: entry) }
-        .configurationDisplayName("タスク")
-        .description("期限切れと今日のタスクを出します。")
-        .supportedFamilies(allFamilies)
-    }
-}
-
 struct ShoppingWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(
@@ -125,7 +103,6 @@ struct YoteiFlowWidgetBundle: WidgetBundle {
     var body: some Widget {
         ActivityWidget()
         ScheduleWidget()
-        TasksWidget()
         ShoppingWidget()
         NextWidget()
         RecordingLiveActivity()

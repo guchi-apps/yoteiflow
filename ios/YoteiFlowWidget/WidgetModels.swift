@@ -50,22 +50,6 @@ struct SchedulePayload: WidgetPayload {
     let unavailable: String?
 }
 
-struct TasksPayload: WidgetPayload {
-    struct Item: Decodable {
-        let title: String
-        let bucket: String
-        let dueLabel: String
-        let priority: String?
-    }
-
-    let timeZone: String
-    let overdueCount: Int
-    let todayCount: Int
-    let total: Int
-    let items: [Item]
-    let unavailable: String?
-}
-
 struct ShoppingPayload: WidgetPayload {
     struct Item: Decodable {
         let name: String

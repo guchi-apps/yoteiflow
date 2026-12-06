@@ -15,7 +15,7 @@ import Foundation
 /// 最初の取得が失敗したときに、前の利用者の中身を出さない）。
 enum WidgetRefreshStore {
     /// ウィジェットが読む面（`/api/widget/<面>`）
-    static let surfaces = ["activity", "schedule", "tasks", "shopping"]
+    static let surfaces = ["activity", "schedule", "shopping"]
 
     private static let defaults = UserDefaults(suiteName: SharedConfig.appGroup)
     private static let requestedKey = "widget.refreshRequestedAt"
