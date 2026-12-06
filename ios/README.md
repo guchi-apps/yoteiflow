@@ -14,6 +14,7 @@
 | ウィジェット拡張 | `YoteiFlowWidget`（Bundle ID `com.gucchii.yoteiflow.widget`） |
 | 睡眠モード連動拡張 | `YoteiFlowIntents`（Bundle ID `com.gucchii.yoteiflow.intents`・ExtensionKitのApp Intents拡張）。フォーカスフィルタ `SleepFocusFilter` を置き、アプリ未起動・ロック中でもシステムが実行する（#1167）。App Groupのkeychainの停止専用トークンで `/api/shortcuts/activity/sleep` を呼び、結果は `SleepFocusDiagnostics` に残して設定 ▸ ヘルスケアに出す。**Xcodeが無い環境で作ったためpbxproj・Swiftは未ビルド・実機未確認** |
 | 共有拡張 | `YoteiFlowShare`（Bundle ID `com.gucchii.yoteiflow.share`）。Yahoo!乗換案内の共有 ▸ YoteiFlow で、経路を確認してから移動を登録する（#1026・#1054）。停止専用トークンのBearerで `/api/shortcuts/travel/preview` を呼び、登録を押したときだけ `/import` を呼ぶ。**共有シートが渡す項目（テキストかURLか）は実機未確認。Xcodeが無い環境で作ったためpbxproj・Swiftは未ビルド** |
+| Apple Watch | `YoteiFlowWatch`（Bundle ID `com.gucchii.yoteiflow.watchkitapp`・watchOS 11以上）と文字盤拡張 `YoteiFlowWatchWidget`（`…watchkitapp.widget`）。トークンは `WatchSync` が WatchConnectivity で渡す（#1881）。**Xcodeが無い環境で作ったためpbxproj・Swiftは未ビルド・Watch実機未確認** |
 | Associated Domains / Push | 使わない（初回スコープ外） |
 
 ## 更新が要る場所

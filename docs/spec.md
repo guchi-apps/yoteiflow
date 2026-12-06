@@ -4402,3 +4402,13 @@ Morrowで予定・移動に紐づけたメールを、予定・移動の表示�
 - 引けないメール: `not_found` の行は「件名を取得できません（移動・削除された可能性）」、そのメールだけ一時的に読めない `error` の行は「件名を取得できませんでした」。件名などは保存して補わない。どちらも押すとMorrowを開き、引けないメールの紐づけはそこで解除する
 - 口: `GET /api/linked-mails?kind=event|travel&targetId=` がMorrowの `GET /api/mail/linked?owner=&kind=&targetId=`（`Authorization: Bearer <YOTEIFLOW_MAIL_LINKS_TOKEN>`）を呼ぶ。応答は `{ ok: true, mails: [{ messageId, status, subject, from, receivedAt }] }`（最大10件。Morrowは並列で取り全体15秒、YoteiFlowは20秒待つ）。`owner` はログイン中の利用者のメール。トークンはissue-deckの共有トークン（環境変数は同名のフォールバック）。宛先は既定 `https://aide-bot.gucchii.com`（本番のみ）、`MORROW_MAIL_LINKS_URL` で上書き
 - 使えない構成: トークン未設定、またはMorrowが401（取り直し後）・404・503・転送を返す間は、紐づけ無しと同じ扱いにして何も出さない（サーバーのログにだけ残す）
+
+## 52. Apple Watchの文字盤（issue #1881）
+
+iPhoneアプリにWatchアプリ（`YoteiFlowWatch`）と文字盤の拡張（`YoteiFlowWatchWidget`）を同梱する。
+
+- 文字盤（丸型・角・横長）: 日付・曜日を出す。角は日付の数字を角に、曜日だけを曲線に沿わせる（月・予定は出さない）。横長は次の予定を2件まで。単色描画でも読めるよう文字と大きさだけで示す。更新は15分目安で、予定の終わりごと・0:00で表示を切り替える。
+- タップで開くWatchアプリ: 1日ごとの予定。‹ ›・デジタルクラウンで今日の前後7日へ送る。
+- データ: iPhoneのApp GroupはWatchと共有されないため、iPhoneアプリがウィジェット用トークンを WatchConnectivity の applicationContext で渡し（`WatchSync`）、Watchが `GET /api/widget/schedule`（任意の `?date=YYYY-MM-DD`・今日の前後7日。範囲外・不正は400）を直接読む。取得失敗時は最後に取れた応答を「H:mm時点」付きで出す。
+- 失効: iPhoneのログアウト（`/login`）で空のトークンを送り、Watchはトークンと取っておいた予定を消す。401でも同じ。
+- 実機（Apple Watch）・Xcodeでのビルドは未確認（subpcにXcodeが無い）。
