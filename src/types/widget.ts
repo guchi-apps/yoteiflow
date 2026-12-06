@@ -8,7 +8,7 @@
 import type { EventOutcomeKind, TravelMode } from "@/types/calendar";
 
 /** ウィジェットに出せる面。`activity` は Parameter が空のときの既定。 */
-export const WIDGET_VIEWS = ["activity", "schedule", "tasks", "shopping"] as const;
+export const WIDGET_VIEWS = ["activity", "schedule", "tasks", "shopping", "next"] as const;
 
 export type WidgetView = (typeof WIDGET_VIEWS)[number];
 
@@ -106,4 +106,41 @@ export type WidgetShoppingPayload = WidgetPayloadBase & {
   remaining: number;
   items: WidgetShoppingItem[];
   unavailable: WidgetShoppingUnavailable | null;
+};
+
+// --- 次の予定（予定・タスク・明日のゴミ出し・勤務先を1枚にまとめた面） ---
+
+/** 取得元ごとの状態。「0件」と「取れなかった」「未接続」を端末で描き分けるために持つ。 */
+export type WidgetSourceStatus = "ok" | "not_connected" | "failed";
+
+/** これからの予定の1件。移動は出さない。 */
+export type WidgetNextEvent = {
+  title: string;
+  allDay: boolean;
+  /** 設定タイムゾーンでの開始日（YYYY-MM-DD）。今日か明日。 */
+  date: string;
+  /** 終日は null。時刻ありは ISO 8601。 */
+  start: string | null;
+  end: string | null;
+  detail: string | null;
+};
+
+export type WidgetNextPayload = WidgetPayloadBase & {
+  /** 設定タイムゾーンでの今日・明日（YYYY-MM-DD）。 */
+  date: string;
+  tomorrow: string;
+  /** いまから先の予定。今日の済んだ予定は含めない。時刻順で、続きは明日の予定。 */
+  events: WidgetNextEvent[];
+  /** 期限切れ＋今日までのタスク。 */
+  tasks: WidgetTaskItem[];
+  /** 明日のゴミ出しの品目。無ければ空。 */
+  garbage: string[];
+  /** 明日の勤務先（勤務場所・出張の行き先・年休など）。無ければ null。 */
+  work: string | null;
+  status: {
+    events: WidgetSourceStatus;
+    tasks: WidgetSourceStatus;
+    garbage: WidgetSourceStatus;
+    work: WidgetSourceStatus;
+  };
 };
