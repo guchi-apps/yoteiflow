@@ -7,13 +7,49 @@ import {
 } from "@/lib/apns/send";
 import {
   buildLiveActivityPayload,
+  type LiveActivityTransit,
   planLiveActivity,
   planTokenRegistration,
   type LiveActivityChange,
   type LiveActivityContentState,
 } from "@/lib/live-activity/payload";
+import { buildLiveActivityTransit } from "@/lib/live-activity/transit";
 import { db } from "@/lib/db";
 import { getRunningActivity } from "@/services/activity/running";
+
+/**
+ * 記録に紐づく移動の経路を、ライブアクティビティへ載せる形にする（issue #1923）。
+ *
+ * start・update・トークン登録時の同期の全てがここを通す。呼び出し元ごとに組み立てると、
+ * 開始時刻の修正などの update で経路が落ちて表示が消えるため。移動の本体はDaySpanのDBにあり、
+ * 外部APIの往復は増えない。移動が無い・経路が読めない・失敗したときは null（従来の表示）。
+ */
+async function loadTransit(userId: string): Promise<LiveActivityTransit | null> {
+  try {
+    const row = await db.runningActivity.findUnique({
+      where: { userId },
+      select: { travelId: true },
+    });
+    if (!row?.travelId) return null;
+    const [travel, setting] = await Promise.all([
+      db.travelPlan.findFirst({
+        where: { id: row.travelId, userId },
+        select: { routeDetail: true, note: true, departAt: true },
+      }),
+      db.uiSetting.findUnique({ where: { userId }, select: { timeZone: true } }),
+    ]);
+    if (!travel) return null;
+    // 旧データは経路の全文がメモに入っている（`routeDetail` が無いとき）
+    return buildLiveActivityTransit(
+      travel.routeDetail ?? travel.note,
+      travel.departAt,
+      setting?.timeZone ?? "Asia/Tokyo",
+    );
+  } catch (error) {
+    console.error("[dayspan] live activity transit failed:", error);
+    return null;
+  }
+}
 
 /**
  * 記録の開始・切り替え・停止・開始時刻の修正を、iOSアプリのライブアクティビティへ伝える（issue #971）。
@@ -32,7 +68,13 @@ export async function notifyLiveActivity(
     const tokenRows = await db.liveActivityToken.findMany({ where: { userId } });
     const plan = planLiveActivity(change, tokenRows.length > 0);
     const running = change.type === "stopped" ? null : change.running;
-    const payload = buildLiveActivityPayload(plan, running, Math.floor(Date.now() / 1000));
+    const transit = running && plan !== "end" ? await loadTransit(userId) : null;
+    const payload = buildLiveActivityPayload(
+      plan,
+      running,
+      Math.floor(Date.now() / 1000),
+      transit,
+    );
 
     const targets =
       plan === "start"
@@ -91,7 +133,8 @@ export async function syncRegisteredLiveActivityToken(
     const plan = planTokenRegistration(running, shown);
     if (plan === "keep") return;
 
-    const payload = buildLiveActivityPayload(plan, running, Math.floor(Date.now() / 1000));
+    const transit = running && plan === "update" ? await loadTransit(userId) : null;
+    const payload = buildLiveActivityPayload(plan, running, Math.floor(Date.now() / 1000), transit);
     const result = await sendLiveActivity(target, payload);
     if (result.status === "failed") {
       console.error("[dayspan] live activity push failed:", result.reason);

@@ -133,11 +133,11 @@ struct NextWidgetView: View {
             Divider()
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) {
-                    tomorrowLabel
+                    tomorrowLabel(payload)
                     Text(parts.joined(separator: " ｜ ")).font(.caption2).lineLimit(1)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    tomorrowLabel
+                    tomorrowLabel(payload)
                     VStack(alignment: .leading, spacing: 1) {
                         ForEach(parts, id: \.self) { part in
                             Text(part).font(.caption2).lineLimit(1)
@@ -148,8 +148,9 @@ struct NextWidgetView: View {
         }
     }
 
-    private var tomorrowLabel: some View {
-        Text("明日").font(.caption2.bold()).foregroundStyle(.secondary)
+    private func tomorrowLabel(_ payload: NextPayload) -> some View {
+        let label = payload.infoDay == "today" ? "今日" : "明日"
+        return Text(label).font(.caption2.bold()).foregroundStyle(.secondary)
     }
 
     private func tomorrowParts(_ payload: NextPayload) -> [String] {

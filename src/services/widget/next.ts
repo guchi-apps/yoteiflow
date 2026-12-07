@@ -5,7 +5,7 @@ import { getNotionConnection } from "@/services/calendar/write-context";
 import { listGarbageDaysInRange } from "@/services/notion/garbage";
 import { createNotionClient } from "@/services/notion/client";
 import { listWorkRecordsInRange } from "@/services/notion/work-logs";
-import { pickNextEvents, workLabel } from "@/services/widget/next-pick";
+import { hourInZone, infoDayFor, pickNextEvents, workLabel } from "@/services/widget/next-pick";
 import { buildWidgetTasks } from "@/services/widget/tasks";
 import { loadWidgetNextEvents } from "@/services/widget/schedule";
 import { readWidgetCache, type WidgetFetchOptions, writeWidgetCache } from "@/services/widget/cache";
@@ -16,7 +16,7 @@ import type { WidgetNextEvent, WidgetNextPayload, WidgetSourceStatus } from "@/t
  *
  * 予定（Google）・タスク（Notion）・明日のゴミ出しと勤務先（Notion）を1枚にまとめる。取得元が
  * 3つに分かれるため、1つが落ちても他は出し、取得元ごとに状態（ok / 未接続 / 失敗）を返す。
- * 端末で「0件」と「取れなかった」を描き分けるため。移動は出さない。
+ * 端末で「0件」と「取れなかった」を描き分けるため。
  * ゴミ出しは日付で絞るだけで時刻は出さない（収集時刻の補正〔#1156〕はカレンダー画面のもの）。
  */
 export async function buildWidgetNext(
@@ -30,6 +30,10 @@ export async function buildWidgetNext(
   const todayKey = utils.todayKey();
   const tomorrowKey = toDateKey(addDays(parseDateKey(todayKey), 1));
 
+  // ゴミ出し・勤務先は8:00前は今日、以降は明日（issue #1924）
+  const infoDay = infoDayFor(hourInZone(now, timeZone));
+  const infoKey = infoDay === "today" ? todayKey : tomorrowKey;
+
   const [eventsResult, tasksResult, tomorrow] = await Promise.all([
     loadWidgetNextEvents(userId, timeZone, todayKey, now, options).catch((error) => {
       console.error("[dayspan] widget next events failed:", error);
@@ -39,7 +43,7 @@ export async function buildWidgetNext(
       console.error("[dayspan] widget next tasks failed:", error);
       return null;
     }),
-    loadTomorrow(userId, timeZone, todayKey, tomorrowKey, now, options),
+    loadTomorrow(userId, timeZone, todayKey, infoKey, now, options),
   ]);
 
   const tasksStatus: WidgetSourceStatus = !tasksResult
@@ -58,6 +62,7 @@ export async function buildWidgetNext(
     // 済んだかどうかは持ち回さずここで決める
     events: pickNextEvents(eventsResult.events, now, todayKey, tomorrowKey),
     tasks: (tasksResult?.items ?? []).filter((item) => item.bucket !== "upcoming"),
+    infoDay,
     garbage: tomorrow.garbage,
     work: tomorrow.work,
     status: {
@@ -84,7 +89,7 @@ async function loadTomorrow(
   now: Date,
   options: WidgetFetchOptions,
 ): Promise<Tomorrow> {
-  const cacheKey = { userId, view: "next" as const, dateKey: `${todayKey}:tomorrow`, timeZone };
+  const cacheKey = { userId, view: "next" as const, dateKey: `${todayKey}:info:${tomorrowKey}`, timeZone };
   const cached = options.fresh ? null : readWidgetCache<Tomorrow>(cacheKey, now);
   if (cached) return cached;
 

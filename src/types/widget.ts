@@ -113,7 +113,7 @@ export type WidgetShoppingPayload = WidgetPayloadBase & {
 /** 取得元ごとの状態。「0件」と「取れなかった」「未接続」を端末で描き分けるために持つ。 */
 export type WidgetSourceStatus = "ok" | "not_connected" | "failed";
 
-/** これからの予定の1件。移動は出さない。 */
+/** これからの予定の1件。移動も含む（タイトルの先頭に交通手段の絵文字・issue #1924）。 */
 export type WidgetNextEvent = {
   title: string;
   allDay: boolean;
@@ -133,9 +133,11 @@ export type WidgetNextPayload = WidgetPayloadBase & {
   events: WidgetNextEvent[];
   /** 期限切れ＋今日までのタスク。 */
   tasks: WidgetTaskItem[];
-  /** 明日のゴミ出しの品目。無ければ空。 */
+  /** 下部欄（ゴミ出し・勤務先）の対象日。設定タイムゾーンの8:00前は今日、以降は明日（issue #1924）。 */
+  infoDay: "today" | "tomorrow";
+  /** 対象日のゴミ出しの品目。無ければ空。 */
   garbage: string[];
-  /** 明日の勤務先（勤務場所・出張の行き先・年休など）。無ければ null。 */
+  /** 対象日の勤務先（勤務場所・出張の行き先・年休など）。無ければ null。 */
   work: string | null;
   status: {
     events: WidgetSourceStatus;
