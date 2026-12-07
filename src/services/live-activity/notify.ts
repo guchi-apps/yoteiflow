@@ -22,9 +22,13 @@ import { getRunningActivity } from "@/services/activity/running";
  *
  * start・update・トークン登録時の同期・アプリの突き合わせ（`/api/shortcuts/activity/running`）の全てがここを通す。呼び出し元ごとに組み立てると、
  * 開始時刻の修正などの update で経路が落ちて表示が消えるため。移動の本体はDaySpanのDBにあり、
- * 外部APIの往復は増えない。移動が無い・経路が読めない・失敗したときは null（従来の表示）。
+ * 外部APIの往復は増えない。移動が無い・経路として読めないときは null（経路なしが確定・従来の表示）、
+ * DBの読み取りに失敗したときは undefined（分からない）。分けるのは、端末が表示中の乗換案内を
+ * 消してよいのが前者だけのため（issue #1933）。
  */
-export async function loadLiveActivityTransit(userId: string): Promise<LiveActivityTransit | null> {
+export async function loadLiveActivityTransit(
+  userId: string,
+): Promise<LiveActivityTransit | null | undefined> {
   try {
     const row = await db.runningActivity.findUnique({
       where: { userId },
@@ -47,7 +51,7 @@ export async function loadLiveActivityTransit(userId: string): Promise<LiveActiv
     );
   } catch (error) {
     console.error("[dayspan] live activity transit failed:", error);
-    return null;
+    return undefined;
   }
 }
 
@@ -119,7 +123,7 @@ export async function notifyLiveActivity(
  *
  * push-to-start で裏起動された端末は、トークンの登録が停止より遅れることがある。停止の end は
  * その時点で登録済みのトークンにしか送られないため、登録の時点で記録中でなければここで end を送り、
- * トークンは残さない。別の記録を表示している・経路が表示に無いときは update で合わせる。
+ * トークンは残さない。別の記録を表示している・経路の有無が表示と違うときは update で合わせる。
  * ベストエフォート（例外を投げない）。
  */
 export async function syncRegisteredLiveActivityToken(
@@ -132,7 +136,11 @@ export async function syncRegisteredLiveActivityToken(
 
     const running = await getRunningActivity(userId);
     const transit = running ? await loadLiveActivityTransit(userId) : null;
-    const plan = planTokenRegistration(running, shown, transit !== null);
+    const plan = planTokenRegistration(
+      running,
+      shown,
+      transit === undefined ? undefined : transit !== null,
+    );
     if (plan === "keep") return;
 
     const payload = buildLiveActivityPayload(plan, running, Math.floor(Date.now() / 1000), transit);

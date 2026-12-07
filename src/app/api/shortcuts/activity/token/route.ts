@@ -20,8 +20,8 @@ type Body = { token?: string; environment?: string; title?: unknown; startedAtEp
  *
  * 登録が停止より遅れた端末は、停止の end を受け取れていない。保存したあと今の記録と突き合わせ、
  * 記録中でなければそのトークンへ end を、表示中の記録（`title`・`startedAtEpoch`。古いアプリは
- * 添えない）が食い違えば update を送る（issue #1280）。経路があるのに表示が持たない（`hasTransit` が
- * true でない）ときも update で足す（issue #1929）。
+ * 添えない）が食い違えば update を送る（issue #1280）。経路の有無が表示（`hasTransit`）と違うときも
+ * update で足す・消す（issue #1929・#1933）。
  */
 export async function POST(request: Request) {
   const auth = await resolveActivityStopUserId(request);
