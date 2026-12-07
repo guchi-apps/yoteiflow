@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.67.2",
+    date: "2026-12-07",
+    changes: [
+      "iPhoneアプリで、記録に紐づけた移動を外したあとも、ロック画面やDynamic Islandに乗換案内の表示が残ってしまう不具合を直しました。アプリを開くと表示が現在の記録に合わせて更新されます。",
+    ],
+  },
+  {
     version: "4.67.1",
     date: "2026-12-07",
     changes: [
