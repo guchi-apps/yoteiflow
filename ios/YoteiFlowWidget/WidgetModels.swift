@@ -93,7 +93,8 @@ extension SchedulePayload {
         }
         let ordered = shifted.sorted { a, b in
             if a.allDay != b.allDay { return a.allDay }
-            if let sa = a.start, let sb = b.start, sa != sb { return sa < sb }
+            // 予定はオフセット付き、移動はUTC表記のため、文字列ではなく時刻で比べる
+            if let sa = ISODate.parse(a.start), let sb = ISODate.parse(b.start), sa != sb { return sa < sb }
             return a.title.compare(b.title, locale: Locale(identifier: "ja")) == .orderedAscending
         }
         return SchedulePayload(timeZone: timeZone, items: ordered, unavailable: unavailable)

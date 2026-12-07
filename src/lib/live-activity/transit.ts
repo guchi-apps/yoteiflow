@@ -133,8 +133,18 @@ export function buildLiveActivityTransit(
   for (let index = 0; index < view.legs.length; index += 1) {
     const leg = view.legs[index];
     const from = view.stations[index];
-    const to = view.stations[index + 1];
+    let to = view.stations[index + 1];
     if (leg.walk || !from?.departTime || !to?.arriveTime) continue;
+    // `[乗換不要]`（直通）の駅は降りないので、次の区間とまとめて1つの乗車にする
+    while (
+      to.tag === "乗換不要" &&
+      view.legs[index + 1]?.walk === false &&
+      view.stations[index + 2]?.arriveTime
+    ) {
+      index += 1;
+      to = view.stations[index + 1];
+    }
+    if (!to.arriveTime) continue;
     const dep = toEpoch(from.departTime);
     const arr = toEpoch(to.arriveTime);
     const line = leg.names[0];
