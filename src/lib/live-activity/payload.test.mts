@@ -82,3 +82,10 @@ test("トークン登録時、経路があるのに表示が持たなければup
   assert.equal(planTokenRegistration(running, { ...shown, hasTransit: true }, true), "keep");
   assert.equal(planTokenRegistration(running, null, true), "keep");
 });
+
+test("トークン登録時、経路なしが確定して表示に残っていればupdate・読めなければkeep", () => {
+  const shown = { ...toContentState(running), hasTransit: true };
+  assert.equal(planTokenRegistration(running, shown, false), "update");
+  assert.equal(planTokenRegistration(running, shown, undefined), "keep");
+  assert.equal(planTokenRegistration(running, { ...shown, hasTransit: false }, undefined), "keep");
+});

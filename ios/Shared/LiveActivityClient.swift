@@ -62,6 +62,8 @@ enum LiveActivityClient {
                 let title: String
                 let startedAt: String
                 let transit: RecordingActivityAttributes.ContentState.Transit?
+                /// 返さない古いサーバーは「分からない」として扱う（#1933）
+                let transitKnown: Bool?
             }
             let running: Running?
         }
@@ -76,7 +78,8 @@ enum LiveActivityClient {
         let date = formatter.date(from: running.startedAt) ?? ISO8601DateFormatter().date(from: running.startedAt)
         guard let date else { return .failed }
         return .running(.init(
-            title: running.title, startedAtEpoch: date.timeIntervalSince1970, transit: running.transit
+            title: running.title, startedAtEpoch: date.timeIntervalSince1970, transit: running.transit,
+            transitKnown: running.transitKnown ?? false
         ))
     }
 
