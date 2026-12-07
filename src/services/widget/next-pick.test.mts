@@ -32,6 +32,18 @@ test("今日のこれからの予定が先、続けて明日。2件に限らず�
   assert.deepEqual(picked.map((e) => e.title), ["打合せ", "夕食", "明日"]);
 });
 
+test("+09:00の予定とUTC表記の移動が混ざっても時刻順に並ぶ", () => {
+  const picked = pickNextEvents(
+    [
+      ev("予定9時", "2026-12-07", "2026-12-07T09:00:00+09:00", "2026-12-07T10:00:00+09:00"),
+      ev("移動17時半", "2026-12-07", "2026-12-07T08:30:00.000Z", "2026-12-07T09:00:00.000Z"),
+      ev("予定12時", "2026-12-07", "2026-12-07T12:00:00+09:00", "2026-12-07T13:00:00+09:00"),
+    ],
+    now, "2026-12-06", "2026-12-07",
+  );
+  assert.deepEqual(picked.map((e) => e.title), ["予定9時", "予定12時", "移動17時半"]);
+});
+
 test("勤務先の文字", () => {
   const base = { title: "", place: "在宅", businessTrip: false, annualLeave: null, companyHoliday: false };
   assert.equal(workLabel(base), "在宅");
