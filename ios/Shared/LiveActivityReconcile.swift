@@ -10,6 +10,9 @@ enum LiveActivityReconcile {
         var startedAtEpoch: Double
         /// 記録に紐づく移動の乗る区間（#1929）
         var transit: RecordingActivityAttributes.ContentState.Transit? = nil
+        /// サーバーが経路を読めたか（#1933）。true で `transit` が nil なら「経路なし」が確定している。
+        /// 手元の表示の側では使わない
+        var transitKnown: Bool = false
     }
 
     enum Action: Equatable {
@@ -41,10 +44,11 @@ enum LiveActivityReconcile {
         return actions
     }
 
-    /// 同じ記録なら、サーバーに経路があって表示と違うときだけ合わせる。サーバーが経路を返さない
-    /// （読めなかった回を含む）ときは、表示中の乗換案内を消さない
+    /// 同じ記録なら、経路が表示と違うときだけ合わせる。サーバーが経路なしと確定した（紐づけを外した等）
+    /// ときは表示中の乗換案内を消し、読めなかった回（`transitKnown` が false）は消さない
     private static func needsUpdate(_ item: Running, to running: Running) -> Bool {
         if item.title != running.title || item.startedAtEpoch != running.startedAtEpoch { return true }
-        return running.transit != nil && item.transit != running.transit
+        guard running.transit != nil || running.transitKnown else { return false }
+        return item.transit != running.transit
     }
 }

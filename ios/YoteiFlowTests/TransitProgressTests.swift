@@ -1,5 +1,4 @@
 import XCTest
-@testable import YoteiFlow
 
 final class TransitProgressTests: XCTestCase {
     private func ride(_ from: String, _ to: String, dep: Double, arr: Double) -> TransitProgress.Ride {

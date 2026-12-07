@@ -130,12 +130,13 @@ export type LiveActivityShown = { title: string; startedAtEpoch: number; hasTran
  * `shown` は端末が表示している内容（古いアプリは添えないため null。そのときは記録中なら触らない）。
  *
  * アプリ自身が作ったアクティビティは乗換案内（`transit`）を持たないことがある（issue #1929）。
- * 記録が同じでも、サーバーに経路があり表示に無ければ update で足す。
+ * 記録が同じでも、経路の有無が表示と違えば update で合わせる（紐づけを外した後は経路を消す・issue #1933）。
+ * `hasTransit` が undefined（サーバーが経路を読めなかった）なら、経路は触らない。
  */
 export function planTokenRegistration(
   running: LiveActivityRunning | null,
   shown: LiveActivityShown | null,
-  hasTransit: boolean,
+  hasTransit: boolean | undefined,
 ): LiveActivityTokenPlan {
   if (!running) return "end";
   if (!shown) return "keep";
@@ -145,5 +146,5 @@ export function planTokenRegistration(
   const sameStart =
     Math.round(current.startedAtEpoch * 1000) === Math.round(shown.startedAtEpoch * 1000);
   if (!sameStart || current.title !== shown.title) return "update";
-  return hasTransit && !shown.hasTransit ? "update" : "keep";
+  return hasTransit !== undefined && hasTransit !== shown.hasTransit ? "update" : "keep";
 }

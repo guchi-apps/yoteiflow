@@ -47,7 +47,23 @@ final class LiveActivityReconcileTests: XCTestCase {
         )
     }
 
-    func testKeepsShownTransitWhenServerHasNone() {
+    func testKeepsShownTransitWhenServerCouldNotRead() {
         XCTAssertEqual(LiveActivityReconcile.decide(running: running, existing: [withTransit]), [])
+    }
+
+    func testRemovesShownTransitWhenServerConfirmsNone() {
+        var confirmed = running
+        confirmed.transitKnown = true
+        XCTAssertEqual(
+            LiveActivityReconcile.decide(running: confirmed, existing: [withTransit]),
+            [.update(index: 0, confirmed)]
+        )
+        XCTAssertEqual(LiveActivityReconcile.decide(running: confirmed, existing: [running]), [])
+    }
+
+    func testSameTransitNeedsNoAction() {
+        var server = withTransit
+        server.transitKnown = true
+        XCTAssertEqual(LiveActivityReconcile.decide(running: server, existing: [withTransit]), [])
     }
 }
