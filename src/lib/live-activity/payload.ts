@@ -77,6 +77,27 @@ export function planLiveActivity(
   return "start";
 }
 
+/**
+ * 経路を読めなかった回の update を送らずに、今の表示を残すか（issue #1938）。
+ *
+ * ContentState は丸ごと置き換わるため、経路なしで送ると表示中の乗換案内が消える。対象は同じ記録の
+ * 修正（`updated`）だけで、切り替えは前の記録の表示を残せないので送る。移動に紐づいていなければ
+ * 経路なしが正しく、push-to-start（`start`）には消える表示が無い。
+ * 送らなかった分は、アプリを開いたときの突き合わせで揃う。
+ */
+export function shouldHoldLiveActivityUpdate(
+  change: LiveActivityChange,
+  plan: LiveActivityPlan,
+  transit: LiveActivityTransit | null | undefined,
+): boolean {
+  return (
+    transit === undefined &&
+    plan === "update" &&
+    change.type === "updated" &&
+    Boolean(change.running.travelId)
+  );
+}
+
 export function buildLiveActivityPayload(
   plan: LiveActivityPlan,
   running: LiveActivityRunning | null,

@@ -6,6 +6,7 @@ import {
   buildLiveActivityPayload,
   planLiveActivity,
   planTokenRegistration,
+  shouldHoldLiveActivityUpdate,
   toContentState,
 } from "@/lib/live-activity/payload";
 
@@ -88,4 +89,24 @@ test("トークン登録時、経路なしが確定して表示に残ってい�
   assert.equal(planTokenRegistration(running, shown, false), "update");
   assert.equal(planTokenRegistration(running, shown, undefined), "keep");
   assert.equal(planTokenRegistration(running, { ...shown, hasTransit: false }, undefined), "keep");
+});
+
+test("経路を読めない回は、移動に紐づく記録の修正だけupdateを送らない", () => {
+  const linked = { ...running, travelId: "t1" };
+  const updated = { type: "updated", running: linked } as const;
+  assert.equal(shouldHoldLiveActivityUpdate(updated, "update", undefined), true);
+  assert.equal(shouldHoldLiveActivityUpdate(updated, "update", null), false);
+  assert.equal(shouldHoldLiveActivityUpdate(updated, "start", undefined), false);
+  assert.equal(
+    shouldHoldLiveActivityUpdate({ type: "updated", running }, "update", undefined),
+    false,
+  );
+  assert.equal(
+    shouldHoldLiveActivityUpdate(
+      { type: "started", running: linked, switched: true },
+      "update",
+      undefined,
+    ),
+    false,
+  );
 });
