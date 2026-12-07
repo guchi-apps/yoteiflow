@@ -11,7 +11,7 @@ import {
   planLiveActivity,
   planTokenRegistration,
   type LiveActivityChange,
-  type LiveActivityContentState,
+  type LiveActivityShown,
 } from "@/lib/live-activity/payload";
 import { buildLiveActivityTransit } from "@/lib/live-activity/transit";
 import { db } from "@/lib/db";
@@ -20,11 +20,11 @@ import { getRunningActivity } from "@/services/activity/running";
 /**
  * 記録に紐づく移動の経路を、ライブアクティビティへ載せる形にする（issue #1923）。
  *
- * start・update・トークン登録時の同期の全てがここを通す。呼び出し元ごとに組み立てると、
+ * start・update・トークン登録時の同期・アプリの突き合わせ（`/api/shortcuts/activity/running`）の全てがここを通す。呼び出し元ごとに組み立てると、
  * 開始時刻の修正などの update で経路が落ちて表示が消えるため。移動の本体はDaySpanのDBにあり、
  * 外部APIの往復は増えない。移動が無い・経路が読めない・失敗したときは null（従来の表示）。
  */
-async function loadTransit(userId: string): Promise<LiveActivityTransit | null> {
+export async function loadLiveActivityTransit(userId: string): Promise<LiveActivityTransit | null> {
   try {
     const row = await db.runningActivity.findUnique({
       where: { userId },
@@ -68,7 +68,7 @@ export async function notifyLiveActivity(
     const tokenRows = await db.liveActivityToken.findMany({ where: { userId } });
     const plan = planLiveActivity(change, tokenRows.length > 0);
     const running = change.type === "stopped" ? null : change.running;
-    const transit = running && plan !== "end" ? await loadTransit(userId) : null;
+    const transit = running && plan !== "end" ? await loadLiveActivityTransit(userId) : null;
     const payload = buildLiveActivityPayload(
       plan,
       running,
@@ -119,21 +119,22 @@ export async function notifyLiveActivity(
  *
  * push-to-start で裏起動された端末は、トークンの登録が停止より遅れることがある。停止の end は
  * その時点で登録済みのトークンにしか送られないため、登録の時点で記録中でなければここで end を送り、
- * トークンは残さない。別の記録を表示していれば update で合わせる。ベストエフォート（例外を投げない）。
+ * トークンは残さない。別の記録を表示している・経路が表示に無いときは update で合わせる。
+ * ベストエフォート（例外を投げない）。
  */
 export async function syncRegisteredLiveActivityToken(
   userId: string,
   target: { token: string; environment: ApnsEnvironment },
-  shown: LiveActivityContentState | null,
+  shown: LiveActivityShown | null,
 ): Promise<void> {
   try {
     if (!isApnsConfigured()) return;
 
     const running = await getRunningActivity(userId);
-    const plan = planTokenRegistration(running, shown);
+    const transit = running ? await loadLiveActivityTransit(userId) : null;
+    const plan = planTokenRegistration(running, shown, transit !== null);
     if (plan === "keep") return;
 
-    const transit = running && plan === "update" ? await loadTransit(userId) : null;
     const payload = buildLiveActivityPayload(plan, running, Math.floor(Date.now() / 1000), transit);
     const result = await sendLiveActivity(target, payload);
     if (result.status === "failed") {

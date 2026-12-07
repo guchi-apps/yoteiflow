@@ -93,13 +93,19 @@ final class LiveActivityCoordinator {
             }
         }
         let existing = activities.map {
-            LiveActivityReconcile.Running(title: $0.content.state.title, startedAtEpoch: $0.content.state.startedAtEpoch)
+            LiveActivityReconcile.Running(
+                title: $0.content.state.title,
+                startedAtEpoch: $0.content.state.startedAtEpoch,
+                transit: $0.content.state.transit
+            )
         }
 
         for action in LiveActivityReconcile.decide(running: running, existing: existing) {
             switch action {
             case .request(let item):
-                let state = RecordingActivityAttributes.ContentState(title: item.title, startedAtEpoch: item.startedAtEpoch)
+                let state = RecordingActivityAttributes.ContentState(
+                    title: item.title, startedAtEpoch: item.startedAtEpoch, transit: item.transit
+                )
                 _ = try? Activity.request(
                     attributes: RecordingActivityAttributes(),
                     content: .init(state: state, staleDate: nil),
@@ -108,7 +114,9 @@ final class LiveActivityCoordinator {
             case .end(let index):
                 await activities[index].end(nil, dismissalPolicy: .immediate)
             case .update(let index, let item):
-                let state = RecordingActivityAttributes.ContentState(title: item.title, startedAtEpoch: item.startedAtEpoch)
+                let state = RecordingActivityAttributes.ContentState(
+                    title: item.title, startedAtEpoch: item.startedAtEpoch, transit: item.transit
+                )
                 await activities[index].update(.init(state: state, staleDate: nil))
             }
         }
