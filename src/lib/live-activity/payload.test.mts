@@ -65,13 +65,20 @@ test("liveactivityのヘッダーはtopicに.push-type.liveactivityを付け、a
 });
 
 test("トークン登録時、記録中でなければend・食い違えばupdate・一致か内容なしならkeep", () => {
-  const shown = toContentState(running);
-  assert.equal(planTokenRegistration(null, shown), "end");
-  assert.equal(planTokenRegistration(null, null), "end");
-  assert.equal(planTokenRegistration(running, null), "keep");
-  assert.equal(planTokenRegistration(running, shown), "keep");
-  assert.equal(planTokenRegistration(running, { ...shown, startedAtEpoch: shown.startedAtEpoch + 0.0000001 }), "keep");
-  assert.equal(planTokenRegistration(running, { ...shown, startedAtEpoch: shown.startedAtEpoch + 0.4 }), "update");
-  assert.equal(planTokenRegistration(running, { ...shown, title: "睡眠" }), "update");
-  assert.equal(planTokenRegistration(running, { ...shown, startedAtEpoch: shown.startedAtEpoch - 600 }), "update");
+  const shown = { ...toContentState(running), hasTransit: false };
+  assert.equal(planTokenRegistration(null, shown, false), "end");
+  assert.equal(planTokenRegistration(null, null, false), "end");
+  assert.equal(planTokenRegistration(running, null, false), "keep");
+  assert.equal(planTokenRegistration(running, shown, false), "keep");
+  assert.equal(planTokenRegistration(running, { ...shown, startedAtEpoch: shown.startedAtEpoch + 0.0000001 }, false), "keep");
+  assert.equal(planTokenRegistration(running, { ...shown, startedAtEpoch: shown.startedAtEpoch + 0.4 }, false), "update");
+  assert.equal(planTokenRegistration(running, { ...shown, title: "睡眠" }, false), "update");
+  assert.equal(planTokenRegistration(running, { ...shown, startedAtEpoch: shown.startedAtEpoch - 600 }, false), "update");
+});
+
+test("トークン登録時、経路があるのに表示が持たなければupdate", () => {
+  const shown = { ...toContentState(running), hasTransit: false };
+  assert.equal(planTokenRegistration(running, shown, true), "update");
+  assert.equal(planTokenRegistration(running, { ...shown, hasTransit: true }, true), "keep");
+  assert.equal(planTokenRegistration(running, null, true), "keep");
 });

@@ -14,7 +14,7 @@ import type { WidgetNextEvent, WidgetNextPayload, WidgetSourceStatus } from "@/t
 /**
  * iPhoneウィジェットの「次の予定」（docs/spec.md §28）。
  *
- * 予定（Google）・タスク（Notion）・明日のゴミ出しと勤務先（Notion）を1枚にまとめる。取得元が
+ * 予定（Google）と移動（DB）・タスク（Notion）・ゴミ出しと勤務先（Notion。8:00前は今日、以降は明日）を1枚にまとめる。取得元が
  * 3つに分かれるため、1つが落ちても他は出し、取得元ごとに状態（ok / 未接続 / 失敗）を返す。
  * 端末で「0件」と「取れなかった」を描き分けるため。
  * ゴミ出しは日付で絞るだけで時刻は出さない（収集時刻の補正〔#1156〕はカレンダー画面のもの）。

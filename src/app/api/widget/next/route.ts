@@ -3,7 +3,7 @@ import { isWidgetFreshRequest } from "@/lib/widget-fresh";
 import { buildWidgetNext } from "@/services/widget/next";
 
 /**
- * iPhoneウィジェットの「次の予定」（予定・タスク・明日のゴミ出しと勤務先・docs/spec.md §28）。
+ * iPhoneウィジェットの「次の予定」（予定と移動・タスク・ゴミ出しと勤務先・docs/spec.md §28）。
  * 読み取り専用。面ごとにパスを分けているのは他の面と同じ理由（docs/spec.md §20）。
  */
 export async function GET(request: Request) {
