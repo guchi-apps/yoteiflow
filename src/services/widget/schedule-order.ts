@@ -22,7 +22,11 @@ export function orderScheduleItems(
 
   return withPast.sort((a, b) => {
     if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
-    if (a.start && b.start && a.start !== b.start) return a.start < b.start ? -1 : 1;
+    // 予定はオフセット付き、移動はUTC表記のため、文字列ではなく時刻で比べる
+    if (a.start && b.start) {
+      const diff = new Date(a.start).getTime() - new Date(b.start).getTime();
+      if (diff !== 0) return diff;
+    }
     return a.title.localeCompare(b.title, "ja");
   });
 }

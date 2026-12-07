@@ -23,8 +23,21 @@ const ROUTE = `草津(滋賀県) ⇒ 高槻
 
 const DEPART_AT = new Date("2026-08-28T11:50:00.000Z"); // 20:50 JST
 
-test("乗る区間を時刻順に作り、時刻はUnix秒（Asia/Tokyo）", () => {
+/** 京都で乗り換える経路（直通の注記なし）。 */
+const TRANSFER_ROUTE = ROUTE.replace("▼[乗換不要] 京都", "▼京都");
+
+test("[乗換不要]の駅は降車駅にせず、1つの乗車にまとめる", () => {
   const transit = buildLiveActivityTransit(ROUTE, DEPART_AT, "Asia/Tokyo");
+  assert.ok(transit);
+  assert.deepEqual(
+    transit.rides.map((r) => [r.from, r.to, r.dep, r.arr]),
+    [["草津", "高槻", Date.parse("2026-08-28T20:58:00+09:00") / 1000, Date.parse("2026-08-28T21:46:00+09:00") / 1000]],
+  );
+  assert.equal(transit.rides[0].line, "ＪＲ琵琶湖線 姫路行");
+});
+
+test("乗る区間を時刻順に作り、時刻はUnix秒（Asia/Tokyo）", () => {
+  const transit = buildLiveActivityTransit(TRANSFER_ROUTE, DEPART_AT, "Asia/Tokyo");
   assert.ok(transit);
   assert.equal(transit.rides.length, 2);
   assert.deepEqual(
@@ -38,7 +51,7 @@ test("乗る区間を時刻順に作り、時刻はUnix秒（Asia/Tokyo）", () 
 });
 
 test("日をまたぐ経路は翌日へ繰り上げる", () => {
-  const route = ROUTE.replace("20:58〜21:21", "23:40〜23:58").replace("21:24〜21:46", "00:05〜00:20");
+  const route = TRANSFER_ROUTE.replace("20:58〜21:21", "23:40〜23:58").replace("21:24〜21:46", "00:05〜00:20");
   const transit = buildLiveActivityTransit(route, new Date("2026-08-28T14:30:00.000Z"), "Asia/Tokyo");
   assert.ok(transit);
   assert.equal(transit.rides[1].dep, Date.parse("2026-08-29T00:05:00+09:00") / 1000);
