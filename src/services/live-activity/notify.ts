@@ -10,6 +10,7 @@ import {
   type LiveActivityTransit,
   planLiveActivity,
   planTokenRegistration,
+  shouldHoldLiveActivityUpdate,
   type LiveActivityChange,
   type LiveActivityShown,
 } from "@/lib/live-activity/payload";
@@ -73,6 +74,7 @@ export async function notifyLiveActivity(
     const plan = planLiveActivity(change, tokenRows.length > 0);
     const running = change.type === "stopped" ? null : change.running;
     const transit = running && plan !== "end" ? await loadLiveActivityTransit(userId) : null;
+    if (shouldHoldLiveActivityUpdate(change, plan, transit)) return;
     const payload = buildLiveActivityPayload(
       plan,
       running,
