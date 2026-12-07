@@ -8,6 +8,8 @@ enum LiveActivityReconcile {
     struct Running: Equatable {
         var title: String
         var startedAtEpoch: Double
+        /// 記録に紐づく移動の乗る区間（#1929）
+        var transit: RecordingActivityAttributes.ContentState.Transit? = nil
     }
 
     enum Action: Equatable {
@@ -30,12 +32,19 @@ enum LiveActivityReconcile {
         for (index, item) in existing.enumerated() {
             if !keptOne {
                 keptOne = true
-                if item != running { actions.append(.update(index: index, running)) }
+                if needsUpdate(item, to: running) { actions.append(.update(index: index, running)) }
             } else {
                 // 同じ記録のアクティビティが複数あっても、残すのは1つだけ
                 actions.append(.end(index: index))
             }
         }
         return actions
+    }
+
+    /// 同じ記録なら、サーバーに経路があって表示と違うときだけ合わせる。サーバーが経路を返さない
+    /// （読めなかった回を含む）ときは、表示中の乗換案内を消さない
+    private static func needsUpdate(_ item: Running, to running: Running) -> Bool {
+        if item.title != running.title || item.startedAtEpoch != running.startedAtEpoch { return true }
+        return running.transit != nil && item.transit != running.transit
     }
 }

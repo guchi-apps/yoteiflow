@@ -1,8 +1,9 @@
 import SwiftUI
 import WidgetKit
 
-// 「次の予定」の面（予定・タスク・明日のゴミ出しと勤務先・docs/spec.md §28）。小 2×2 と中 2×4。
-// 予定は枠の高さに入るだけ並べ（FittedRowList）、移動は出さない。明日のゴミ出し・勤務先は、あれば下部に1行（入らなければ2行）。
+// 「次の予定」の面（予定と移動・タスク・ゴミ出しと勤務先・docs/spec.md §28）。小 2×2 と中 2×4。
+// 予定と移動は枠の高さに入るだけ並べる（FittedRowList）。ゴミ出し・勤務先は朝8時までは今日、以降は明日の分で、
+// あれば下部に1行（入らなければ2行）。
 // 取得元ごとの状態（status）で「0件」と「取れなかった・未接続」を描き分ける。
 
 struct NextWidgetView: View {
@@ -123,9 +124,9 @@ struct NextWidgetView: View {
         }
     }
 
-    // MARK: 明日
+    // MARK: ゴミ出し・勤務先
 
-    /// 明日にゴミ出し・勤務先があれば下部に1行。無ければ行ごと出さない。
+    /// 対象日（`infoDay`）にゴミ出し・勤務先があれば下部に1行。無ければ行ごと出さない。
     /// ゴミと勤務先が1行に入らない（小サイズ）ときは2行に分け、勤務先が「…」で切れて消えないようにする（issue #1907）
     @ViewBuilder private func tomorrowLine(_ payload: NextPayload) -> some View {
         let parts = tomorrowParts(payload)

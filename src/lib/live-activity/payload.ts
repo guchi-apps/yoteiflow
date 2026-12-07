@@ -118,6 +118,9 @@ export function buildLiveActivityPayload(
 
 export type LiveActivityTokenPlan = "keep" | "end" | "update";
 
+/** 端末がトークン登録時に添える、表示中の内容。経路そのものは送らず、有無だけを受ける。 */
+export type LiveActivityShown = { title: string; startedAtEpoch: number; hasTransit: boolean };
+
 /**
  * アプリがactivity push tokenを登録してきたとき、そのアクティビティへすぐ送るものを決める（issue #1280）。
  *
@@ -125,10 +128,14 @@ export type LiveActivityTokenPlan = "keep" | "end" | "update";
  * トークンの登録が停止より遅れることがあり、そのままだと停止後も表示が残る。登録の時点で記録中で
  * なければ end を、別の記録を表示していれば update を送って合わせる。
  * `shown` は端末が表示している内容（古いアプリは添えないため null。そのときは記録中なら触らない）。
+ *
+ * アプリ自身が作ったアクティビティは乗換案内（`transit`）を持たないことがある（issue #1929）。
+ * 記録が同じでも、サーバーに経路があり表示に無ければ update で足す。
  */
 export function planTokenRegistration(
   running: LiveActivityRunning | null,
-  shown: LiveActivityContentState | null,
+  shown: LiveActivityShown | null,
+  hasTransit: boolean,
 ): LiveActivityTokenPlan {
   if (!running) return "end";
   if (!shown) return "keep";
@@ -137,5 +144,6 @@ export function planTokenRegistration(
   // ミリ秒へ丸めて比べる（浮動小数の誤差だけを吸収し、別の記録は取り違えない）
   const sameStart =
     Math.round(current.startedAtEpoch * 1000) === Math.round(shown.startedAtEpoch * 1000);
-  return sameStart && current.title === shown.title ? "keep" : "update";
+  if (!sameStart || current.title !== shown.title) return "update";
+  return hasTransit && !shown.hasTransit ? "update" : "keep";
 }

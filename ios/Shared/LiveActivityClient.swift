@@ -42,6 +42,7 @@ enum LiveActivityClient {
             "environment": environment,
             "title": state.title,
             "startedAtEpoch": state.startedAtEpoch,
+            "hasTransit": state.transit != nil,
         ])
         return await post(path: "api/shortcuts/activity/token", body: body)
     }
@@ -57,7 +58,11 @@ enum LiveActivityClient {
     /// アプリの突き合わせ（`LiveActivityCoordinator.reconcile`）と、コントロール（#1281）の表示が使う
     static func fetchRunning() async -> RunningFetch {
         struct Payload: Decodable {
-            struct Running: Decodable { let title: String; let startedAt: String }
+            struct Running: Decodable {
+                let title: String
+                let startedAt: String
+                let transit: RecordingActivityAttributes.ContentState.Transit?
+            }
             let running: Running?
         }
 
@@ -70,7 +75,9 @@ enum LiveActivityClient {
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let date = formatter.date(from: running.startedAt) ?? ISO8601DateFormatter().date(from: running.startedAt)
         guard let date else { return .failed }
-        return .running(.init(title: running.title, startedAtEpoch: date.timeIntervalSince1970))
+        return .running(.init(
+            title: running.title, startedAtEpoch: date.timeIntervalSince1970, transit: running.transit
+        ))
     }
 
     struct Preset: Decodable, Hashable {

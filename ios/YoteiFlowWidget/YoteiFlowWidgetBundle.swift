@@ -51,7 +51,7 @@ struct NextWidget: Widget {
             )
         ) { entry in NextWidgetView(entry: entry) }
         .configurationDisplayName("次の予定")
-        .description("これからの予定と今日までのタスク、明日のゴミ出し・勤務先を出します。")
+        .description("これからの予定・移動と今日までのタスク、ゴミ出し・勤務先（朝8時までは今日、以降は明日）を出します。")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

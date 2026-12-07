@@ -33,4 +33,21 @@ final class LiveActivityReconcileTests: XCTestCase {
             LiveActivityReconcile.decide(running: running, existing: [running, running]),
             [.end(index: 1)])
     }
+
+    private var withTransit: LiveActivityReconcile.Running {
+        var item = running
+        item.transit = .init(rides: [.init(from: "高槻市", to: "大日", line: nil, dep: 1_100, arr: 1_200)])
+        return item
+    }
+
+    func testAddsTransitToSameRecording() {
+        XCTAssertEqual(
+            LiveActivityReconcile.decide(running: withTransit, existing: [running]),
+            [.update(index: 0, withTransit)]
+        )
+    }
+
+    func testKeepsShownTransitWhenServerHasNone() {
+        XCTAssertEqual(LiveActivityReconcile.decide(running: running, existing: [withTransit]), [])
+    }
 }

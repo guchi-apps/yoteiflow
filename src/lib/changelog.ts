@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.67.1",
+    date: "2026-12-07",
+    changes: [
+      "iPhoneアプリで記録を始め直したときや他の端末から切り替えたときも、ロック画面などの表示に乗換案内（次の発車・降りる駅など）が出るようになりました。ウィジェットの「次の予定」にも移動が含まれます。",
+    ],
+  },
+  {
     version: "4.67.0",
     date: "2026-12-07",
     changes: [
