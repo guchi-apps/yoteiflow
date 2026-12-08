@@ -61,6 +61,19 @@ export type LiveActivityChange =
 export type LiveActivityPlan = "start" | "update" | "end";
 
 /**
+ * 記録中の状態を読み直して表示を合わせるときに送る変化（issue #1942）。
+ *
+ * `undefined`（読み取りに失敗して分からない）と `null`（記録していない）を分ける。分からない回に
+ * `stopped` を送ると、記録中のまま表示が終わり、更新先のトークンまで消える。分からなければ何も送らない。
+ */
+export function liveActivityResyncChange(
+  running: LiveActivityRunning | null | undefined,
+): LiveActivityChange | null {
+  if (running === undefined) return null;
+  return running ? { type: "started", running, switched: true } : { type: "stopped" };
+}
+
+/**
  * どの種類を送るか。
  *
  * 切り替え（前の記録を止めて次を始めた）は、既存のアクティビティへ `update` を1通だけ送る。

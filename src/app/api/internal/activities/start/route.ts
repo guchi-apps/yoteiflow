@@ -5,6 +5,7 @@ import { json, readJson, resolveActivityContext } from "@/app/api/internal/activ
 import { externalApiError } from "@/lib/api-error";
 import { db } from "@/lib/db";
 import { requireInternalEventsApiKey } from "@/lib/internal-auth";
+import { liveActivityResyncChange } from "@/lib/live-activity/payload";
 import { ACTIVITY_NAME_MAX_LENGTH } from "@/services/activity/presets";
 import {
   ActivityCalendarNotFoundError,
@@ -59,12 +60,10 @@ const deps: ActivityStartDeps = {
 
 /** 記録中の状態を読み直して、ライブアクティビティを合わせる。 */
 async function syncLiveActivity(userId: string): Promise<void> {
-  const running = await getRunningActivity(userId).catch(() => undefined);
-  if (running === undefined) return;
-  await notifyLiveActivity(
-    userId,
-    running ? { type: "started", running, switched: true } : { type: "stopped" },
+  const change = liveActivityResyncChange(
+    await getRunningActivity(userId).catch(() => undefined),
   );
+  if (change) await notifyLiveActivity(userId, change);
 }
 
 /**

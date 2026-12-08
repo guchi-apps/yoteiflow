@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.67.4",
+    date: "2026-12-09",
+    changes: [
+      "記録中の項目の状態を読み直せなかったときに、ロック画面などのライブアクティビティの表示が誤って終了してしまう問題を修正しました。",
+    ],
+  },
+  {
     version: "4.67.3",
     date: "2026-12-08",
     changes: [
