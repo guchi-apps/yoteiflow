@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.67.3",
+    date: "2026-12-08",
+    changes: [
+      "ライブアクティビティ（ロック画面）の乗換案内表示が、経路を読み取れなかったときに消えてしまう不具合を直しました。",
+    ],
+  },
+  {
     version: "4.67.2",
     date: "2026-12-07",
     changes: [

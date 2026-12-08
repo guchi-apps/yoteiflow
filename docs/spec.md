@@ -4212,6 +4212,7 @@ Google Calendarの `Event.status`（`tentative`）フィールドをそのまま
 
 - 同期: 記録の開始・切り替え・停止・開始時刻の修正・取り消しは、Web・PWA・ショートカット・他端末のどこで起きても、サーバーが `notifyLiveActivity()` からAPNs（liveactivity）で送る。アプリが動いていなくても **push-to-start**（iOS 17.2以降）で始められ、表示中のものへは activity push token 宛に update / end を送る。切り替えは `update` 1通（end と start を別々に送らない）
 - 経過時間は端末の `Text(timerInterval:)` が数える。ContentState の時刻はUnix秒の数値（`startedAtEpoch`）
+- 経路の読み取りに失敗した回（issue #1938）: ContentState は丸ごと置き換わるため、移動に紐づく記録の修正（開始時刻・紐づけ先の変更）の `update` は送らず、今の表示を残す（次にアプリを開いたときの突き合わせで揃う）。記録の切り替えと停止ボタンの食い違いの訂正は、別の記録を残さないため経路なしでも送る
 - 停止ボタン: Keychain（App Group）の停止専用トークン（`ActivityStopToken`）で `POST /api/shortcuts/activity/stop`。許可は停止・`POST /api/shortcuts/activity/token`（activity push tokenの登録）・`GET /api/shortcuts/activity/running`（記録中の読み取り。起動時の突き合わせ用）と、Yahoo!乗換案内の共有の確認・取り込み（`POST /api/shortcuts/travel/preview`・`/import`・§29）、記録のコントロール（下記）の項目一覧・開始（`GET /api/shortcuts/activity/presets`・`POST /api/shortcuts/activity/start`）に限る（睡眠モード連動の `activity/sleep` を含む）
 - 登録: push-to-start トークンは `POST /api/live-activity/register`（ログイン済みのWebViewから）、停止専用トークンの受け渡しは `POST /api/settings/live-activity/native`
 - 起動時・前面に戻ったとき、手元のアクティビティとサーバーの記録中を突き合わせて片付ける（二重表示・取り残しを防ぐ）

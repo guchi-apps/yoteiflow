@@ -52,12 +52,13 @@ export async function POST(request: Request) {
     return shortcutJson({ ok: true, status: "saved", saved: result.range, message: "記録を止めました。" });
   } catch (error) {
     if (error instanceof ActivityRecordChangedError) {
-      // 何も止めていない。ロック画面の表示を今の記録へ合わせる
+      // 何も止めていない。ロック画面の表示を今の記録へ合わせる。表示が別の記録のため切り替えとして
+      // 送る（`updated` だと経路を読めない回に送らず、古い記録が残る・issue #1938）
       const running = await getRunningActivity(auth.userId).catch(() => null);
       after(() =>
         notifyLiveActivity(
           auth.userId,
-          running ? { type: "updated", running } : { type: "stopped" },
+          running ? { type: "started", running, switched: true } : { type: "stopped" },
         ),
       );
       return shortcutJson({ ok: true, status: "record_changed", message: "別の記録に変わっていたため、何もしませんでした。" });
