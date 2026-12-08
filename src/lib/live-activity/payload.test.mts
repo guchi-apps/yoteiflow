@@ -4,6 +4,7 @@ import test from "node:test";
 import { buildApnsHeaders } from "@/lib/apns/send";
 import {
   buildLiveActivityPayload,
+  liveActivityResyncChange,
   planLiveActivity,
   planTokenRegistration,
   shouldHoldLiveActivityUpdate,
@@ -109,4 +110,10 @@ test("経路を読めない回は、移動に紐づく記録の修正だけupdat
     ),
     false,
   );
+});
+
+test("読み直しに失敗した回は何も送らず、記録なしはstopped・記録中は切り替え", () => {
+  assert.equal(liveActivityResyncChange(undefined), null);
+  assert.deepEqual(liveActivityResyncChange(null), { type: "stopped" });
+  assert.deepEqual(liveActivityResyncChange(running), { type: "started", running, switched: true });
 });

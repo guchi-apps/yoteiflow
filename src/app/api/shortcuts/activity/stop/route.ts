@@ -5,6 +5,7 @@ import {
   shortcutFailure,
   shortcutJson,
 } from "@/app/api/shortcuts/shared";
+import { liveActivityResyncChange } from "@/lib/live-activity/payload";
 import {
   ActivityRecordChangedError,
   getRunningActivity,
@@ -54,13 +55,13 @@ export async function POST(request: Request) {
     if (error instanceof ActivityRecordChangedError) {
       // 何も止めていない。ロック画面の表示を今の記録へ合わせる。表示が別の記録のため切り替えとして
       // 送る（`updated` だと経路を読めない回に送らず、古い記録が残る・issue #1938）
-      const running = await getRunningActivity(auth.userId).catch(() => null);
-      after(() =>
-        notifyLiveActivity(
-          auth.userId,
-          running ? { type: "started", running, switched: true } : { type: "stopped" },
-        ),
-      );
+      // 読み直しに失敗した回は何も送らず、今の表示を残す（issue #1942）
+      const running = await getRunningActivity(auth.userId).catch((readError) => {
+        console.error("[dayspan] running activity reload failed:", readError);
+        return undefined;
+      });
+      const change = liveActivityResyncChange(running);
+      if (change) after(() => notifyLiveActivity(auth.userId, change));
       return shortcutJson({ ok: true, status: "record_changed", message: "別の記録に変わっていたため、何もしませんでした。" });
     }
     return shortcutFailure("活動記録の保存", error);
