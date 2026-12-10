@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.68.1",
+    date: "2026-12-11",
+    changes: [
+      "iPhoneのライブアクティビティで、電車の乗換案内が発車・到着の時刻に合わせて自動で切り替わるようになりました。発車時刻を過ぎても「0:00」のまま残る問題を直しました。設定画面の案内文も実際の動作に合わせて修正しました。",
+    ],
+  },
+  {
     version: "4.68.0",
     date: "2026-12-11",
     changes: [
