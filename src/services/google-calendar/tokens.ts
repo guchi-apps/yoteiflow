@@ -3,7 +3,7 @@ import type { GoogleAccount } from "@prisma/client";
 import { decryptSecret, encryptSecret } from "@/lib/crypto/secret-cipher";
 import { db } from "@/lib/db";
 
-import { GoogleTokenEndpointError, refreshAccessToken } from "./oauth";
+import { GoogleTokenEndpointError, refreshAccessToken, refreshTokenExpiry } from "./oauth";
 
 // 期限ぎりぎりのトークンでAPIを叩くと、通信中に期限切れになることがある。
 // 余裕を持って更新する。
@@ -69,6 +69,10 @@ async function refreshAndStore(account: GoogleAccount): Promise<string> {
   }
 
   const expiresAt = new Date(Date.now() + tokens.expires_in * 1000);
+  // 更新の応答は refresh_token を返さないことがあるが、期限（refresh_token_expires_in）は
+  // それと関係なく付くことがある。付いていれば保存し、無ければ前の値を触らない
+  // （期限なしと断定できないため。issue #1947）。
+  const refreshExpiresAt = refreshTokenExpiry(tokens);
 
   await db.googleAccount.update({
     where: { id: account.id },
@@ -78,6 +82,7 @@ async function refreshAndStore(account: GoogleAccount): Promise<string> {
       // Googleはリフレッシュ時に refresh_token を返さないことがある。返ったときだけ差し替える。
       ...(tokens.refresh_token ? { refreshToken: encryptSecret(tokens.refresh_token) } : {}),
       scope: tokens.scope,
+      ...(refreshExpiresAt ? { refreshTokenExpiresAt: refreshExpiresAt } : {}),
     },
   });
 

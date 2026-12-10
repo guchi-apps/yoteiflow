@@ -20,7 +20,25 @@ export type GoogleTokenResponse = {
   refresh_token?: string;
   scope: string;
   id_token?: string;
+  /**
+   * リフレッシュトークンの残り秒数。期限付きのリフレッシュトークン（時間ベースのアクセス、
+   * 同意画面の公開ステータスが「テスト」の場合など）にだけ付く（issue #1947）。
+   */
+  refresh_token_expires_in?: number;
 };
+
+/**
+ * トークン応答からリフレッシュトークンの失効予定時刻を求める。期限が付いていない
+ * （＝期限なしのトークン）か、値が読めないときは null。
+ */
+export function refreshTokenExpiry(
+  tokens: Pick<GoogleTokenResponse, "refresh_token_expires_in">,
+  now: number = Date.now(),
+): Date | null {
+  const seconds = tokens.refresh_token_expires_in;
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return null;
+  return new Date(now + seconds * 1000);
+}
 
 function getClientCredentials() {
   const clientId = process.env.GOOGLE_CALENDAR_CLIENT_ID;

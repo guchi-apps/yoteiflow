@@ -24,7 +24,7 @@ export async function resolveActivityStopUserId(
   if (!userId || !(await isUserIdAllowed(userId))) {
     return {
       ok: false,
-      response: unauthorized("トークンが無効です。アプリでログインし直してください。"),
+      response: unauthorized("トークンが無効です。アプリを一度終了して開き直してください。直らないときはログインし直してください。"),
     };
   }
   return { ok: true, userId };

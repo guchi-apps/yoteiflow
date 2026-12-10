@@ -57,8 +57,12 @@ struct ContentView: View {
                 WidgetCenter.shared.reloadAllTimelines()
                 // 記録の開始・停止のコントロール（#1281）も取り直させる
                 ControlCenter.shared.reloadControls(ofKind: SharedConfig.recordingControlKind)
-                // 食い違うライブアクティビティの片付け・取り残しの表示（#971）
-                Task { await LiveActivityCoordinator.shared.reconcile() }
+                // 食い違うライブアクティビティの片付け・取り残しの表示（#971）。
+                // 突き合わせもトークンを使うため、作り直されていれば先に取り直す（#1949）
+                Task {
+                    await model.refreshActivityStopToken()
+                    await LiveActivityCoordinator.shared.reconcile()
+                }
             }
             // 離れるときにも取り直させる。開いている間に始めた記録・付けたチェックが、
             // 次にiOSが更新するまで（予算次第で数十分以上）ウィジェットへ映らないため（issue #1255）。

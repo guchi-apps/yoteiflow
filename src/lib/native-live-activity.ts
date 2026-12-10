@@ -62,11 +62,24 @@ export const disableNativeLiveActivity = () => call("disable");
  * 待たず、失敗しても記録の操作には影響させない。
  */
 export function syncNativeLiveActivity(): void {
+  notify("sync");
+}
+
+/**
+ * 操作用トークンを作り直した直後に、この端末のアプリへ新しい値を取り直させる（issue #1949）。
+ * 失敗しても、アプリを開き直せば取り直す。
+ */
+export function refreshNativeActivityToken(): void {
+  notify("refreshToken");
+}
+
+/** 返事を待たない依頼。ブリッジが無ければ何もしない。 */
+function notify(action: "sync" | "refreshToken"): void {
   const target = bridge();
   if (!target) return;
   try {
-    void Promise.resolve(target.postMessage({ action: "sync" })).catch(() => undefined);
+    void Promise.resolve(target.postMessage({ action })).catch(() => undefined);
   } catch {
-    // 表示を合わせるだけのため、失敗しても無視する
+    // 呼び出し元の操作には影響させない
   }
 }
