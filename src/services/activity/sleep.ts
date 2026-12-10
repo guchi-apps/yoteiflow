@@ -2,6 +2,7 @@ import { localInputToIso } from "@/components/calendar/datetime-fields";
 import { externalApiMessage } from "@/lib/api-error";
 import { db } from "@/lib/db";
 import { addDays, parseDateKey, toDateKey } from "@/lib/calendar-range";
+import { createKeyedSerial } from "@/lib/keyed-serial";
 import {
   SLEEP_SOURCE_HEALTH,
   SLEEP_SOURCE_PROPERTY,
@@ -115,7 +116,20 @@ export type SleepRecordResult =
   /** 同じ時間帯の睡眠がすでにある。オートメーションが二重に走ったときはここへ来る。 */
   | { status: "overlapping"; existing: ActivitySavedRange };
 
-export async function recordSleepRange(
+/**
+ * 利用者ごとに直列にする。重なりの確認から予定の作成までのあいだに別の取り込み（iPhoneと
+ * iPadの両方・連打）が確認を通ると、同じ夜の睡眠が2件できる（issue #1951）。
+ */
+const serializeSleepRecord = createKeyedSerial();
+
+export function recordSleepRange(
+  userId: string,
+  input: { start: Date; end: Date },
+): Promise<SleepRecordResult> {
+  return serializeSleepRecord(userId, () => recordSleepRangeExclusively(userId, input));
+}
+
+async function recordSleepRangeExclusively(
   userId: string,
   input: { start: Date; end: Date },
 ): Promise<SleepRecordResult> {
