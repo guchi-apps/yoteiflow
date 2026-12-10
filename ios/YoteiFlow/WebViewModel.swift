@@ -698,17 +698,7 @@ extension WebViewModel {
     /// 停止ボタン用トークンを受け取ってKeychainへ置き、push-to-start トークンを登録し、
     /// 手元のアクティビティをサーバーの記録中と突き合わせる
     fileprivate func syncLiveActivity() async {
-        let script = """
-        const response = await fetch('/api/settings/live-activity/native', {
-          method: 'POST',
-          credentials: 'same-origin'
-        });
-        if (!response.ok) { return null; }
-        const body = await response.json();
-        return body.token;
-        """
-        let value = try? await webView.callAsyncJavaScript(script, contentWorld: .page)
-        if let token = value as? String, !token.isEmpty {
+        if let token = await fetchActivityStopToken() {
             if ActivityStopCredentials.save(token: token) {
                 hasSyncedActivityToken = true
                 SleepFocusDiagnostics.setCredential("saved")
@@ -722,6 +712,35 @@ extension WebViewModel {
         }
         await registerLiveActivityStartToken()
         await LiveActivityCoordinator.shared.reconcile()
+    }
+
+    /// 前面に戻るたびに停止ボタン用トークンを取り直す。別の端末で作り直される（失効させられる）と、
+    /// 手元の値はプロセスを終了するまで古いままになるため（#1949）。取れなければ手元の値を残す
+    func refreshActivityStopToken() async {
+        // まだ一度も受け取れていないときは、画面を開き終えた時点の取得（`updateWidgetToken`）に任せる
+        guard hasSyncedActivityToken,
+              !webView.isLoading,
+              let url = webView.url, AppConfig.isAppURL(url), !url.path.hasPrefix("/login"),
+              let token = await fetchActivityStopToken(),
+              // 待っている間にログアウトしていたら、消したトークンを書き戻さない
+              hasSyncedActivityToken
+        else { return }
+        ActivityStopCredentials.save(token: token)
+    }
+
+    private func fetchActivityStopToken() async -> String? {
+        let script = """
+        const response = await fetch('/api/settings/live-activity/native', {
+          method: 'POST',
+          credentials: 'same-origin'
+        });
+        if (!response.ok) { return null; }
+        const body = await response.json();
+        return body.token;
+        """
+        let value = try? await webView.callAsyncJavaScript(script, contentWorld: .page)
+        guard let token = value as? String, !token.isEmpty else { return nil }
+        return token
     }
 
     /// push-to-start トークンをログイン済みのWebViewからサーバーへ渡す。通知を切っている（`pushOptOut`）間と、
@@ -769,7 +788,7 @@ extension WebViewModel {
     /// サーバーへ登録できた push-to-start トークン（UserDefaults のキー）
     fileprivate static let registeredStartTokenKey = "liveActivityRegisteredStartToken"
 
-    /// 画面（Web）からの `status` / `enable` / `disable` / `sync`。返事は必ず返す（スイッチが固まらないように）
+    /// 画面（Web）からの `status` / `enable` / `disable` / `sync` / `refreshToken`。返事は必ず返す（スイッチが固まらないように）
     fileprivate func handleLiveActivityBridge(_ body: Any) async -> [String: Any] {
         let action = (body as? [String: Any])?["action"] as? String ?? "status"
         let coordinator = LiveActivityCoordinator.shared
@@ -811,6 +830,11 @@ extension WebViewModel {
             // 画面で記録を始めた・止めた直後（#1824）。APNsが届かない・iOSが8時間で終わらせた表示でも、
             // 前面にいる今のうちに今の記録へ合わせる（終了済みは作り直す）
             await coordinator.reconcile()
+            return liveActivityReply()
+
+        case "refreshToken":
+            // この端末の画面でトークンを作り直した直後（#1949）。新しい値を受け取ってKeychainを置き換える
+            await syncLiveActivity()
             return liveActivityReply()
 
         default:

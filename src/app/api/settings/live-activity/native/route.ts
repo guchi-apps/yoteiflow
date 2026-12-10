@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 
 import { requireUserId } from "@/lib/auth-user";
-import { getOrIssueActivityStopToken } from "@/services/live-activity/devices";
+import {
+  getOrIssueActivityStopToken,
+  revokeActivityStopToken,
+} from "@/services/live-activity/devices";
 
 /**
  * iOSアプリがロック画面の停止ボタン用に持つトークンの受け渡し口（issue #971）。
@@ -18,4 +21,18 @@ export async function POST() {
     { token: await getOrIssueActivityStopToken(userId) },
     { headers: { "Cache-Control": "no-store" } },
   );
+}
+
+/**
+ * トークンを失効させる（設定 ▸ アカウントの「鍵を作り直す」・issue #1949）。全端末の旧トークンが
+ * その場で使えなくなり、アプリは次の POST で新しい値を受け取る。
+ */
+export async function DELETE() {
+  const userId = await requireUserId();
+  if (!userId) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+
+  await revokeActivityStopToken(userId);
+  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }
