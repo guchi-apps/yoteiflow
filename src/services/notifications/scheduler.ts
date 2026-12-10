@@ -65,7 +65,21 @@ export function startWorkApplyMailScheduler(): void {
   console.info("[dayspan] work apply mail scheduler started.");
 }
 
-/** 1回ぶんの処理。送信を先に行い、そのあとで下書きを作り直す。 */
+/**
+ * 下書きの作成が実行中かの印。
+ *
+ * 作成が60秒を超えると次のtickが重なり、手動の dispatch も同じ処理を呼ぶ。並行して走ると
+ * Google・Notionへの取得が重なり、先に始めた古い内容が後から下書きを上書きする（issue #1948）。
+ * タイマー（instrumentation）とAPIルートでモジュールが別々に読まれても共有できるよう globalThis に置く。
+ */
+const planningState = globalThis as typeof globalThis & { __dayspanNotificationPlanning?: boolean };
+
+/**
+ * 1回ぶんの処理。送信を先に行い、そのあとで下書きを作り直す。
+ *
+ * 重なったときに飛ばすのは下書きの作成だけ。送信は送る前の印で二重に送らないため（dispatch.ts）、
+ * 長引く作成の間も時刻どおりに送り続ける。
+ */
 export async function runTick(now: Date = new Date()): Promise<void> {
   try {
     await dispatchDueNotifications(now);
@@ -73,12 +87,15 @@ export async function runTick(now: Date = new Date()): Promise<void> {
     console.error("[dayspan] notification dispatch failed:", error);
   }
 
+  if (planningState.__dayspanNotificationPlanning) return;
+  planningState.__dayspanNotificationPlanning = true;
+
   try {
     const userIds = await listUsersToPlan(now);
     for (const userId of userIds) {
       // ユーザーごとに catch し、1人の下書き作成が例外で落ちても残りのユーザーへ進む。
-      // planUserNotifications() 自体は markPlanned() を try/finally で必ず通すため、
-      // ここで拾った例外がそのユーザーを毎分取り直させ続けることも無い。
+      // planUserNotifications() は最初に印を立てるため、ここで拾った例外がそのユーザーを
+      // 毎分取り直させ続けることも無い。
       try {
         await planUserNotifications(userId, now);
       } catch (error) {
@@ -87,5 +104,7 @@ export async function runTick(now: Date = new Date()): Promise<void> {
     }
   } catch (error) {
     console.error("[dayspan] notification plan failed:", error);
+  } finally {
+    planningState.__dayspanNotificationPlanning = false;
   }
 }

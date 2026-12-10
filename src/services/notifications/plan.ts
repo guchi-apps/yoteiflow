@@ -102,66 +102,64 @@ export async function listUsersToPlan(now: Date): Promise<string[]> {
 }
 
 export async function planUserNotifications(userId: string, now: Date): Promise<PlanResult> {
-  // 途中で例外が起きても markPlanned() は必ず通す（finally）。ここを抜けると
-  // listUsersToPlan() は plannedAt が30分より古いユーザーを対象に選ぶため、更新しないまま
-  // 例外で落ちると、次のtick（毎分）から窓を出るまでGoogle・Notionへの取得が走り続ける。
-  try {
-    const settings = await getNotificationSettings(userId);
-    const uiSetting = await db.uiSetting.findUnique({
-      where: { userId },
-      select: { timeZone: true },
-    });
-    const timeZone = uiSetting?.timeZone ?? "Asia/Tokyo";
-    const utils = createCalendarDateUtils(timeZone);
+  // 印は取得より先に立てる。作成中に中止の記録や設定の変更が plannedAt を消したら、消えたまま
+  // 残り次のtickで作り直される（issue #1948）。終わりに立てると、その消去を上書きしてしまう。
+  // 途中で例外が起きても印は残るため、Google・Notionへの取得を毎分繰り返すこともない。
+  await markPlanned(userId, now);
 
-    const windowEnd = new Date(now.getTime() + PLAN_WINDOW_HOURS * 3_600_000);
+  const settings = await getNotificationSettings(userId);
+  const uiSetting = await db.uiSetting.findUnique({
+    where: { userId },
+    select: { timeZone: true },
+  });
+  const timeZone = uiSetting?.timeZone ?? "Asia/Tokyo";
+  const utils = createCalendarDateUtils(timeZone);
 
-    // どちらも切っているなら、作ってある下書きを消して終わる。残すと、切ったあとも
-    // 時刻が来たぶんが送られる。外部APIへは取りにいかない（送る先が無い）。
-    if (!settings.eventEnabled && !settings.taskEnabled) {
-      const removed = await replacePendingJobs(userId, [], now, null);
-      return { planned: 0, removed, degraded: false };
-    }
+  const windowEnd = new Date(now.getTime() + PLAN_WINDOW_HOURS * 3_600_000);
 
-    const [eventResult, taskResult] = await Promise.all([
-      settings.eventEnabled
-        ? loadGoogleEvents(userId, { timeMin: now.toISOString(), timeMax: windowEnd.toISOString() })
-        : Promise.resolve(null),
-      // タスクの通知を切っていても取りにいく。アイコンのバッジの件数はここでしか数えられず、
-      // 予定の通知に添えて送るため（docs/spec.md §32）。
-      loadTasks(userId),
-    ]);
-
-    const drafts: JobDraft[] = [];
-
-    if (eventResult) {
-      drafts.push(...planEvents(eventResult.items, settings, now, windowEnd, utils, timeZone));
-    }
-
-    // 移動は予定と同じ親スイッチ（eventEnabled）に従う。DaySpanのDBだけを読む（issue #1112）。
-    if (settings.eventEnabled) {
-      drafts.push(...(await planTravels(userId, settings, now, windowEnd, utils)));
-    }
-
-    if (settings.taskEnabled && taskResult) {
-      drafts.push(...planTasks(taskResult, now, windowEnd, utils));
-      drafts.push(...planTaskDigests(taskResult, settings.taskDigestTime, now, windowEnd, utils, timeZone));
-    }
-
-    // バッジの件数は下書きを作った時点のもの。送る瞬間に数え直すとNotionへの往復が増える。
-    // タスクと買い物の合計（docs/spec.md §32）。買い物は取れなければ合計ごと出さない。
-    const badgeCount = await computeBadgeCount(userId, taskResult, timeZone);
-
-    const removed = await replacePendingJobs(userId, drafts, now, badgeCount);
-
-    return {
-      planned: drafts.length,
-      removed,
-      degraded: Boolean(eventResult?.errors.length) || (settings.taskEnabled && taskResult === null),
-    };
-  } finally {
-    await markPlanned(userId, now);
+  // どちらも切っているなら、作ってある下書きを消して終わる。残すと、切ったあとも
+  // 時刻が来たぶんが送られる。外部APIへは取りにいかない（送る先が無い）。
+  if (!settings.eventEnabled && !settings.taskEnabled) {
+    const removed = await replacePendingJobs(userId, [], now, null);
+    return { planned: 0, removed, degraded: false };
   }
+
+  const [eventResult, taskResult] = await Promise.all([
+    settings.eventEnabled
+      ? loadGoogleEvents(userId, { timeMin: now.toISOString(), timeMax: windowEnd.toISOString() })
+      : Promise.resolve(null),
+    // タスクの通知を切っていても取りにいく。アイコンのバッジの件数はここでしか数えられず、
+    // 予定の通知に添えて送るため（docs/spec.md §32）。
+    loadTasks(userId),
+  ]);
+
+  const drafts: JobDraft[] = [];
+
+  if (eventResult) {
+    drafts.push(...planEvents(eventResult.items, settings, now, windowEnd, utils, timeZone));
+  }
+
+  // 移動は予定と同じ親スイッチ（eventEnabled）に従う。DaySpanのDBだけを読む（issue #1112）。
+  if (settings.eventEnabled) {
+    drafts.push(...(await planTravels(userId, settings, now, windowEnd, utils)));
+  }
+
+  if (settings.taskEnabled && taskResult) {
+    drafts.push(...planTasks(taskResult, now, windowEnd, utils));
+    drafts.push(...planTaskDigests(taskResult, settings.taskDigestTime, now, windowEnd, utils, timeZone));
+  }
+
+  // バッジの件数は下書きを作った時点のもの。送る瞬間に数え直すとNotionへの往復が増える。
+  // タスクと買い物の合計（docs/spec.md §32）。買い物は取れなければ合計ごと出さない。
+  const badgeCount = await computeBadgeCount(userId, taskResult, timeZone);
+
+  const removed = await replacePendingJobs(userId, drafts, now, badgeCount);
+
+  return {
+    planned: drafts.length,
+    removed,
+    degraded: Boolean(eventResult?.errors.length) || (settings.taskEnabled && taskResult === null),
+  };
 }
 
 /** 作り直した印を付ける。次に作り直すまでの間隔（PLAN_INTERVAL_MINUTES）はここから数える。 */
