@@ -117,10 +117,10 @@ RFC 8291 §5 に載っている「鍵・salt・平文・出来上がりのボデ
 ## 送信を手で走らせる
 
 通常はアプリ内のタイマー（`src/instrumentation.ts`）が毎分呼ぶ。手で1回ぶん走らせるには、
-サーバー間参照用APIの共有シークレット（docs/internal-api.md）を使う。
+サーバー間APIの予定の書き込み鍵（docs/internal-api.md「認証」。読み取り用の鍵では通らない）を使う。
 
 ```bash
-curl -s -X POST -H "Authorization: Bearer $INTERNAL_API_KEY" \
+curl -s -X POST -H "Authorization: Bearer $DAYSPAN_INTERNAL_EVENTS_API_KEY" \
   "http://127.0.0.1:3113/api/internal/notifications/dispatch"
 ```
 
