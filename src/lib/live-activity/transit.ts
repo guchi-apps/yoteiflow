@@ -15,6 +15,8 @@ export type LiveActivityRide = {
   to: string;
   /** 路線・行き先（読めなければ省く） */
   line?: string;
+  /** 乗車駅の番線（経路に書かれていて短いときだけ・issue #1964） */
+  platform?: string;
   /** 発車時刻（Unix秒） */
   dep: number;
   /** 到着時刻（Unix秒） */
@@ -27,12 +29,31 @@ export type LiveActivityTransit = { rides: LiveActivityRide[] };
 export const MAX_RIDES = 8;
 const MAX_NAME_LENGTH = 12;
 const MAX_LINE_LENGTH = 16;
+const MAX_PLATFORM_LENGTH = 8;
 /** ContentState を含む本文の安全側の上限。超えたら transit を載せず従来の表示に縮退する。 */
 export const MAX_TRANSIT_JSON_BYTES = 2500;
 
 function clip(text: string, max: number): string {
   const chars = [...text];
   return chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : text;
+}
+
+/** `3・4番線発 → 2番線着` から発車側の番線を取る。長すぎるものは途中で切ると意味が変わるので載せない。 */
+function departurePlatform(lines: string[]): string | null {
+  for (const line of lines) {
+    const found = /([^→\s][^→]*?(?:番線|番のりば|番ホーム))\s*発/.exec(line);
+    if (found) return [...found[1]].length <= MAX_PLATFORM_LENGTH ? found[1] : null;
+  }
+  return null;
+}
+
+/** 上限に収まる形にする。超えるときは番線を先に落とし、それでも超えるなら経路を載せない。 */
+export function fitLiveActivityTransit(rides: LiveActivityRide[]): LiveActivityTransit | null {
+  const fits = (value: LiveActivityTransit) =>
+    Buffer.byteLength(JSON.stringify(value)) <= MAX_TRANSIT_JSON_BYTES;
+  if (fits({ rides })) return { rides };
+  const trimmed = { rides: rides.map((ride) => ({ ...ride, platform: undefined })) };
+  return fits(trimmed) ? trimmed : null;
 }
 
 function offsetMinutes(timeZone: string, at: Date): number {
@@ -148,18 +169,18 @@ export function buildLiveActivityTransit(
     const dep = toEpoch(from.departTime);
     const arr = toEpoch(to.arriveTime);
     const line = leg.names[0];
+    // 直通でまとめた区間は、乗り込む駅の区間（先頭）の番線を使う
+    const platform = departurePlatform(leg.platforms);
     rides.push({
       from: clip(from.name, MAX_NAME_LENGTH),
       to: clip(to.name, MAX_NAME_LENGTH),
       ...(line ? { line: clip(line, MAX_LINE_LENGTH) } : {}),
+      ...(platform ? { platform } : {}),
       dep,
       arr,
     });
     if (rides.length >= MAX_RIDES) break;
   }
 
-  if (rides.length === 0) return null;
-  const transit = { rides };
-  // 念のための縮退。収まらない経路は載せず、従来の表示にする
-  return Buffer.byteLength(JSON.stringify(transit)) > MAX_TRANSIT_JSON_BYTES ? null : transit;
+  return rides.length === 0 ? null : fitLiveActivityTransit(rides);
 }

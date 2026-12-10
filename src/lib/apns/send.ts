@@ -70,11 +70,11 @@ export async function sendApns(
 export async function sendLiveActivity(
   device: { token: string; environment: ApnsEnvironment },
   payload: object,
-  options: { ttlSeconds?: number } = {},
+  options: { ttlSeconds?: number; priority?: 5 | 10 } = {},
 ): Promise<ApnsResult> {
   return postToApns(device, JSON.stringify(payload), {
     pushType: "liveactivity",
-    priority: 10,
+    priority: options.priority ?? 10,
     ttlSeconds: options.ttlSeconds ?? 60 * 5,
   });
 }

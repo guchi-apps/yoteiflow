@@ -100,7 +100,13 @@ final class LiveActivityCoordinator {
             )
         }
 
-        for action in LiveActivityReconcile.decide(running: running, existing: existing) {
+        let actions = LiveActivityReconcile.decide(running: running, existing: existing)
+        // 変えるものが無くても、乗換案内は時刻が進んでいる。同じ内容で更新して描き直させる（#1964）
+        if actions.isEmpty, let shown = activities.first, shown.content.state.transit != nil {
+            await shown.update(Self.content(shown.content.state))
+        }
+
+        for action in actions {
             switch action {
             case .request(let item):
                 let state = RecordingActivityAttributes.ContentState(
@@ -108,7 +114,7 @@ final class LiveActivityCoordinator {
                 )
                 _ = try? Activity.request(
                     attributes: RecordingActivityAttributes(),
-                    content: .init(state: state, staleDate: nil),
+                    content: Self.content(state),
                     pushType: .token
                 )
             case .end(let index):
@@ -117,9 +123,19 @@ final class LiveActivityCoordinator {
                 let state = RecordingActivityAttributes.ContentState(
                     title: item.title, startedAtEpoch: item.startedAtEpoch, transit: item.transit
                 )
-                await activities[index].update(.init(state: state, staleDate: nil))
+                await activities[index].update(Self.content(state))
             }
         }
+    }
+
+    /// 次の発車・到着で古い扱いにする。OSがそこで描き直し、乗換案内が切り替わる（#1964）
+    private static func content(
+        _ state: RecordingActivityAttributes.ContentState
+    ) -> ActivityContent<RecordingActivityAttributes.ContentState> {
+        .init(
+            state: state,
+            staleDate: state.transit.flatMap { TransitProgress.nextBoundary(rides: $0.rides, after: Date()) }
+        )
     }
 
     /// 内容を更新できる状態か（終了・消去済みでない）
