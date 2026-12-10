@@ -30,10 +30,20 @@ export type CalendarSummary = {
   isCreateDefault: boolean;
 };
 
+/**
+ * 接続のリフレッシュトークンの失効予定時刻（ISO文字列）。期限なし・不明は null。
+ * 週1回の再接続の原因（期限付きのトークン）を設定画面で見せるため（issue #1947）。
+ */
+type RefreshExpiry = { refreshTokenExpiresAt: string | null };
+
 export type CalendarSettingsResult =
   | { status: "not_connected" }
-  | { status: "reauth_required"; accountEmail: string }
-  | { status: "ok"; accounts: { id: string; email: string }[]; calendars: CalendarSummary[] };
+  | ({ status: "reauth_required"; accountEmail: string } & RefreshExpiry)
+  | {
+      status: "ok";
+      accounts: ({ id: string; email: string } & RefreshExpiry)[];
+      calendars: CalendarSummary[];
+    };
 
 /**
  * 表示対象カレンダーの設定を、Google側の一覧と突き合わせて返す。
@@ -57,7 +67,12 @@ export async function loadCalendarSettings(userId: string): Promise<CalendarSett
       entries = await listCalendars(account);
     } catch (error) {
       if (error instanceof GoogleReauthRequiredError) {
-        return { status: "reauth_required", accountEmail: account.email };
+        // 失効した後こそ利用者が原因を探しに来るため、保存済みの期限も添える。
+        return {
+          status: "reauth_required",
+          accountEmail: account.email,
+          refreshTokenExpiresAt: account.refreshTokenExpiresAt?.toISOString() ?? null,
+        };
       }
       throw error;
     }
@@ -89,9 +104,24 @@ export async function loadCalendarSettings(userId: string): Promise<CalendarSett
     }
   }
 
+  // 一覧の取得中にトークンを更新していれば期限も変わっているため、期限だけ読み直す。
+  const expiries = new Map(
+    (
+      await db.googleAccount.findMany({
+        where: { userId },
+        select: { id: true, refreshTokenExpiresAt: true },
+      })
+    ).map((a) => [a.id, a.refreshTokenExpiresAt]),
+  );
+
   return {
     status: "ok",
-    accounts: accounts.map((a) => ({ id: a.id, email: a.email })),
+    accounts: accounts.map((a) => ({
+      id: a.id,
+      email: a.email,
+      refreshTokenExpiresAt:
+        (expiries.get(a.id) ?? a.refreshTokenExpiresAt)?.toISOString() ?? null,
+    })),
     calendars,
   };
 }

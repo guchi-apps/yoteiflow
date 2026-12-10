@@ -96,6 +96,10 @@ model GoogleAccount {
   accessTokenExpiresAt DateTime?
   refreshToken         String    @db.Text
   scope                String    @db.Text
+  // リフレッシュトークンの失効予定時刻。Googleがトークン応答に refresh_token_expires_in を
+  // 添えた（＝期限付きのトークン。同意画面が「テスト」のときなど）場合だけ入る。
+  // 設定画面で「週1回の再接続」の原因を見せるため（issue #1947）。
+  refreshTokenExpiresAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

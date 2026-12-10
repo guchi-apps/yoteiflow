@@ -9,15 +9,18 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConnectionStatusBadge } from "@/components/settings/connection-status-badge";
 import { readErrorMessage } from "@/components/calendar/response-error";
+import { formatRefreshExpiry } from "@/lib/google-refresh-expiry";
 import { cn } from "@/lib/utils";
 import type { CalendarSettingsResult } from "@/services/google-calendar/settings";
 
 export function GoogleCalendarSection({
   result,
   connectResult,
+  timeZone,
 }: {
   result: CalendarSettingsResult;
   connectResult?: string;
+  timeZone: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -139,6 +142,13 @@ export function GoogleCalendarSection({
             <p className="type-body-medium rounded-lg bg-error-container/70 px-3 py-2 text-on-error-container">
               {result.accountEmail} の認可が失効しました。接続をやり直してください。
             </p>
+            {result.refreshTokenExpiresAt && (
+              <RefreshExpiryNotice
+                expiresAt={result.refreshTokenExpiresAt}
+                timeZone={timeZone}
+                expired
+              />
+            )}
             <Button asChild className="w-fit">
               <a href="/api/google/connect">再接続する</a>
             </Button>
@@ -182,6 +192,13 @@ export function GoogleCalendarSection({
                     連携を解除
                   </Button>
                 </div>
+
+                {account.refreshTokenExpiresAt && (
+                  <RefreshExpiryNotice
+                    expiresAt={account.refreshTokenExpiresAt}
+                    timeZone={timeZone}
+                  />
+                )}
 
                 {/*
                   カレンダー1つを1枚の枠にする。名前と並べ替えを上段、選択を下段に固定すると、
@@ -336,6 +353,39 @@ function SettingChip({
       {selected && <Check className="size-3.5 shrink-0" aria-hidden />}
       <span className="truncate">{label}</span>
     </button>
+  );
+}
+
+/**
+ * 期限付きの接続（リフレッシュトークンに期限が付いている）であることと、考えられる原因・対処。
+ *
+ * 週1回の再接続の原因を画面で見せ、同意画面を「本番」へ切り替えたあとに効いたかを
+ * 7日待たずに確かめられるようにする（issue #1947）。Googleが期限を付ける理由は
+ * 応答から断定できないため、原因は「可能性」として書く。
+ */
+function RefreshExpiryNotice({
+  expiresAt,
+  timeZone,
+  expired = false,
+}: {
+  expiresAt: string;
+  timeZone: string;
+  expired?: boolean;
+}) {
+  const label = formatRefreshExpiry(expiresAt, timeZone);
+  if (!label) return null;
+
+  return (
+    <div className="type-body-small flex flex-col gap-1 rounded-lg bg-surface-container px-3 py-2 text-on-surface-variant">
+      <p className="font-medium text-on-surface">
+        {expired
+          ? `この接続は ${label} に失効する期限付きの接続でした。`
+          : `この接続は ${label} に失効する期限付きの接続です。`}
+      </p>
+      <p>
+        Google Cloudの同意画面の公開ステータスが「テスト」のままだと、Googleは7日で失効する接続しか発行しません。「本番」へ切り替えてから接続し直すと、この表示が消え、定期的な再接続は要らなくなります。
+      </p>
+    </div>
   );
 }
 

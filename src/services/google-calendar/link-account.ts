@@ -2,7 +2,7 @@ import { externalApiMessage } from "@/lib/api-error";
 import { encryptSecret } from "@/lib/crypto/secret-cipher";
 import { db } from "@/lib/db";
 
-import { exchangeCodeForTokens, parseIdToken } from "./oauth";
+import { exchangeCodeForTokens, parseIdToken, refreshTokenExpiry } from "./oauth";
 
 /** 連携の結果。`/settings/google?google=` と、iOSアプリへ返す `result` に使う定型値。 */
 export type LinkResult =
@@ -46,6 +46,9 @@ export async function linkGoogleAccount(input: {
     accessTokenExpiresAt: expiresAt,
     refreshToken: encryptSecret(tokens.refresh_token),
     scope: tokens.scope,
+    // 新しいリフレッシュトークンに期限が付いていなければ null で上書きする。同意画面を
+    // 「本番」へ切り替えて再接続したとき、前の期限の表示が残らないようにするため（issue #1947）。
+    refreshTokenExpiresAt: refreshTokenExpiry(tokens),
   };
 
   await db.googleAccount.upsert({
