@@ -9,6 +9,7 @@ import {
   planTokenRegistration,
   shouldHoldLiveActivityUpdate,
   toContentState,
+  transitBoundaryPriority,
 } from "@/lib/live-activity/payload";
 
 const running = { title: "仕事", startedAt: "2026-10-02T01:00:00.000Z" };
@@ -116,4 +117,27 @@ test("読み直しに失敗した回は何も送らず、記録なしはstopped�
   assert.equal(liveActivityResyncChange(undefined), null);
   assert.deepEqual(liveActivityResyncChange(null), { type: "stopped" });
   assert.deepEqual(liveActivityResyncChange(running), { type: "started", running, switched: true });
+});
+
+const transit = {
+  rides: [
+    { from: "高槻市", to: "南茨木", dep: 1000, arr: 1500 },
+    { from: "南茨木", to: "大日", dep: 1700, arr: 2400 },
+  ],
+};
+
+test("stale-dateは次の発車・到着。経路が無い・到着後は付けない", () => {
+  const staleOf = (now: number, value?: typeof transit) =>
+    (buildLiveActivityPayload("update", running, now, value) as { aps: Record<string, unknown> }).aps["stale-date"];
+  assert.equal(staleOf(900, transit), 1000);
+  assert.equal(staleOf(1000, transit), 1500);
+  assert.equal(staleOf(2400, transit), undefined);
+  assert.equal(staleOf(900), undefined);
+});
+
+test("発車をまたいだ回は優先度10、到着だけなら5、どちらも無ければ送らない", () => {
+  assert.equal(transitBoundaryPriority(transit, 990, 1005), 10);
+  assert.equal(transitBoundaryPriority(transit, 1495, 1510), 5);
+  assert.equal(transitBoundaryPriority(transit, 1495, 1700), 10);
+  assert.equal(transitBoundaryPriority(transit, 1000, 1015), null);
 });

@@ -25,8 +25,64 @@ enum TransitProgress: Equatable {
         return .riding(ride, next: next)
     }
 
-    /// 降車から次の発車までの分数（切り上げない・分未満は切り捨て）
-    static func transferMinutes(from ride: Ride, to next: Ride) -> Int {
-        max(0, Int((next.dep - ride.arr) / 60))
+    /// いま出す案内（#1964）。過ぎた発車は含めない
+    struct Guide: Equatable {
+        /// 次に起きること（発車・乗換駅への到着・目的駅への到着）の時刻
+        var time: Date
+        /// 「高槻市 発」「南茨木で乗換」「大日 着」
+        var title: String
+        /// 次に乗る電車の路線・番線
+        var detail: String? = nil
+        /// Apple Watch の小サイズに出す短い2行目
+        var shortDetail: String? = nil
+        /// その先の予定
+        var footer: String? = nil
+    }
+
+    static func guide(rides: [Ride], now: Date, clock: (Date) -> String) -> Guide? {
+        let sorted = rides.sorted { $0.dep < $1.dep }
+        guard let last = sorted.last else { return nil }
+        let arrival = "\(last.to) \(clock(last.arrival))着"
+
+        switch resolve(rides: sorted, now: now) {
+        case .beforeBoarding(let ride):
+            let index = sorted.firstIndex(of: ride) ?? 0
+            var footer = arrival
+            if index + 1 < sorted.count {
+                let next = sorted[index + 1]
+                footer = "\(ride.to)で乗換 \(clock(next.departure))発 → \(arrival)"
+            }
+            return Guide(
+                time: ride.departure,
+                title: "\(ride.from) 発",
+                detail: joined([ride.line, ride.platform]),
+                shortDetail: ride.platform,
+                footer: footer
+            )
+        case .riding(let ride, let next):
+            guard let next else { return Guide(time: ride.arrival, title: "\(ride.to) 着") }
+            // 降りる駅と乗る駅が違う（歩いて乗り換える）ときは、乗る駅も添える
+            let from = next.from == ride.to ? "" : " \(next.from)"
+            let departure = "\(clock(next.departure))発\(from)"
+            return Guide(
+                time: ride.arrival,
+                title: "\(ride.to)で乗換",
+                detail: joined(["\(departure) \(next.line ?? "")".trimmingCharacters(in: .whitespaces), next.platform]),
+                shortDetail: joined([departure, next.platform]),
+                footer: arrival
+            )
+        case .finished, nil:
+            return nil
+        }
+    }
+
+    /// `now` より後で最初の発車・到着。ここで表示が古くなる
+    static func nextBoundary(rides: [Ride], after now: Date) -> Date? {
+        rides.flatMap { [$0.departure, $0.arrival] }.filter { $0 > now }.min()
+    }
+
+    private static func joined(_ parts: [String?]) -> String? {
+        let text = parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "・")
+        return text.isEmpty ? nil : text
     }
 }
