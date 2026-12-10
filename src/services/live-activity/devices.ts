@@ -79,6 +79,15 @@ export async function getOrIssueActivityStopToken(userId: string): Promise<strin
   return token;
 }
 
+/**
+ * 停止ボタン用トークンを失効させる（issue #1949）。端末の紛失・流出に備えて、利用者が全端末ぶんを
+ * まとめて無効にする入口。行を消すだけで、次にアプリが `getOrIssueActivityStopToken()` を呼んだ
+ * ときに新しい値が発行される。
+ */
+export async function revokeActivityStopToken(userId: string): Promise<void> {
+  await db.activityStopToken.deleteMany({ where: { userId } });
+}
+
 export async function resolveUserIdByActivityStopToken(token: string): Promise<string | null> {
   if (!token.startsWith(STOP_TOKEN_PREFIX)) return null;
 

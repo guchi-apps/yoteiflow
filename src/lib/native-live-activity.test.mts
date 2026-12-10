@@ -58,3 +58,27 @@ test("ブリッジがあれば sync を頼み、失敗しても投げない", as
     delete globals.window;
   }
 });
+
+test("トークンを作り直したら refreshToken を頼む（issue #1949）", async () => {
+  const { refreshNativeActivityToken } = await import("@/lib/native-live-activity");
+  const sent: unknown[] = [];
+  const globals = globalThis as unknown as { window?: unknown };
+  globals.window = {
+    webkit: {
+      messageHandlers: {
+        yoteiflowLiveActivity: {
+          postMessage: (message: unknown) => {
+            sent.push(message);
+            return Promise.resolve({});
+          },
+        },
+      },
+    },
+  };
+  try {
+    refreshNativeActivityToken();
+    assert.deepEqual(sent, [{ action: "refreshToken" }]);
+  } finally {
+    delete globals.window;
+  }
+});
