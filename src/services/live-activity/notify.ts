@@ -11,6 +11,7 @@ import {
   planLiveActivity,
   planTokenRegistration,
   shouldHoldLiveActivityUpdate,
+  transitBoundaryPriority,
   type LiveActivityChange,
   type LiveActivityShown,
 } from "@/lib/live-activity/payload";
@@ -117,6 +118,50 @@ export async function notifyLiveActivity(
     }
   } catch (error) {
     console.error("[dayspan] live activity notify failed:", error);
+  }
+}
+
+/**
+ * `(since, until]` に発車・到着があれば、表示中のアクティビティを描き直させる（issue #1964）。
+ *
+ * ライブアクティビティは端末の時刻指定では描き直されないため、サーバーから `update` を送る。
+ * 更新先（activity token）があるものだけを相手にする。`notifyLiveActivity()` は更新先が無いと
+ * push-to-start に倒すので使わない（停止と重なると、終わった記録の表示が作られる）。
+ */
+export async function refreshLiveActivityTransit(
+  userId: string,
+  since: number,
+  until: number,
+): Promise<void> {
+  try {
+    const tokenRows = await db.liveActivityToken.findMany({ where: { userId } });
+    if (tokenRows.length === 0) return;
+    const transit = await loadLiveActivityTransit(userId);
+    if (!transit) return;
+    const priority = transitBoundaryPriority(transit, since, until);
+    if (priority === null) return;
+    const running = await getRunningActivity(userId);
+    if (!running) return;
+
+    const payload = buildLiveActivityPayload("update", running, until, transit);
+    await Promise.all(
+      tokenRows
+        .filter((row) => isApnsEnvironment(row.environment))
+        .map(async (row) => {
+          const result = await sendLiveActivity(
+            { token: row.token, environment: row.environment as ApnsEnvironment },
+            payload,
+            { priority },
+          );
+          if (result.status === "gone") {
+            await db.liveActivityToken.deleteMany({ where: { id: row.id } }).catch(() => null);
+          } else if (result.status === "failed") {
+            console.error("[dayspan] live activity push failed:", result.reason);
+          }
+        }),
+    );
+  } catch (error) {
+    console.error("[dayspan] live activity transit refresh failed:", error);
   }
 }
 

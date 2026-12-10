@@ -32,6 +32,8 @@ extension RecordingActivityAttributes.ContentState {
         var line: String?
         var dep: Double
         var arr: Double
+        /// 乗車駅の番線（経路に書かれているときだけ・#1964）
+        var platform: String? = nil
 
         var departure: Date { Date(timeIntervalSince1970: dep) }
         var arrival: Date { Date(timeIntervalSince1970: arr) }

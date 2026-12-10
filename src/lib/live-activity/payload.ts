@@ -29,6 +29,7 @@ export type LiveActivityTransit = {
     from: string;
     to: string;
     line?: string;
+    platform?: string;
     dep: number;
     arr: number;
   }[];
@@ -111,6 +112,32 @@ export function shouldHoldLiveActivityUpdate(
   );
 }
 
+/** `nowSeconds` より後で最初の発車・到着の時刻。無ければ null。 */
+export function nextTransitBoundary(
+  transit: LiveActivityTransit | null | undefined,
+  nowSeconds: number,
+): number | null {
+  const later = (transit?.rides ?? [])
+    .flatMap((ride) => [ride.dep, ride.arr])
+    .filter((at) => at > nowSeconds);
+  return later.length > 0 ? Math.min(...later) : null;
+}
+
+/**
+ * `(since, until]` の間に発車・到着があったときの、更新の送信優先度（issue #1964）。無ければ null。
+ *
+ * 過ぎた発車をすぐ消す必要があるため発車は10、到着だけの回はOSの更新予算を使わない5にする。
+ */
+export function transitBoundaryPriority(
+  transit: LiveActivityTransit,
+  since: number,
+  until: number,
+): 10 | 5 | null {
+  const crossed = (at: number) => at > since && at <= until;
+  if (transit.rides.some((ride) => crossed(ride.dep))) return 10;
+  return transit.rides.some((ride) => crossed(ride.arr)) ? 5 : null;
+}
+
 export function buildLiveActivityPayload(
   plan: LiveActivityPlan,
   running: LiveActivityRunning | null,
@@ -120,6 +147,9 @@ export function buildLiveActivityPayload(
   const state: LiveActivityContentState = running
     ? toContentState(running, transit)
     : { title: "", startedAtEpoch: nowSeconds };
+  // 次の発車・到着を過ぎたら古い扱いにする。OSがそこで描き直すので、更新が届かないときの保険になる
+  const boundary = nextTransitBoundary(state.transit, nowSeconds);
+  const stale = boundary === null ? {} : { "stale-date": boundary };
 
   if (plan === "start") {
     return {
@@ -127,6 +157,7 @@ export function buildLiveActivityPayload(
         timestamp: nowSeconds,
         event: "start",
         "content-state": state,
+        ...stale,
         "attributes-type": LIVE_ACTIVITY_ATTRIBUTES_TYPE,
         attributes: {},
         // start では alert が要る（ロック画面に出す文面）
@@ -136,7 +167,7 @@ export function buildLiveActivityPayload(
   }
 
   if (plan === "update") {
-    return { aps: { timestamp: nowSeconds, event: "update", "content-state": state } };
+    return { aps: { timestamp: nowSeconds, event: "update", "content-state": state, ...stale } };
   }
 
   // 終了。すぐに消す（dismissal-date が過去・現在ならロック画面から即座に外れる）

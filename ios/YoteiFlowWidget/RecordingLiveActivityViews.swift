@@ -42,88 +42,145 @@ private func clock(_ date: Date) -> String {
     date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(Locale(identifier: "ja_JP")))
 }
 
-/// 記録に紐づく移動の乗換案内（#1923）。乗車前は次の発車、乗車中は次に降りる駅と乗換先の発車・乗換時間。
-/// どの区間にいるかは現在時刻から端末が決め、区間の境目（発車・到着）で表示を切り替える
-struct TransitSection: View {
-    let transit: RecordingActivityAttributes.ContentState.Transit
-    /// Apple Watch の小サイズでは1項目だけにする
-    var compact = false
+extension RecordingActivityAttributes.ContentState {
+    /// 記録に紐づく移動のいまの案内（#1923・#1964）。経路が無い・到着後は nil で、従来の表示になる。
+    /// ライブアクティビティは端末の時刻指定（`TimelineView`）では描き直されないため、描いた時点の
+    /// 時刻で選ぶ。切り替えはサーバーの更新と `staleDate` が起こす
+    func transitGuide(now: Date) -> TransitProgress.Guide? {
+        transit.flatMap { TransitProgress.guide(rides: $0.rides, now: now, clock: clock) }
+    }
+}
+
+/// 項目名の横に添える経過時間。タイマーの文字は幅いっぱいに広がるため幅を決める
+struct SmallElapsedText: View {
+    let startedAt: Date
 
     var body: some View {
-        let boundaries = transit.rides.flatMap { [$0.departure, $0.arrival] }.filter { $0 > Date() }
-        TimelineView(.explicit([Date()] + boundaries.sorted())) { context in
-            content(now: context.date)
-        }
+        ElapsedText(startedAt: startedAt)
+            .font(.subheadline)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .frame(width: 72, alignment: .leading)
     }
+}
 
-    @ViewBuilder
-    private func content(now: Date) -> some View {
-        switch TransitProgress.resolve(rides: transit.rides, now: now) {
-        case .beforeBoarding(let ride):
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text("次の発車まで")
-                    CountdownText(target: ride.departure, now: now).fontWeight(.semibold)
-                }
-                if !compact { Text("\(clock(ride.departure)) \(ride.from) 発") }
+/// 次の発車・乗換・到着
+struct TransitGuideView: View {
+    let guide: TransitProgress.Guide
+    let now: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(clock(guide.time))
+                    .font(.title2.weight(.bold))
+                    .monospacedDigit()
+                Text(guide.title)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 4)
+                Text("あと")
+                    .font(.subheadline)
+                CountdownText(target: guide.time, now: now)
+                    .font(.subheadline)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 54, alignment: .trailing)
             }
-            .font(.subheadline)
-        case .riding(let ride, let next):
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text("次に降りる")
-                    Text("\(ride.to) \(clock(ride.arrival))").fontWeight(.semibold)
-                    if !compact { CountdownText(target: ride.arrival, now: now) }
-                }
-                if let next, !compact {
-                    Text("乗換先 \(clock(next.departure)) 発・乗換\(TransitProgress.transferMinutes(from: ride, to: next))分")
-                }
+            if let detail = guide.detail {
+                Text(detail)
+                    .font(.subheadline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .font(.subheadline)
-        case .finished, nil:
-            EmptyView()
+            if let footer = guide.footer {
+                Text(footer)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
         }
     }
 }
 
 struct RecordingLockScreenView: View {
     let state: RecordingActivityAttributes.ContentState
+    var now = Date()
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Label(state.title, systemImage: "record.circle")
-                    .font(.headline)
-                    .lineLimit(1)
-                ElapsedText(startedAt: state.startedAt)
-                    .font(.system(size: 34, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                if let transit = state.transit {
-                    TransitSection(transit: transit)
+        if let guide = state.transitGuide(now: now) {
+            // 経路があるときは経過時間を小さくして、案内の場所を空ける
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Label(state.title, systemImage: "record.circle")
+                        .font(.headline)
+                        .lineLimit(1)
+                    SmallElapsedText(startedAt: state.startedAt)
+                    Spacer(minLength: 0)
+                    StopButton()
                 }
+                Divider()
+                TransitGuideView(guide: guide, now: now)
             }
-            Spacer()
-            StopButton()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        } else {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(state.title, systemImage: "record.circle")
+                        .font(.headline)
+                        .lineLimit(1)
+                    ElapsedText(startedAt: state.startedAt)
+                        .font(.system(size: 34, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                }
+                Spacer()
+                StopButton()
+            }
+            .padding()
         }
-        .padding()
     }
 }
 
 /// Apple Watch のスマートスタック（小サイズ・#1880）。停止ボタンは誤タップを避けて置かない
 struct RecordingWatchView: View {
     let state: RecordingActivityAttributes.ContentState
+    var now = Date()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Label(state.title, systemImage: "record.circle")
-                .font(.headline)
-                .lineLimit(1)
-            ElapsedText(startedAt: state.startedAt)
-                .font(.system(size: 28, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .minimumScaleFactor(0.6)
-            if let transit = state.transit {
-                TransitSection(transit: transit, compact: true)
+            if let guide = state.transitGuide(now: now) {
+                HStack(spacing: 4) {
+                    Label(state.title, systemImage: "record.circle")
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(1)
+                    SmallElapsedText(startedAt: state.startedAt)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(clock(guide.time))
+                        .font(.headline)
+                        .monospacedDigit()
+                    Text(guide.title)
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                if let detail = guide.shortDetail {
+                    Text(detail)
+                        .font(.footnote)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            } else {
+                Label(state.title, systemImage: "record.circle")
+                    .font(.headline)
+                    .lineLimit(1)
+                ElapsedText(startedAt: state.startedAt)
+                    .font(.system(size: 28, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.6)
             }
         }
         .padding(.horizontal, 4)

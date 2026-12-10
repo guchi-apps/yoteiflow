@@ -7,25 +7,34 @@ import WidgetKit
 struct RecordingLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RecordingActivityAttributes.self) { context in
-            RecordingActivityContent(state: context.state)
+            // 描いた時点の時刻を渡す。内容が同じでも描き直しのたびに値が変わり、案内が選び直される（#1964）
+            RecordingActivityContent(state: context.state, now: Date())
                 .activityBackgroundTint(Color.black.opacity(0.35))
                 .widgetURL(SharedConfig.deepLink(path: "/activity"))
         } dynamicIsland: { context in
-            DynamicIsland {
+            let now = Date()
+            let guide = context.state.transitGuide(now: now)
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(context.state.title, systemImage: "record.circle")
-                        .font(.headline)
-                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(context.state.title, systemImage: "record.circle")
+                            .font(.headline)
+                            .lineLimit(1)
+                        if guide != nil {
+                            SmallElapsedText(startedAt: context.state.startedAt)
+                        }
+                    }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     StopButton()
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    ElapsedText(startedAt: context.state.startedAt)
-                        .font(.system(size: 32, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                    if let transit = context.state.transit {
-                        TransitSection(transit: transit)
+                    if let guide {
+                        TransitGuideView(guide: guide, now: now)
+                    } else {
+                        ElapsedText(startedAt: context.state.startedAt)
+                            .font(.system(size: 32, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
                     }
                 }
             } compactLeading: {
@@ -48,13 +57,14 @@ struct RecordingLiveActivity: Widget {
 private struct RecordingActivityContent: View {
     @Environment(\.activityFamily) private var family
     let state: RecordingActivityAttributes.ContentState
+    let now: Date
 
     var body: some View {
         switch family {
         case .small:
-            RecordingWatchView(state: state)
+            RecordingWatchView(state: state, now: now)
         default:
-            RecordingLockScreenView(state: state)
+            RecordingLockScreenView(state: state, now: now)
         }
     }
 }

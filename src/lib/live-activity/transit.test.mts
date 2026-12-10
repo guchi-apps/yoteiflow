@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { buildLiveActivityPayload } from "@/lib/live-activity/payload";
-import { buildLiveActivityTransit, MAX_RIDES } from "@/lib/live-activity/transit";
+import {
+  buildLiveActivityTransit,
+  fitLiveActivityTransit,
+  MAX_RIDES,
+  MAX_TRANSIT_JSON_BYTES,
+} from "@/lib/live-activity/transit";
 
 const ROUTE = `草津(滋賀県) ⇒ 高槻
 2026年8月28日(金)
@@ -93,4 +98,40 @@ test("経路が無ければContentStateにtransitを含めない", () => {
     null,
   ) as { aps: { "content-state": object } };
   assert.equal("transit" in payload.aps["content-state"], false);
+});
+
+test("番線は発車側だけを載せ、着だけの行や長すぎる表記は載せない", () => {
+  const route = TRANSFER_ROUTE.replace("↓ ＪＲ琵琶湖線 姫路行", "↓ ＪＲ琵琶湖線 姫路行\n↓ 3・4番線発 → 2番線着").replace(
+    "↓ ＪＲ京都線 姫路行",
+    "↓ ＪＲ京都線 姫路行\n↓ 4・5番線着",
+  );
+  const transit = buildLiveActivityTransit(route, DEPART_AT, "Asia/Tokyo");
+  assert.ok(transit);
+  assert.deepEqual(
+    transit.rides.map((r) => r.platform),
+    ["3・4番線", undefined],
+  );
+  const long = buildLiveActivityTransit(route.replace("3・4番線発", "地下中央ホーム1番線発"), DEPART_AT, "Asia/Tokyo");
+  assert.equal(long?.rides[0].platform, undefined);
+});
+
+test("最大の区間数・最大の字数でも番線を載せたまま上限に収まる", () => {
+  const rides = Array.from({ length: MAX_RIDES }, () => ({
+    from: "駅".repeat(12),
+    to: "駅".repeat(12),
+    line: "線".repeat(16),
+    platform: "番".repeat(8),
+    dep: 1_796_940_000,
+    arr: 1_796_940_600,
+  }));
+  const fitted = fitLiveActivityTransit(rides);
+  assert.ok(fitted?.rides[0].platform);
+  assert.ok(Buffer.byteLength(JSON.stringify(fitted)) <= MAX_TRANSIT_JSON_BYTES);
+});
+
+test("上限を超えるときは番線を先に落とし、経路は残す", () => {
+  const ride = { from: "A", to: "B", platform: "x".repeat(400), dep: 1, arr: 2 };
+  const fitted = fitLiveActivityTransit(Array.from({ length: MAX_RIDES }, () => ride));
+  assert.equal(fitted?.rides.length, MAX_RIDES);
+  assert.equal(fitted?.rides[0].platform, undefined);
 });
