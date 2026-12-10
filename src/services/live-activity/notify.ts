@@ -27,19 +27,19 @@ import { getRunningActivity } from "@/services/activity/running";
  * 外部APIの往復は増えない。移動が無い・経路として読めないときは null（経路なしが確定・従来の表示）、
  * DBの読み取りに失敗したときは undefined（分からない）。分けるのは、端末が表示中の乗換案内を
  * 消してよいのが前者だけのため（issue #1933）。
+ *
+ * 移動IDは、項目名・開始時刻と一緒に読んだ記録中の1件から渡す。ここで記録中の行を読み直すと、
+ * その間の切り替えで新しい項目名に前の移動の経路が組み合わさる（issue #1968）。
  */
 export async function loadLiveActivityTransit(
   userId: string,
+  travelId: string | null | undefined,
 ): Promise<LiveActivityTransit | null | undefined> {
+  if (!travelId) return null;
   try {
-    const row = await db.runningActivity.findUnique({
-      where: { userId },
-      select: { travelId: true },
-    });
-    if (!row?.travelId) return null;
     const [travel, setting] = await Promise.all([
       db.travelPlan.findFirst({
-        where: { id: row.travelId, userId },
+        where: { id: travelId, userId },
         select: { routeDetail: true, note: true, departAt: true },
       }),
       db.uiSetting.findUnique({ where: { userId }, select: { timeZone: true } }),
@@ -74,7 +74,8 @@ export async function notifyLiveActivity(
     const tokenRows = await db.liveActivityToken.findMany({ where: { userId } });
     const plan = planLiveActivity(change, tokenRows.length > 0);
     const running = change.type === "stopped" ? null : change.running;
-    const transit = running && plan !== "end" ? await loadLiveActivityTransit(userId) : null;
+    const transit =
+      running && plan !== "end" ? await loadLiveActivityTransit(userId, running.travelId) : null;
     if (shouldHoldLiveActivityUpdate(change, plan, transit)) return;
     const payload = buildLiveActivityPayload(
       plan,
@@ -136,12 +137,12 @@ export async function refreshLiveActivityTransit(
   try {
     const tokenRows = await db.liveActivityToken.findMany({ where: { userId } });
     if (tokenRows.length === 0) return;
-    const transit = await loadLiveActivityTransit(userId);
+    const running = await getRunningActivity(userId);
+    if (!running) return;
+    const transit = await loadLiveActivityTransit(userId, running.travelId);
     if (!transit) return;
     const priority = transitBoundaryPriority(transit, since, until);
     if (priority === null) return;
-    const running = await getRunningActivity(userId);
-    if (!running) return;
 
     const payload = buildLiveActivityPayload("update", running, until, transit);
     await Promise.all(
@@ -182,7 +183,7 @@ export async function syncRegisteredLiveActivityToken(
     if (!isApnsConfigured()) return;
 
     const running = await getRunningActivity(userId);
-    const transit = running ? await loadLiveActivityTransit(userId) : null;
+    const transit = running ? await loadLiveActivityTransit(userId, running.travelId) : null;
     const plan = planTokenRegistration(
       running,
       shown,

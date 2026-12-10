@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response;
 
   const running = await getRunningActivity(auth.userId);
-  const transit = running ? await loadLiveActivityTransit(auth.userId) : null;
+  const transit = running ? await loadLiveActivityTransit(auth.userId, running.travelId) : null;
   return shortcutJson({
     ok: true,
     running: running
