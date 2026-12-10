@@ -92,7 +92,7 @@ export function ActivityTokenSection() {
           <DialogHeader>
             <DialogTitle>鍵を作り直しますか？</DialogTitle>
             <DialogDescription>
-              すべての端末の鍵がすぐに使えなくなります。お使いの端末は、アプリを開き直すと元どおり使えます。ログインしたままの端末は、アプリを開くと新しい鍵を受け取ります。
+              すべての端末の鍵がすぐに使えなくなります。ログインしたままの端末は、アプリを一度終了して開き直すと新しい鍵を受け取り、元どおり使えます。
             </DialogDescription>
           </DialogHeader>
 
