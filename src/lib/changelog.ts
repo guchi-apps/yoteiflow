@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.68.2",
+    date: "2026-12-12",
+    changes: [
+      "記録中のライブアクティビティに出る乗換案内が、記録を切り替えた直後に前の移動の経路を表示してしまうことがある不具合を修正しました。",
+    ],
+  },
+  {
     version: "4.68.1",
     date: "2026-12-11",
     changes: [
