@@ -9,6 +9,7 @@ import { beforeEach, test } from "node:test";
 const STUBS: Record<string, string> = {
   "@/lib/db": "export const db = globalThis.__stub.db;",
   "@/services/activity/settings": "export const getActivityCalendarId = async () => 'cal'; export const listActivityCalendarIds = async () => ['cal'];",
+  "@/services/morrow/activity-events": "export const notifyMorrowActivity = async () => {};",
   "@/services/activity/today-cache": "export const clearTodayEventsCache = () => {};",
   "@/services/calendar/activity-event-links":
     "export const linkRecordToTravel = async (userId, travelId, record) => { await globalThis.__stub.link(travelId, record); }; export const linkRecordToEvent = async (userId, planned, record) => { globalThis.__stub.eventLinks.push({ plannedEventId: planned.eventId, eventId: record.eventId }); };",
