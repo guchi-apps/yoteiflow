@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { getActivityCalendarId } from "@/services/activity/settings";
 import { linkRecordToEvent, linkRecordToTravel } from "@/services/calendar/activity-event-links";
 import { clearTodayEventsCache } from "@/services/activity/today-cache";
+import { notifyMorrowActivity } from "@/services/morrow/activity-events";
 import { createEvent } from "@/services/google-calendar/events";
 import { SETTING_ORDER } from "@/services/google-calendar/settings";
 import { resolveGoogleAccountForCalendar } from "@/services/calendar/write-context";
@@ -145,6 +146,12 @@ export async function startActivity(
       plannedEventId: null,
       plannedTitle: null,
     },
+  });
+
+  void notifyMorrowActivity(userId, {
+    type: "activity.started",
+    row: running,
+    occurredAt: running.startedAt,
   });
 
   return {
@@ -321,6 +328,12 @@ export async function stopRunningActivity(
     ).catch(logLinkError);
   }
 
+  void notifyMorrowActivity(userId, {
+    type: "activity.stopped",
+    row: running,
+    occurredAt: end,
+  });
+
   return { status: "saved", range: { start: start.toISOString(), end: end.toISOString() } };
 }
 
@@ -341,10 +354,25 @@ export async function discardRunningActivity(
 
     // 読んだ行（id）に限って消す。読んだあとに別の記録へ置き換わっていれば0件になる。
     const result = await db.runningActivity.deleteMany({ where: { id: current.id } });
+    if (result.count > 0) {
+      void notifyMorrowActivity(userId, {
+        type: "activity.stopped",
+        row: current,
+        occurredAt: new Date(),
+      });
+    }
     return result.count > 0;
   }
 
+  const before = await db.runningActivity.findUnique({ where: { userId } });
   const result = await db.runningActivity.deleteMany({ where: { userId } });
+  if (result.count > 0 && before) {
+    void notifyMorrowActivity(userId, {
+      type: "activity.stopped",
+      row: before,
+      occurredAt: new Date(),
+    });
+  }
   return result.count > 0;
 }
 
