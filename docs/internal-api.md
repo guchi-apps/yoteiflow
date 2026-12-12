@@ -412,6 +412,12 @@ AIDEが会話から活動記録を始める・止める・直すための入口�
 - 過去の記録の修正は保存先カレンダーの予定に限り（他は `403 not_activity_record`）、`expectedTitle` が現在の項目名と違えば `409 title_mismatch`。送らなかった時刻は秒まで今のまま。予定との紐づけの写しも合わせる
 - 取消（予定にせず捨てる）・過去の記録の手入力追加は持たない。過去の記録の削除は `DELETE /api/internal/events/[id]`
 
+## `GET /api/internal/work/pending`（未申請の勤務記録・issue #1973）
+
+Morrowが仕事を始めたときに出張・年休の申請漏れを確かめるための読み取り専用API。`DAYSPAN_INTERNAL_API_KEY`・`X-Target-Email` は他の読み取りと同じ。判定は `/api/work/alerts` と同じ `workTodos()`（事前申請が未、終了日を過ぎて事後登録が未）で、メモ・場所・タイトルは返さない。
+
+応答: `{timeZone, today, records: [{id, kind: "business_trip" | "annual_leave", startDate, endDate, todos: ("pre_apply" | "post_register")[], path}]}`（開始日順。`path` は開始日の月の勤務画面）。勤務記録DB未設定は `409`、Notionの取得失敗は `502`（`/api/work/alerts` のように0件へ丸めない）。
+
 ## `POST /api/internal/travels` / `GET`・`PATCH /api/internal/travels/[id]`
 
 AIDEが会話から航空便などの移動を登録し、登録結果を読み戻すための入口（issue #1432）。通常のGoogle予定（`POST /api/internal/events`）では移動（`TravelPlan`）にならないため、既存の `createTravel`（DB保存→Google書き出し）と `validateTravelInput` を通す。既存の通常予定・推定移動は変更も削除もしない（更新できるのは下の `PATCH` のメモだけで、削除の口は持たない）。

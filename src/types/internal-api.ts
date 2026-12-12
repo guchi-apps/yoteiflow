@@ -286,3 +286,27 @@ export type InternalUpdateActivityRecordRequest = {
   start?: string;
   end?: string;
 };
+
+// ── 未申請の勤務記録（`GET /api/internal/work/pending`・issue #1973） ─────
+
+/** 未了の手続き。`workTodos()` の値をそのまま外へ出す形にしたもの。 */
+export type InternalWorkTodo = "pre_apply" | "post_register";
+
+export type InternalPendingWorkRecord = {
+  /** Notionのページ ID */
+  id: string;
+  kind: "business_trip" | "annual_leave";
+  /** YYYY-MM-DD */
+  startDate: string;
+  /** YYYY-MM-DD（単日は startDate と同じ） */
+  endDate: string;
+  todos: InternalWorkTodo[];
+  /** YoteiFlowで開く画面のパス（開始日の月の勤務画面） */
+  path: string;
+};
+
+export type InternalPendingWorkResponse = {
+  timeZone: string;
+  today: string;
+  records: InternalPendingWorkRecord[];
+};
