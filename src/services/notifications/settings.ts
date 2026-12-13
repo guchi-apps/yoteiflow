@@ -22,6 +22,7 @@ export async function getNotificationSettings(userId: string): Promise<Notificat
     taskEnabled: row.taskEnabled,
     taskDigestTime: row.taskDigestTime,
     workApplyMailEnabled: row.workApplyMailEnabled,
+    activityGuessEnabled: row.activityEnabled,
   };
 }
 
@@ -49,12 +50,20 @@ export async function updateNotificationSettings(
     throw new NotificationSettingsError("時刻は HH:MM の形式で指定してください。");
   }
 
+  // 画面上の名前（activityGuessEnabled）と列の名前（activityEnabled・流用）が違うため、ここで写す。
+  const { activityGuessEnabled, ...rest } = patch;
+  const { activityGuessEnabled: defaultGuess, ...defaults } = DEFAULT_NOTIFICATION_SETTINGS;
+  const data = {
+    ...rest,
+    ...(activityGuessEnabled === undefined ? {} : { activityEnabled: activityGuessEnabled }),
+  };
+
   const row = await db.notificationSetting.upsert({
     where: { userId },
-    create: { userId, ...DEFAULT_NOTIFICATION_SETTINGS, ...patch },
+    create: { userId, ...defaults, activityEnabled: defaultGuess, ...data },
     // 設定が変われば知らせる時刻も変わる。作り直しは次のタイマーで走らせるため、
     // 下書きを作った印（plannedAt）を消しておく。
-    update: { ...patch, plannedAt: null },
+    update: { ...data, plannedAt: null },
   });
 
   return {
@@ -63,5 +72,6 @@ export async function updateNotificationSettings(
     taskEnabled: row.taskEnabled,
     taskDigestTime: row.taskDigestTime,
     workApplyMailEnabled: row.workApplyMailEnabled,
+    activityGuessEnabled: row.activityEnabled,
   };
 }

@@ -1,5 +1,6 @@
 import type { NotificationKind } from "@prisma/client";
 
+import { GUESS_NOTIFY_DELAY_MINUTES, planGuessNotifications } from "@/lib/activity-guess";
 import { allDayNotifyBase } from "@/lib/all-day-notify";
 import { createCalendarDateUtils } from "@/components/calendar/item-layout";
 import { localInputToIso } from "@/components/calendar/datetime-fields";
@@ -8,6 +9,8 @@ import { isUserIdAllowed } from "@/lib/access/user-access";
 import { db } from "@/lib/db";
 import { listEventNotificationSettings, toEventNotificationOverride } from "@/services/calendar/event-notification-settings";
 import { planTravelDrafts } from "@/services/notifications/plan-travels";
+import { toGuessEvents } from "@/services/activity/guess";
+import { listActivityCalendarIds } from "@/services/activity/settings";
 import { loadGoogleEvents } from "@/services/calendar/load";
 import { getNotionConnection } from "@/services/calendar/write-context";
 import { countDueTasks, countShopping } from "@/services/notifications/badge";
@@ -119,13 +122,14 @@ export async function planUserNotifications(userId: string, now: Date): Promise<
 
   // どちらも切っているなら、作ってある下書きを消して終わる。残すと、切ったあとも
   // 時刻が来たぶんが送られる。外部APIへは取りにいかない（送る先が無い）。
-  if (!settings.eventEnabled && !settings.taskEnabled) {
+  if (!settings.eventEnabled && !settings.taskEnabled && !settings.activityGuessEnabled) {
     const removed = await replacePendingJobs(userId, [], now, null);
     return { planned: 0, removed, degraded: false };
   }
 
   const [eventResult, taskResult] = await Promise.all([
-    settings.eventEnabled
+    // 今の活動の確認（issue #1983）も予定から推測するため、予定の通知を切っていても取りにいく。
+    settings.eventEnabled || settings.activityGuessEnabled
       ? loadGoogleEvents(userId, { timeMin: now.toISOString(), timeMax: windowEnd.toISOString() })
       : Promise.resolve(null),
     // タスクの通知を切っていても取りにいく。アイコンのバッジの件数はここでしか数えられず、
@@ -135,13 +139,17 @@ export async function planUserNotifications(userId: string, now: Date): Promise<
 
   const drafts: JobDraft[] = [];
 
-  if (eventResult) {
+  if (eventResult && settings.eventEnabled) {
     drafts.push(...planEvents(eventResult.items, settings, now, windowEnd, utils, timeZone));
   }
 
   // 移動は予定と同じ親スイッチ（eventEnabled）に従う。DaySpanのDBだけを読む（issue #1112）。
   if (settings.eventEnabled) {
     drafts.push(...(await planTravels(userId, settings, now, windowEnd, utils)));
+  }
+
+  if (settings.activityGuessEnabled && eventResult) {
+    drafts.push(...(await planActivityGuesses(userId, eventResult.items, now, windowEnd, utils)));
   }
 
   if (settings.taskEnabled && taskResult) {
@@ -285,6 +293,53 @@ async function planTravels(
   return planTravelDrafts(travels, overrides, settings.eventEnabled, now, windowEnd, utils);
 }
 
+/**
+ * 今の活動の確認（issue #1983）。到着予定の10分後に、続く予定が記録の項目に当たれば
+ * 「◯◯を記録しますか？」を作る。送るかどうかは送る直前に記録中の状態で見直す（dispatch.ts）。
+ * 活動記録の保存先・書き出した移動の予定は材料にしない（loadEventsOnly と同じ除外）。
+ */
+async function planActivityGuesses(
+  userId: string,
+  events: CalendarEventItem[],
+  now: Date,
+  windowEnd: Date,
+  utils: ReturnType<typeof createCalendarDateUtils>,
+): Promise<JobDraft[]> {
+  const presets = await db.activityPreset.findMany({ where: { userId }, select: { id: true, name: true } });
+  if (presets.length === 0) return [];
+
+  const arriveFrom = new Date(now.getTime() - GUESS_NOTIFY_DELAY_MINUTES * 60_000);
+  const [travelRows, activityCalendarIds] = await Promise.all([
+    db.travelPlan.findMany({
+      where: { userId, arriveAt: { gt: arriveFrom, lte: windowEnd } },
+      select: { id: true, origin: true, destination: true, departAt: true, arriveAt: true, googleEventId: true },
+    }),
+    listActivityCalendarIds(userId),
+  ]);
+  if (travelRows.length === 0) return [];
+
+  const exported = new Set(travelRows.map((row) => row.googleEventId).filter(Boolean));
+  const guessEvents = await toGuessEvents(
+    userId,
+    events.filter((item) => !exported.has(item.id) && !activityCalendarIds.includes(item.calendarId)),
+  );
+
+  return planGuessNotifications({
+    now,
+    windowEnd,
+    presets,
+    travels: travelRows.map((row) => ({
+      id: row.id,
+      origin: row.origin,
+      destination: row.destination,
+      departAt: row.departAt.toISOString(),
+      arriveAt: row.arriveAt.toISOString(),
+    })),
+    events: guessEvents,
+    formatTime: (iso) => utils.formatTime(iso),
+  }).map((draft) => ({ kind: "ACTIVITY" as const, ...draft, title: toDraftTitle(draft.title), url: "/activity" }));
+}
+
 /** 時刻のある期限は、その時刻に1件ずつ知らせる。 */
 function planTasks(
   tasks: TaskItem[],
@@ -384,7 +439,7 @@ async function replacePendingJobs(
   now: Date,
   badgeCount: number | null,
 ): Promise<number> {
-  const kinds: NotificationKind[] = ["EVENT", "TASK", "TASK_DIGEST"];
+  const kinds: NotificationKind[] = ["EVENT", "TASK", "TASK_DIGEST", "ACTIVITY"];
 
   const removal = await db.notificationJob.deleteMany({
     where: {
