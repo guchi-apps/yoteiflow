@@ -18,6 +18,10 @@ const STUBS: Record<string, string> = {
   "@/services/calendar/event-notification-settings":
     "export const listEventNotificationSettings = async () => []; export const toEventNotificationOverride = () => null;",
   "@/services/notifications/plan-travels": "export const planTravelDrafts = () => [];",
+  "@/lib/activity-guess":
+    "export const GUESS_NOTIFY_DELAY_MINUTES = 10; export const planGuessNotifications = () => [];",
+  "@/services/activity/guess": "export const toGuessEvents = async () => [];",
+  "@/services/activity/settings": "export const listActivityCalendarIds = async () => [];",
   "@/services/calendar/load":
     "export const loadGoogleEvents = async () => { await globalThis.__stub.fetchEvents(); return { items: [], errors: [] }; };",
   "@/services/calendar/write-context": "export const getNotionConnection = async () => null;",

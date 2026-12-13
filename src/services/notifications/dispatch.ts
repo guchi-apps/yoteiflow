@@ -1,3 +1,4 @@
+import { parseGuessDedupeKey, shouldSendGuessNotification } from "@/lib/activity-guess";
 import { db } from "@/lib/db";
 import { sendToUser } from "@/services/notifications/subscriptions";
 
@@ -50,6 +51,26 @@ export async function dispatchDueNotifications(now: Date = new Date()): Promise<
     if (job.scheduledAt < staleBefore) {
       result.skipped += 1;
       continue;
+    }
+
+    // 今の活動の確認（issue #1983）は、下書きを作った後に記録が変わっていれば送らない。
+    // 勧める項目をもう記録している・移動以外を記録している最中に「◯◯を記録しますか？」は邪魔になる。
+    if (job.kind === "ACTIVITY") {
+      const guess = parseGuessDedupeKey(job.dedupeKey);
+      const running = await db.runningActivity.findUnique({
+        where: { userId: job.userId },
+        select: { title: true, startedAt: true, travelId: true },
+      });
+      if (
+        !guess ||
+        !shouldSendGuessNotification(
+          running ? { ...running, startedAt: running.startedAt.toISOString() } : null,
+          guess.title,
+        )
+      ) {
+        result.skipped += 1;
+        continue;
+      }
     }
 
     await sendToUser(
