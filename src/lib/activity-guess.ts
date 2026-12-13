@@ -19,6 +19,13 @@ export const GUESS_NOTIFY_DELAY_MINUTES = 10;
 /** 到着がこれより前なら、予定の開始を根拠の時刻にする（早く着いて待っていた分まで記録しない）。 */
 const ARRIVAL_LEAD_MINUTES = 30;
 
+/**
+ * 到着予定から、通知の送信予定がいちばん遅くなるまでの長さ。到着の10分後の30分後までに始まる
+ * 予定を、開始の10分後に知らせる。下書きの作り直しは、この範囲の移動を読み直す必要がある。
+ */
+export const GUESS_NOTIFY_MAX_AFTER_ARRIVAL_MINUTES =
+  GUESS_NOTIFY_DELAY_MINUTES * 2 + ARRIVAL_LEAD_MINUTES;
+
 /** 項目名を予定名の一部として照合するときの最短の長さ。1文字だと無関係な予定にも当たる。 */
 const MIN_PARTIAL_MATCH_LENGTH = 2;
 
@@ -260,7 +267,8 @@ const DEDUPE_KEY_LIMIT = 191;
 
 /**
  * 到着予定の10分後に「◯◯を記録しますか？」を送る下書き。
- * その時刻を含む（または到着から30分以内に始まる）予定が記録の項目に当たる移動だけを対象にする。
+ * 到着予定の40分後までに始まり、到着予定の10分後より後に終わる予定が記録の項目に当たる移動だけを
+ * 対象にする。予定がそれより後に始まるなら開始の10分後（20分未満の予定は中間の時刻）に送る。
  */
 export function planGuessNotifications(input: {
   now: Date;
@@ -276,7 +284,7 @@ export function planGuessNotifications(input: {
     const arrive = new Date(travel.arriveAt).getTime();
     if (Number.isNaN(arrive)) continue;
     const at = arrive + GUESS_NOTIFY_DELAY_MINUTES * 60_000;
-    if (at <= input.now.getTime() || at > input.windowEnd.getTime()) continue;
+    if (at > input.windowEnd.getTime()) continue;
 
     const hit = input.events
       .map((event) => ({ event, preset: matchPresetForEvent(event, input.presets) }))
@@ -291,12 +299,17 @@ export function planGuessNotifications(input: {
       .sort((a, b) => new Date(b.event.start).getTime() - new Date(a.event.start).getTime())[0];
     if (!hit) continue;
 
+    // 予定が到着より後に始まるなら、その開始の10分後（勧める項目の時間になってから）。
+    // 短い予定は終わってから届かないよう、予定の中間の時刻より遅くしない。
+    const start = new Date(hit.event.start).getTime();
+    const end = new Date(hit.event.end).getTime();
+    const scheduledAt = Math.max(at, Math.min(start + GUESS_NOTIFY_DELAY_MINUTES * 60_000, (start + end) / 2));
+    // 到着の10分後を過ぎていても、送信予定が先なら残す。落とすと再計画で下書きが消える。
+    if (scheduledAt <= input.now.getTime()) continue;
+
     drafts.push({
       dedupeKey: buildGuessDedupeKey(travel.id, travel.arriveAt, hit.preset.name),
-      // 予定が到着より後に始まるなら、その開始の10分後（勧める項目の時間になってから）
-      scheduledAt: new Date(
-        Math.max(at, new Date(hit.event.start).getTime() + GUESS_NOTIFY_DELAY_MINUTES * 60_000),
-      ),
+      scheduledAt: new Date(scheduledAt),
       title: `「${hit.preset.name}」を記録しますか？`,
       body: `移動（${travelLabel(travel)}）の到着予定 ${input.formatTime(travel.arriveAt)} を過ぎ、予定「${hit.event.title}」の時間です。`,
     });
@@ -324,7 +337,7 @@ export function parseGuessDedupeKey(key: string): { travelId: string; title: str
 
 /**
  * 送る直前の見直し。カードと同じく「何も記録していない／記録中が移動」のときだけ送り、
- * 勧める項目をすでに記録していれば送らない（下書きは最大30分前に作られている）。
+ * 勧める項目をすでに記録していれば送らない（下書きは送る時刻より前に作られている）。
  */
 export function shouldSendGuessNotification(running: GuessRunning, title: string): boolean {
   if (!running) return true;
