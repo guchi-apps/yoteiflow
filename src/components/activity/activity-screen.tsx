@@ -491,8 +491,10 @@ export function ActivityScreen({
             設定画面へ項目を足しに行かせると、いま始めたい記録がその間ずっと止まる。
           */}
           <div className="flex items-end gap-2 @4xl/main:col-start-2">
-            {/* ラベル付きの入力欄は枠（fieldShell）が幅を持つため、伸ばすのは外側の箱にする。 */}
-            <div className="min-w-0 flex-1">
+            {/* ラベル付きの入力欄は枠（fieldShell）が幅を持つため、伸ばすのは外側の箱にする。
+                flat の下線はフォーカスするまで透明で、区切り線のある行に置かないこの欄は
+                入力できる場所に見えないため、下線を常に引く（issue #1982）。 */}
+            <div className="min-w-0 flex-1 border-b border-outline focus-within:border-primary">
               <Input
                 id="activity-title"
                 label="その他（1回だけ記録する）"
