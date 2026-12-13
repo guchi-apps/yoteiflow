@@ -247,6 +247,22 @@ export function NotificationSection({
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-1">
+              <Label htmlFor="activity-guess-enabled">今の活動の確認</Label>
+              <p className="type-body-small text-on-surface-variant">
+                移動の到着予定を過ぎ、予定表で記録の項目（仕事など）の時間になったら「◯◯を記録しますか？」と知らせます。すでに記録しているときは送りません。
+              </p>
+            </div>
+
+            <Switch
+              id="activity-guess-enabled"
+              checked={value.activityGuessEnabled ?? true}
+              disabled={busy}
+              onCheckedChange={(checked) => void send({ activityGuessEnabled: checked })}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-1">
               <Label htmlFor="work-apply-mail-enabled">事前申請の未完了をメールで知らせる</Label>
               <p className="type-body-small text-on-surface-variant">
                 出張・年休の事前申請が済んでいないとき、開始日の前日（土日祝・休みを挟むときはその手前の出勤日）の16時台に会社宛てへメールを1通送ります（{timeZone}）。

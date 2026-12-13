@@ -14,6 +14,11 @@ export type NotificationSettings = {
   taskDigestTime: string;
   /** 出張・年休の事前申請が未完了のとき、前営業日の16時に会社宛てメールで知らせるか（issue #1552）。 */
   workApplyMailEnabled: boolean;
+  /**
+   * 移動の到着予定を過ぎ、予定表で別の活動の時間になったら「◯◯を記録しますか？」と知らせるか
+   * （issue #1983）。列は旧・記録開始通知の activityEnabled（#999で読み書きを止めていた）を流用する。
+   */
+  activityGuessEnabled: boolean;
 };
 
 /**
@@ -30,6 +35,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   taskEnabled: true,
   taskDigestTime: "08:00",
   workApplyMailEnabled: false,
+  activityGuessEnabled: true,
 };
 
 /**

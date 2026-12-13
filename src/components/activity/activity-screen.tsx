@@ -12,6 +12,7 @@ import {
   invalidStartEdit,
   savedRangeLabel,
 } from "@/components/activity/activity-time";
+import { ActivityGuessCard, useActivityGuess } from "@/components/activity/activity-guess-card";
 import { RunningLinkField } from "@/components/activity/running-link";
 import { formatElapsed } from "@/components/calendar/activity-format";
 import { DateTimeInput } from "@/components/calendar/date-time-input";
@@ -99,6 +100,9 @@ export function ActivityScreen({
 
   const nowIso = useNowIso();
 
+  // 予定・移動から推測した「今の活動」（issue #1983）。記録が変わるたびに取り直す。
+  const activityGuess = useActivityGuess(runningKey(running), offline);
+
   // 常駐シェル（ナビの印・記録中バー）へ、この画面で起きた開始・停止を伝える（issue #1395）。
   const shellRunning = useShellRunning();
   const setShellRunning = useSetShellRunning();
@@ -164,6 +168,26 @@ export function ActivityScreen({
     // 指定は1回ぶん。開いたままにすると、次に押した項目まで気付かないうちに
     // 過去の時刻から始まる。
     setStartAtOpen(false);
+    startTransition(() => router.refresh());
+  };
+
+  /** 推測を受けて、根拠の時刻から記録を始める・切り替える（issue #1983）。 */
+  const acceptGuess = async () => {
+    const guess = activityGuess.guess;
+    if (!guess) return;
+    const result = await submit(
+      {
+        kind: "start",
+        presetId: guess.presetId,
+        title: guess.title,
+        at: guess.startAt,
+        travelId: guess.travelId ?? undefined,
+      },
+      "記録を開始できませんでした。",
+    );
+    if (!result) return;
+
+    if (result.status === "done") setRunning(result.running ?? null);
     startTransition(() => router.refresh());
   };
 
@@ -363,7 +387,17 @@ export function ActivityScreen({
           右の行の間が空かないよう最後の行を 1fr にしてそこで余りを受ける。
         */}
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4 @4xl/main:grid @4xl/main:max-w-6xl @4xl/main:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] @4xl/main:grid-rows-[auto_auto_1fr] @4xl/main:items-start @4xl/main:gap-6 @4xl/main:p-6">
-          <div className="@4xl/main:sticky @4xl/main:top-0 @4xl/main:row-span-3">
+          <div className="flex flex-col gap-4 @4xl/main:sticky @4xl/main:top-0 @4xl/main:row-span-3">
+            {activityGuess.guess && (
+              <ActivityGuessCard
+                guess={activityGuess.guess}
+                preset={presets.find((item) => item.id === activityGuess.guess?.presetId) ?? null}
+                timeZone={timeZone}
+                disabled={disabled}
+                onAccept={acceptGuess}
+                onDismiss={() => activityGuess.guess && activityGuess.dismiss(activityGuess.guess.key)}
+              />
+            )}
             {running ? (
               <RunningCard
                 running={running}
@@ -491,8 +525,10 @@ export function ActivityScreen({
             設定画面へ項目を足しに行かせると、いま始めたい記録がその間ずっと止まる。
           */}
           <div className="flex items-end gap-2 @4xl/main:col-start-2">
-            {/* ラベル付きの入力欄は枠（fieldShell）が幅を持つため、伸ばすのは外側の箱にする。 */}
-            <div className="min-w-0 flex-1">
+            {/* ラベル付きの入力欄は枠（fieldShell）が幅を持つため、伸ばすのは外側の箱にする。
+                flat の下線はフォーカスするまで透明で、区切り線のある行に置かないこの欄は
+                入力できる場所に見えないため、下線を常に引く（issue #1982）。 */}
+            <div className="min-w-0 flex-1 border-b border-outline focus-within:border-primary">
               <Input
                 id="activity-title"
                 label="その他（1回だけ記録する）"
