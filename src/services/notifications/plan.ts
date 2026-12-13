@@ -1,6 +1,6 @@
 import type { NotificationKind } from "@prisma/client";
 
-import { GUESS_NOTIFY_DELAY_MINUTES, planGuessNotifications } from "@/lib/activity-guess";
+import { GUESS_NOTIFY_MAX_AFTER_ARRIVAL_MINUTES, planGuessNotifications } from "@/lib/activity-guess";
 import { allDayNotifyBase } from "@/lib/all-day-notify";
 import { createCalendarDateUtils } from "@/components/calendar/item-layout";
 import { localInputToIso } from "@/components/calendar/datetime-fields";
@@ -308,7 +308,7 @@ async function planActivityGuesses(
   const presets = await db.activityPreset.findMany({ where: { userId }, select: { id: true, name: true } });
   if (presets.length === 0) return [];
 
-  const arriveFrom = new Date(now.getTime() - GUESS_NOTIFY_DELAY_MINUTES * 60_000);
+  const arriveFrom = new Date(now.getTime() - GUESS_NOTIFY_MAX_AFTER_ARRIVAL_MINUTES * 60_000);
   const [travelRows, activityCalendarIds] = await Promise.all([
     db.travelPlan.findMany({
       where: { userId, arriveAt: { gt: arriveFrom, lte: windowEnd } },

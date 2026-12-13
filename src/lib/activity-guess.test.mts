@@ -145,6 +145,33 @@ describe("通知", () => {
     assert.deepEqual(parseGuessDedupeKey(drafts[0].dedupeKey), { travelId: "t1", title: "仕事" });
   });
 
+  const later = { ...work, start: "2026-12-14T09:10:00Z" };
+  const plan = (now: string, events: GuessInput["events"]) =>
+    planGuessNotifications({
+      now: new Date(now),
+      windowEnd: new Date("2026-12-15T07:00:00Z"),
+      presets,
+      travels: [travel],
+      events,
+      formatTime,
+    });
+
+  it("到着の10分後を過ぎても、後から始まる予定の通知は再計画で残る", () => {
+    const [before] = plan("2026-12-14T07:00:00Z", [later]);
+    const [after] = plan("2026-12-14T09:00:00Z", [later]);
+    assert.equal(after.scheduledAt.toISOString(), "2026-12-14T09:20:00.000Z");
+    assert.equal(after.dedupeKey, before.dedupeKey);
+  });
+
+  it("送信予定を過ぎた移動は作らない", () => {
+    assert.equal(plan("2026-12-14T09:20:00Z", [later]).length, 0);
+  });
+
+  it("短い予定は、終わる前に送る", () => {
+    const [draft] = plan("2026-12-14T07:00:00Z", [{ ...later, end: "2026-12-14T09:16:00Z" }]);
+    assert.equal(draft.scheduledAt.toISOString(), "2026-12-14T09:13:00.000Z");
+  });
+
   it("続く予定が項目に当たらなければ作らない", () => {
     const drafts = planGuessNotifications({
       now: new Date("2026-12-14T07:00:00Z"),
