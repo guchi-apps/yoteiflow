@@ -4,6 +4,7 @@ import { Check, ChevronDown, Link2, Play, Square, Unlink } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+import { DepartureTrainCard } from "@/components/activity/departure-train-card";
 import { useRunningLink } from "@/components/activity/use-running-link";
 import { useSetShellRunning } from "@/components/nav/main-shell";
 import { stopRunningActivityNow } from "@/components/nav/stop-running-activity";
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { submitActivityOp } from "@/lib/activity-queue/flush";
 import { cn } from "@/lib/utils";
+import type { PlaceItem } from "@/services/notion/places";
 import type { ActivityPresetItem, RunningActivityItem } from "@/types/activity";
 import type { ActivityLinkItem, TravelItem } from "@/types/calendar";
 
@@ -46,12 +48,17 @@ export function TravelActivitySection({
   timeZone,
   readOnly,
   onChanged,
+  places,
+  onApplied,
 }: {
   travel: TravelItem;
   timeZone: string;
   readOnly: boolean;
   /** 記録の予定や紐づけが変わったとき。変わった期間を取り直してもらう。 */
   onChanged: (touched: TouchedRange[] | null) => void;
+  places?: PlaceItem[];
+  /** 電車の提案で移動を差し替えたあと（issue #1990）。表示中の移動が古くなるので閉じて取り直してもらう。 */
+  onApplied?: (touched: TouchedRange[] | null) => void;
 }) {
   const router = useRouter();
   const setShellRunning = useSetShellRunning();
@@ -260,6 +267,15 @@ export function TravelActivitySection({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+      )}
+
+      {runningHere && !readOnly && (
+        <DepartureTrainCard
+          runningKey={`${running.title}:${running.startedAt}`}
+          travelId={travel.id}
+          places={places}
+          onApplied={onApplied}
+        />
       )}
 
       {runningLink.error && <p className="text-xs text-destructive">{runningLink.error}</p>}

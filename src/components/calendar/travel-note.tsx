@@ -135,10 +135,13 @@ export function ResearchSheet({
   places,
   travel,
   noteText,
+  originalIso,
   onClose,
 }: {
   stop: YahooRouteStop;
   startIso: string;
+  /** 「元の出発」に出す時刻。検索する時刻（`stop.departTime`）と違うときだけ渡す（issue #1990）。 */
+  originalIso?: string;
   timeZone: string;
   destination: string;
   places: PlaceItem[];
@@ -151,11 +154,15 @@ export function ResearchSheet({
   const [date, setDate] = useState(() => addDays(zonedDateKey(startIso, timeZone), stop.dayOffset));
   const [time, setTime] = useState(stop.departTime ?? "");
   // 欄を直しても元の出発日時が分かるよう、開いた時点の値を別に持つ（発車時刻が読めない駅では出さない）
-  const [originalDeparture] = useState(() =>
-    stop.departTime
+  const [originalDeparture] = useState(() => {
+    if (originalIso) {
+      const [originalDate, originalTime] = isoToLocalInput(originalIso, timeZone).split("T");
+      return formatPickerLabel({ date: originalDate, time: originalTime });
+    }
+    return stop.departTime
       ? formatPickerLabel({ date: addDays(zonedDateKey(startIso, timeZone), stop.dayOffset), time: stop.departTime })
-      : "",
-  );
+      : "";
+  });
   // 日時の選択画面。開いた時点の値を持つ（時刻が空の駅では、いまの時刻から選び始める）
   const [picking, setPicking] = useState<{ date: string; time: string } | null>(null);
 
