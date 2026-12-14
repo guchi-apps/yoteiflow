@@ -5,6 +5,7 @@ import { buildLiveActivityPayload } from "@/lib/live-activity/payload";
 import {
   buildLiveActivityTransit,
   fitLiveActivityTransit,
+  joinLiveActivityTransit,
   MAX_RIDES,
   MAX_TRANSIT_JSON_BYTES,
 } from "@/lib/live-activity/transit";
@@ -134,4 +135,41 @@ test("上限を超えるときは番線を先に落とし、経路は残す", ()
   const fitted = fitLiveActivityTransit(Array.from({ length: MAX_RIDES }, () => ride));
   assert.equal(fitted?.rides.length, MAX_RIDES);
   assert.equal(fitted?.rides[0].platform, undefined);
+});
+
+const ride = (from: string, to: string, dep: number, arr: number) => ({ from, to, dep, arr });
+
+test("続きの移動の区間をつなぎ、前の移動は到着時刻より後の区間を落とす", () => {
+  const joined = joinLiveActivityTransit(
+    [
+      {
+        transit: { rides: [ride("甲", "乙", 100, 200), ride("乙", "丙", 210, 300)] },
+        arriveAt: new Date(200_000),
+      },
+      { transit: { rides: [ride("乙", "丁", 230, 400)] }, arriveAt: new Date(400_000) },
+    ],
+    0,
+  );
+  assert.deepEqual(
+    joined?.rides.map((r) => r.to),
+    ["乙", "丁"],
+  );
+});
+
+test("8件を超えるときは到着済みの区間から落とす", () => {
+  const rides = (start: number, count: number) =>
+    Array.from({ length: count }, (_, i) => ride("甲", "乙", start + i * 10, start + i * 10 + 5));
+  const joined = joinLiveActivityTransit(
+    [
+      { transit: { rides: rides(0, 6) }, arriveAt: new Date(60_000) },
+      { transit: { rides: rides(100, 4) }, arriveAt: new Date(200_000) },
+    ],
+    30,
+  );
+  assert.equal(joined?.rides.length, MAX_RIDES);
+  assert.equal(joined?.rides[0].dep, 20);
+});
+
+test("経路がどれにも無ければ null", () => {
+  assert.equal(joinLiveActivityTransit([{ transit: null, arriveAt: new Date(0) }], 0), null);
 });

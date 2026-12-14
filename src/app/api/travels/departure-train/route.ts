@@ -1,8 +1,6 @@
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
 import { requireUserId } from "@/lib/auth-user";
-import { getRunningActivity } from "@/services/activity/running";
-import { notifyLiveActivity } from "@/services/live-activity/notify";
 import { applyDepartureSuggestion, getDepartureTrain } from "@/services/travel/departure-train";
 import { TravelVersionChangedError } from "@/services/travel/plans";
 
@@ -34,13 +32,6 @@ export async function POST(request: Request) {
     const result = await applyDepartureSuggestion(userId, { travelId: body.travelId, trainId: body.trainId });
     if (!result) return changed();
 
-    // 記録中の移動の経路が変わるので、ロック画面の乗換案内も送り直す（ベストエフォート）
-    after(async () => {
-      const running = await getRunningActivity(userId);
-      if (running?.travelId === result.travel.id) {
-        await notifyLiveActivity(userId, { type: "updated", running });
-      }
-    });
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof TravelVersionChangedError) return changed();
