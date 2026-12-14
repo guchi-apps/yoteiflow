@@ -46,10 +46,13 @@ export function DateTimePickerField({
   autoOpen = false,
   initialPanel = "calendar",
   timeOnly = false,
+  timeFirst = false,
   onClose,
 }: {
   /** 時刻ホイールだけで完結させる。「決定」で確定してモーダルを閉じる（カレンダー面へ戻らない）。 */
   timeOnly?: boolean;
+  /** 時刻ホイールを開いた状態で始め、日付の行も添える（`TimeFirstPickerDialog`・issue #1991）。 */
+  timeFirst?: boolean;
   /** モーダルが閉じたとき（決定・キャンセルのどちらでも）に呼ぶ。 */
   onClose?: () => void;
 
@@ -70,6 +73,10 @@ export function DateTimePickerField({
 }) {
   const [open, setOpen] = useState(autoOpen);
   const parsed = parsePickerValue(value);
+  const close = () => {
+    setOpen(false);
+    onClose?.();
+  };
 
   return (
     <>
@@ -95,7 +102,19 @@ export function DateTimePickerField({
           </>
         )}
       </button>
-      {open && (
+      {open && timeFirst && (
+        <TimeFirstPickerDialog
+          title={`${label}の日時`}
+          initialDate={parsed.date || localToday()}
+          initialTime={parsed.time ?? defaultTime}
+          onCancel={close}
+          onDone={(date, time) => {
+            onChange(joinPickerValue({ date, time }, { allowNoTime, defaultTime }));
+            close();
+          }}
+        />
+      )}
+      {open && !timeFirst && (
         <PickerDialog
           title={label}
           initial={parsed}
@@ -104,19 +123,21 @@ export function DateTimePickerField({
           dateOnly={dateOnly}
           initialPanel={initialPanel}
           timeOnly={timeOnly}
-          onCancel={() => {
-            setOpen(false);
-            onClose?.();
-          }}
+          onCancel={close}
           onDone={(next) => {
-            setOpen(false);
             onChange(dateOnly ? next.date : joinPickerValue(next, { allowNoTime, defaultTime }));
-            onClose?.();
+            close();
           }}
         />
       )}
     </>
   );
+}
+
+/** 端末の今日（`YYYY-MM-DD`）。 */
+function localToday(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
 }
 
 function PickerDialog({
@@ -142,10 +163,7 @@ function PickerDialog({
 }) {
   // 未入力のときだけ端末の今日から始める。設定タイムゾーンの今日を持つ呼び出し側は、
   // 欄を空にしない（日付を入れてから開く）ため、ここは保険。
-  const [today] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-  });
+  const [today] = useState(localToday);
   const [date, setDate] = useState(initial.date || today);
   // 時刻なしを許さない欄は、時刻なしの値で開いても既定時刻を入れておく。
   const [time, setTime] = useState<string | null>(

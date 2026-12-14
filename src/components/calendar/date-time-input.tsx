@@ -19,9 +19,11 @@ export function DateTimeInput({
   autoOpen,
   initialPanel,
   timeOnly,
+  timeFirst,
   onClose,
 }: {
   timeOnly?: boolean;
+  timeFirst?: boolean;
   onClose?: () => void;
   autoOpen?: boolean;
   initialPanel?: "calendar" | "time";
@@ -50,6 +52,7 @@ export function DateTimeInput({
       autoOpen={autoOpen}
       initialPanel={initialPanel}
       timeOnly={timeOnly}
+      timeFirst={timeFirst}
       onClose={onClose}
     />
   );

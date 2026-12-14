@@ -671,8 +671,7 @@ function RunningCard({
               value={endInput}
               onChange={onEndInputChange}
               autoOpen
-              initialPanel="time"
-              timeOnly
+              timeFirst
             />
             {/* 保存される時間帯と長さを先に出す。指定するのは終わりの時刻だけで、
                 結果として記録が何時間になるのかは、開始と見比べないと分からない。 */}
