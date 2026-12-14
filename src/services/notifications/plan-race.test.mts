@@ -19,7 +19,7 @@ const STUBS: Record<string, string> = {
     "export const listEventNotificationSettings = async () => []; export const toEventNotificationOverride = () => null;",
   "@/services/notifications/plan-travels": "export const planTravelDrafts = () => [];",
   "@/lib/activity-guess":
-    "export const GUESS_NOTIFY_DELAY_MINUTES = 10; export const planGuessNotifications = () => [];",
+    "export const GUESS_NOTIFY_MAX_AFTER_ARRIVAL_MINUTES = 50; export const planGuessNotifications = () => [];",
   "@/services/activity/guess": "export const toGuessEvents = async () => [];",
   "@/services/activity/settings": "export const listActivityCalendarIds = async () => [];",
   "@/services/calendar/load":

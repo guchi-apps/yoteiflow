@@ -249,7 +249,7 @@ export function NotificationSection({
             <div className="flex flex-col gap-1">
               <Label htmlFor="activity-guess-enabled">今の活動の確認</Label>
               <p className="type-body-small text-on-surface-variant">
-                移動の到着予定を過ぎ、予定表で記録の項目（仕事など）の時間になったら「◯◯を記録しますか？」と知らせます。すでに記録しているときは送りません。
+                移動の到着予定を過ぎ、予定表で記録の項目（仕事など）の時間になったら「◯◯を記録しますか？」と知らせます。何も記録していないか、移動を記録しているときに送ります（勧める項目を記録中なら送りません）。
               </p>
             </div>
 
