@@ -5,6 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { readErrorMessage } from "@/components/calendar/response-error";
 import type { RunningLink, RunningLinkTarget } from "@/types/activity";
 
+/** 紐づけ先を保存したときに window へ流すイベント。紐づけ先を元にした表示が取り直す（issue #1990）。 */
+export const RUNNING_LINK_CHANGED = "yoteiflow:running-link-changed";
+
 /**
  * 記録中の1件の紐づけ先を読み書きする（issue #1839）。
  * `startedAt` が null（記録していない）・`disabled`（オフライン）の間は何も読まない。
@@ -49,6 +52,7 @@ export function useRunningLink(startedAt: string | null, disabled: boolean) {
         }
         const { link } = (await response.json()) as { link: RunningLink | null };
         setState({ startedAt: expectedStartedAt, link });
+        window.dispatchEvent(new Event(RUNNING_LINK_CHANGED));
         return true;
       } catch {
         setError("通信できませんでした。");

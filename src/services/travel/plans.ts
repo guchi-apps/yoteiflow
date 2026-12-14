@@ -17,6 +17,7 @@ import {
   replanNotifications,
 } from "@/services/calendar/event-notification-settings";
 import { dropLinksForTravel, syncLinksForTravel } from "@/services/task-links/links";
+import { refreshLiveActivityForTravel } from "@/services/live-activity/notify";
 import type { TravelLinkInput } from "./link-input";
 import { exportTravelToGoogle, removeTravelFromGoogle, type TravelExportResult } from "./google-sync";
 import { resolveTravelCalendarId } from "./settings";
@@ -342,6 +343,8 @@ export async function createContinuedTravel(
     return { replay: false as const, created, cut };
   });
   const { created, cut } = outcome;
+  // 記録中の移動の続きなら、ライブアクティビティの乗換案内を送り直す（issue #1999）
+  void refreshLiveActivityForTravel(userId, [original.id]);
 
   for (const plan of [created, cut]) {
     await syncLinksForTravel(userId, plan.id, plan).catch((error: unknown) => {
@@ -404,6 +407,9 @@ export async function updateTravel(
   } else {
     updated = await db.travelPlan.update({ where: { id: existing.id }, data: toWriteData(input) });
   }
+
+  // 記録中の移動なら、ライブアクティビティの乗換案内を送り直す（issue #1999）
+  void refreshLiveActivityForTravel(userId, [updated.id]);
 
   // 出発時刻が変わったら通知の下書きを作り直させる（issue #1112。次の作り直しまで古い時刻で送られない）。
   if (existing.departAt.getTime() !== updated.departAt.getTime()) await replanNotifications(userId);
@@ -492,6 +498,7 @@ export async function deleteTravel(userId: string, travelId: string): Promise<bo
     where: { userId, previousTravelId: existing.id },
     data: { previousTravelId: null },
   });
+  void refreshLiveActivityForTravel(userId, [existing.id, existing.previousTravelId]);
 
   return true;
 }

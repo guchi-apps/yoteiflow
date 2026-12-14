@@ -13,6 +13,7 @@ import {
   savedRangeLabel,
 } from "@/components/activity/activity-time";
 import { ActivityGuessCard, useActivityGuess } from "@/components/activity/activity-guess-card";
+import { DepartureTrainCard } from "@/components/activity/departure-train-card";
 import { RunningLinkField } from "@/components/activity/running-link";
 import { formatElapsed } from "@/components/calendar/activity-format";
 import { DateTimeInput } from "@/components/calendar/date-time-input";
@@ -398,6 +399,7 @@ export function ActivityScreen({
                 onDismiss={() => activityGuess.guess && activityGuess.dismiss(activityGuess.guess.key)}
               />
             )}
+            {running && <DepartureTrainCard runningKey={runningKey(running)} />}
             {running ? (
               <RunningCard
                 running={running}
@@ -671,8 +673,7 @@ function RunningCard({
               value={endInput}
               onChange={onEndInputChange}
               autoOpen
-              initialPanel="time"
-              timeOnly
+              timeFirst
             />
             {/* 保存される時間帯と長さを先に出す。指定するのは終わりの時刻だけで、
                 結果として記録が何時間になるのかは、開始と見比べないと分からない。 */}
