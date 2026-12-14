@@ -283,6 +283,8 @@ export function TravelDetailDialog({
             timeZone={timeZone}
             readOnly={readOnly}
             onChanged={(touched) => onActivityChanged?.(touched)}
+            places={places}
+            onApplied={(touched) => onLinked?.(touched)}
           />
 
           {noteText && (

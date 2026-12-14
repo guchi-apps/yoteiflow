@@ -13,6 +13,7 @@ import {
   savedRangeLabel,
 } from "@/components/activity/activity-time";
 import { ActivityGuessCard, useActivityGuess } from "@/components/activity/activity-guess-card";
+import { DepartureTrainCard } from "@/components/activity/departure-train-card";
 import { RunningLinkField } from "@/components/activity/running-link";
 import { formatElapsed } from "@/components/calendar/activity-format";
 import { DateTimeInput } from "@/components/calendar/date-time-input";
@@ -398,6 +399,7 @@ export function ActivityScreen({
                 onDismiss={() => activityGuess.guess && activityGuess.dismiss(activityGuess.guess.key)}
               />
             )}
+            {running && <DepartureTrainCard runningKey={runningKey(running)} />}
             {running ? (
               <RunningCard
                 running={running}
