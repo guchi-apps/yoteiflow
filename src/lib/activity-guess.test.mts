@@ -167,6 +167,11 @@ describe("通知", () => {
     assert.equal(plan("2026-12-14T09:20:00Z", [later]).length, 0);
   });
 
+  it("到着の10分後より前でも、到着より後に始まる予定は開始の10分後に送る", () => {
+    const [draft] = plan("2026-12-14T07:00:00Z", [{ ...work, start: "2026-12-14T08:50:00Z" }]);
+    assert.equal(draft.scheduledAt.toISOString(), "2026-12-14T09:00:00.000Z");
+  });
+
   it("短い予定は、終わる前に送る", () => {
     const [draft] = plan("2026-12-14T07:00:00Z", [{ ...later, end: "2026-12-14T09:16:00Z" }]);
     assert.equal(draft.scheduledAt.toISOString(), "2026-12-14T09:13:00.000Z");
