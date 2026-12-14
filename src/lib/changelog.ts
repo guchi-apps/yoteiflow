@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.70.1",
+    date: "2026-12-14",
+    changes: [
+      "「今の活動を記録しますか？」の通知が、通知の準備をやり直したときに消えてしまうことがある不具合を直しました。",
+    ],
+  },
+  {
     version: "4.70.0",
     date: "2026-12-13",
     changes: [
