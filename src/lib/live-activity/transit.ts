@@ -56,6 +56,27 @@ export function fitLiveActivityTransit(rides: LiveActivityRide[]): LiveActivityT
   return fits(trimmed) ? trimmed : null;
 }
 
+/**
+ * 再検索の続きとして分かれた移動（元の移動 → 続き…・issue #1642）の乗る区間を、1本につなぐ（issue #1999）。
+ *
+ * 続きがある移動は、到着時刻（再検索駅に着く時刻）より後の区間を落とす。切り詰めで経路の詳細が
+ * 読めず、旧データのメモの全区間へ戻ったときに、続きの経路と重ならないようにするため。
+ * 8件を超えるときは、到着済みの区間から落とす。
+ */
+export function joinLiveActivityTransit(
+  parts: { transit: LiveActivityTransit | null; arriveAt: Date }[],
+  nowSeconds: number,
+): LiveActivityTransit | null {
+  const rides = parts.flatMap((part, index) => {
+    const own = part.transit?.rides ?? [];
+    if (index === parts.length - 1) return own;
+    const cut = part.arriveAt.getTime() / 1000;
+    return own.filter((ride) => ride.arr <= cut);
+  });
+  while (rides.length > MAX_RIDES && rides[0].arr <= nowSeconds) rides.shift();
+  return rides.length === 0 ? null : fitLiveActivityTransit(rides.slice(0, MAX_RIDES));
+}
+
 function offsetMinutes(timeZone: string, at: Date): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,

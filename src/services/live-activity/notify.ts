@@ -15,12 +15,13 @@ import {
   type LiveActivityChange,
   type LiveActivityShown,
 } from "@/lib/live-activity/payload";
-import { buildLiveActivityTransit } from "@/lib/live-activity/transit";
+import { buildLiveActivityTransit, joinLiveActivityTransit } from "@/lib/live-activity/transit";
 import { db } from "@/lib/db";
 import { getRunningActivity } from "@/services/activity/running";
 
 /**
  * 記録に紐づく移動の経路を、ライブアクティビティへ載せる形にする（issue #1923）。
+ * 再検索の続きとして登録した移動があれば、その経路も続けて載せる（issue #1999）。
  *
  * start・update・トークン登録時の同期・アプリの突き合わせ（`/api/shortcuts/activity/running`）の全てがここを通す。呼び出し元ごとに組み立てると、
  * 開始時刻の修正などの update で経路が落ちて表示が消えるため。移動の本体はDaySpanのDBにあり、
@@ -37,24 +38,46 @@ export async function loadLiveActivityTransit(
 ): Promise<LiveActivityTransit | null | undefined> {
   if (!travelId) return null;
   try {
-    const [travel, setting] = await Promise.all([
-      db.travelPlan.findFirst({
-        where: { id: travelId, userId },
-        select: { routeDetail: true, note: true, departAt: true },
-      }),
+    const [chain, setting] = await Promise.all([
+      loadTravelChain(userId, travelId),
       db.uiSetting.findUnique({ where: { userId }, select: { timeZone: true } }),
     ]);
-    if (!travel) return null;
-    // 旧データは経路の全文がメモに入っている（`routeDetail` が無いとき）
-    return buildLiveActivityTransit(
-      travel.routeDetail ?? travel.note,
-      travel.departAt,
-      setting?.timeZone ?? "Asia/Tokyo",
+    const timeZone = setting?.timeZone ?? "Asia/Tokyo";
+    return joinLiveActivityTransit(
+      chain.map((travel) => ({
+        // 旧データは経路の全文がメモに入っている（`routeDetail` が無いとき）
+        transit: buildLiveActivityTransit(travel.routeDetail ?? travel.note, travel.departAt, timeZone),
+        arriveAt: travel.arriveAt,
+      })),
+      Math.floor(Date.now() / 1000),
     );
   } catch (error) {
     console.error("[dayspan] live activity transit failed:", error);
     return undefined;
   }
+}
+
+/** 再検索の続きをたどる上限。 */
+const MAX_TRAVEL_CHAIN = 4;
+
+/**
+ * 記録中の移動と、その続きの移動を順に返す（移動が無ければ空）。同じ移動から2回続きを登録したときは、
+ * 後に作った方をたどる。
+ */
+async function loadTravelChain(userId: string, travelId: string) {
+  const select = { id: true, routeDetail: true, note: true, departAt: true, arriveAt: true } as const;
+  let travel = await db.travelPlan.findFirst({ where: { id: travelId, userId }, select });
+  const chain: NonNullable<typeof travel>[] = [];
+  while (travel && !chain.some((item) => item.id === travel!.id)) {
+    chain.push(travel);
+    if (chain.length >= MAX_TRAVEL_CHAIN) break;
+    travel = await db.travelPlan.findFirst({
+      where: { userId, previousTravelId: travel.id },
+      orderBy: { createdAt: "desc" },
+      select,
+    });
+  }
+  return chain;
 }
 
 /**
@@ -122,6 +145,62 @@ export async function notifyLiveActivity(
   }
 }
 
+/** 表示中のアクティビティ（登録済みの activity push token）へ `update` を送る。 */
+async function sendLiveActivityUpdate(
+  tokenRows: { id: string; token: string; environment: string }[],
+  payload: object,
+  priority?: 10 | 5,
+): Promise<void> {
+  await Promise.all(
+    tokenRows
+      .filter((row) => isApnsEnvironment(row.environment))
+      .map(async (row) => {
+        const result = await sendLiveActivity(
+          { token: row.token, environment: row.environment as ApnsEnvironment },
+          payload,
+          priority === undefined ? undefined : { priority },
+        );
+        if (result.status === "gone") {
+          await db.liveActivityToken.deleteMany({ where: { id: row.id } }).catch(() => null);
+        } else if (result.status === "failed") {
+          console.error("[dayspan] live activity push failed:", result.reason);
+        }
+      }),
+  );
+}
+
+/**
+ * 移動を書き換えた・消した・続きを登録したあと、記録中の移動に関係すれば乗換案内を送り直す（issue #1999）。
+ *
+ * `changedTravelIds` は変わった移動と、続きだったときはその前の移動。更新先があるものだけを相手にする
+ * （`refreshLiveActivityTransit` と同じ理由で、push-to-start には倒さない）。経路を読めなかった回は
+ * 表示中の内容を残す。ベストエフォート（例外を投げない）。
+ */
+export async function refreshLiveActivityForTravel(
+  userId: string,
+  changedTravelIds: (string | null)[],
+): Promise<void> {
+  try {
+    if (!isApnsConfigured()) return;
+    const tokenRows = await db.liveActivityToken.findMany({ where: { userId } });
+    if (tokenRows.length === 0) return;
+    const running = await getRunningActivity(userId);
+    if (!running?.travelId) return;
+    if (!changedTravelIds.includes(running.travelId)) {
+      const chain = await loadTravelChain(userId, running.travelId);
+      if (!chain.some((travel) => changedTravelIds.includes(travel.id))) return;
+    }
+    const transit = await loadLiveActivityTransit(userId, running.travelId);
+    if (transit === undefined) return;
+    await sendLiveActivityUpdate(
+      tokenRows,
+      buildLiveActivityPayload("update", running, Math.floor(Date.now() / 1000), transit),
+    );
+  } catch (error) {
+    console.error("[dayspan] live activity travel refresh failed:", error);
+  }
+}
+
 /**
  * `(since, until]` に発車・到着があれば、表示中のアクティビティを描き直させる（issue #1964）。
  *
@@ -144,22 +223,10 @@ export async function refreshLiveActivityTransit(
     const priority = transitBoundaryPriority(transit, since, until);
     if (priority === null) return;
 
-    const payload = buildLiveActivityPayload("update", running, until, transit);
-    await Promise.all(
-      tokenRows
-        .filter((row) => isApnsEnvironment(row.environment))
-        .map(async (row) => {
-          const result = await sendLiveActivity(
-            { token: row.token, environment: row.environment as ApnsEnvironment },
-            payload,
-            { priority },
-          );
-          if (result.status === "gone") {
-            await db.liveActivityToken.deleteMany({ where: { id: row.id } }).catch(() => null);
-          } else if (result.status === "failed") {
-            console.error("[dayspan] live activity push failed:", result.reason);
-          }
-        }),
+    await sendLiveActivityUpdate(
+      tokenRows,
+      buildLiveActivityPayload("update", running, until, transit),
+      priority,
     );
   } catch (error) {
     console.error("[dayspan] live activity transit refresh failed:", error);

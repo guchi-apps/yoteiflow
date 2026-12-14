@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { sameNotificationOverride } from "@/lib/event-notification";
+import { syncNativeLiveActivity } from "@/lib/native-live-activity";
 import { candidateFormTimes, deriveOtherSide, type TimeBasis } from "@/lib/share-import/candidate-times";
 import type { ShareRouteCandidate, SharedImport } from "@/lib/share-import/types";
 import { googleMapsDirectionsLink } from "@/lib/google-maps-directions-link";
@@ -910,6 +911,8 @@ export function TravelForm({
       // Yahoo!で検索して待っていた下書きは、保存したら用済み（あとの共有を古い下書きへ反映させない・issue #1330）
       clearTransitSession();
       clearTransitInNativeApp();
+      // 記録中の移動なら、アプリのライブアクティビティの経路も合わせる（プッシュが届かないときの保険・issue #1999）
+      syncNativeLiveActivity();
 
       // 通知設定は移動の保存後に送る（予定と同じベストエフォート。移動は保存できているため、
       // 失敗してもここでは止めない）。新規作成は往路（先頭）だけが対象で、復路は詳細から設定する。
