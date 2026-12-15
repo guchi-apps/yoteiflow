@@ -3,13 +3,35 @@ import { NextResponse } from "next/server";
 import { requireUserId } from "@/lib/auth-user";
 import { attachBringItemsForEvent } from "@/services/task-links/bring-items";
 import {
+  attachTravelNotificationSettings,
+  listEventNotificationSettings,
+} from "@/services/calendar/event-notification-settings";
+import {
   deleteTravel,
   getTravel,
+  toTravelItem,
   TravelLinkChangedError,
   updateTravel,
   validateTravelInput,
   type TravelWriteInput,
 } from "@/services/travel/plans";
+
+/** 移動を1件返す。記録の画面から表示画面を開くために使う（issue #2004）。DaySpanのDBだけを読む。 */
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ travelId: string }> },
+) {
+  const userId = await requireUserId();
+  if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  const { travelId } = await params;
+  const plan = await getTravel(userId, travelId);
+  if (!plan) return NextResponse.json({ error: "not_found" }, { status: 404 });
+
+  const settings = await listEventNotificationSettings(userId);
+  const [travel] = attachTravelNotificationSettings([toTravelItem(plan)], settings);
+  return NextResponse.json({ travel });
+}
 
 /** 移動を書き換える。Google側へ書き出してある予定も同じ内容へ揃える（docs/spec.md §29）。 */
 export async function PATCH(
