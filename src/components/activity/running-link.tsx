@@ -1,16 +1,18 @@
 "use client";
 
-import { Link2 } from "lucide-react";
+import { ChevronRight, Link2 } from "lucide-react";
 import { useState } from "react";
 
 import { isoToLocalInput } from "@/components/calendar/datetime-fields";
 import { EventPickerDialog } from "@/components/calendar/event-picker-dialog";
+import { TravelDetailDialog } from "@/components/calendar/travel-detail-dialog";
 import { QuickEventSheet, toQuickEventDraft } from "@/components/calendar/quick-event-sheet";
 import { readErrorMessage } from "@/components/calendar/response-error";
 import { OFFLINE_WRITE_MESSAGE } from "@/components/offline/offline-notice";
 import { Button } from "@/components/ui/button";
 import type { RunningActivityItem, RunningLink } from "@/types/activity";
 import type { WritableCalendar } from "@/types/calendar";
+import type { TravelItem } from "@/types/calendar";
 
 import { useRunningLink } from "./use-running-link";
 
@@ -39,6 +41,27 @@ export function RunningLinkField({
     calendars: WritableCalendar[];
   } | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
+  // 紐づけた移動の表示画面（issue #2004）。開くたびに1件取り直す。
+  const [viewingTravel, setViewingTravel] = useState<TravelItem | null>(null);
+  const [openingTravel, setOpeningTravel] = useState(false);
+
+  const openTravel = async (travelId: string) => {
+    setOpeningTravel(true);
+    setCreateError(null);
+    try {
+      const response = await fetch(`/api/travels/${encodeURIComponent(travelId)}`);
+      if (!response.ok) {
+        setCreateError(await readErrorMessage(response, "移動を取得できませんでした。"));
+        return;
+      }
+      const { travel } = (await response.json()) as { travel: TravelItem };
+      setViewingTravel(travel);
+    } catch {
+      setCreateError("通信できませんでした。");
+    } finally {
+      setOpeningTravel(false);
+    }
+  };
 
   const openCreate = async () => {
     setPicking(false);
@@ -80,14 +103,26 @@ export function RunningLinkField({
             <Link2 className="size-3.5" aria-hidden />
             紐づける{link.kind === "travel" ? "移動" : "予定"}
           </div>
-          <div className="flex flex-col rounded-md border border-outline-variant bg-surface-container-lowest px-2.5 py-1.5 text-on-surface">
-            <span className="truncate">{link.title || "（無題の予定）"}</span>
-            {link.kind === "travel" && (
-              <span className="type-body-small text-on-surface-variant">
-                {span(link, timeZone)}
+          {link.kind === "travel" ? (
+            <button
+              type="button"
+              disabled={offline || openingTravel}
+              onClick={() => void openTravel(link.travelId)}
+              className="flex items-center gap-2 rounded-md border border-outline-variant bg-surface-container-lowest px-2.5 py-1.5 text-left text-on-surface disabled:opacity-60"
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate">{link.title || "（無題の予定）"}</span>
+                <span className="type-body-small text-on-surface-variant">
+                  {span(link, timeZone)}
+                </span>
               </span>
-            )}
-          </div>
+              <ChevronRight className="size-4 shrink-0 opacity-70" aria-hidden />
+            </button>
+          ) : (
+            <div className="flex flex-col rounded-md border border-outline-variant bg-surface-container-lowest px-2.5 py-1.5 text-on-surface">
+              <span className="truncate">{link.title || "（無題の予定）"}</span>
+            </div>
+          )}
           <div className="flex justify-between gap-2">
             <Button variant="ghost" size="sm" disabled={disabled} onClick={() => setPicking(true)}>
               付け替える…
@@ -109,6 +144,19 @@ export function RunningLinkField({
         <p className="type-body-small text-destructive" role="alert">
           {message}
         </p>
+      )}
+
+      {viewingTravel && (
+        <TravelDetailDialog
+          travel={viewingTravel}
+          timeZone={timeZone}
+          readOnly={offline}
+          viewOnly
+          onClose={() => setViewingTravel(null)}
+          onEdit={() => setViewingTravel(null)}
+          onDeleted={() => setViewingTravel(null)}
+          weekStartsOn={weekStartsOn}
+        />
       )}
 
       {picking && (

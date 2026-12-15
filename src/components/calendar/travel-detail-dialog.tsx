@@ -57,6 +57,7 @@ export function TravelDetailDialog({
   travel,
   timeZone,
   readOnly = false,
+  viewOnly = false,
   onClose,
   onEdit,
   onDeleted,
@@ -79,6 +80,8 @@ export function TravelDetailDialog({
   timeZone: string;
   /** 閲覧のみにする。オフライン中に使う（docs/spec.md §21）。 */
   readOnly?: boolean;
+  /** 書き込み系の操作（編集・削除・紐づけ・再検索など）を出さない。記録の画面から開くとき（issue #2004）。 */
+  viewOnly?: boolean;
   onClose: () => void;
   onEdit: () => void;
   onDeleted: (touched: TouchedRange[] | null) => void;
@@ -119,6 +122,8 @@ export function TravelDetailDialog({
   const [linking, setLinking] = useState(false);
   // 通勤経路の登録（issue #1701）。登録済みなら null（issue #1809）。
   const commute = useWorkCommute(travel, timeZone);
+  // 書き込み系を止める条件（オフラインか閲覧のみ）。メール欄・地図リンクはオフラインだけで決める。
+  const locked = readOnly || viewOnly;
 
   const close = () => {
     setOpen(false);
@@ -207,6 +212,8 @@ export function TravelDetailDialog({
           />
         )}
 
+        {!viewOnly && (
+          <>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -228,6 +235,8 @@ export function TravelDetailDialog({
         >
           <Pencil className="size-4" />
         </Button>
+          </>
+        )}
 
         <DialogHeader>
           <DialogTitle className="pr-22">{travel.title}</DialogTitle>
@@ -281,7 +290,7 @@ export function TravelDetailDialog({
           <TravelActivitySection
             travel={travel}
             timeZone={timeZone}
-            readOnly={readOnly}
+            readOnly={locked}
             onChanged={(touched) => onActivityChanged?.(touched)}
             places={places}
             onApplied={(touched) => onLinked?.(touched)}
@@ -295,7 +304,7 @@ export function TravelDetailDialog({
                 timeZone={timeZone}
                 destination={travel.destination}
                 places={places}
-                readOnly={readOnly}
+                readOnly={locked}
                 travel={travel}
               />
             </CollapsibleNote>
@@ -311,7 +320,7 @@ export function TravelDetailDialog({
               timeZone={timeZone}
               destination={travel.destination}
               places={places}
-              readOnly={readOnly}
+              readOnly={locked}
               travel={travel}
             />
           )}
@@ -323,7 +332,7 @@ export function TravelDetailDialog({
                 timeZone={timeZone}
                 destination={travel.destination}
                 places={places}
-                readOnly={readOnly}
+                readOnly={locked}
                 travel={travel}
               />
             </CollapsibleNote>
@@ -391,9 +400,11 @@ export function TravelDetailDialog({
             <div className="flex items-center gap-3 rounded-md border border-dashed border-outline-variant py-2 pr-2 pl-3">
               <Link2 className="size-4 shrink-0 text-on-surface-variant" />
               <span className="min-w-0 flex-1 text-on-surface-variant">予定とは紐づいていません</span>
-              <Button variant="outline" size="sm" disabled={readOnly} onClick={startLinkEvent}>
-                予定と紐づける
-              </Button>
+              {!viewOnly && (
+                <Button variant="outline" size="sm" disabled={readOnly} onClick={startLinkEvent}>
+                  予定と紐づける
+                </Button>
+              )}
             </div>
           )}
 
@@ -434,6 +445,8 @@ export function TravelDetailDialog({
             </div>
           )}
 
+          {!viewOnly && (
+            <>
           {/* 操作は既定で閉じたアコーディオンの中にカードで置く（予定の表示画面と同じ・issue #1573）。 */}
           <Accordion
             title="移動の操作"
@@ -472,6 +485,8 @@ export function TravelDetailDialog({
             )}
             {commute?.type === "done" && <p className="type-body-small text-on-surface-variant">{commute.text}</p>}
           </Accordion>
+            </>
+          )}
 
           {readOnly && <p className="text-xs text-on-surface-variant">{OFFLINE_WRITE_MESSAGE}</p>}
         </div>
