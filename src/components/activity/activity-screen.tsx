@@ -652,8 +652,7 @@ function RunningCard({
               value={startInput}
               onChange={onStartInputChange}
               autoOpen
-              initialPanel="time"
-              timeOnly
+              timeFirst
               onClose={onCloseEditStart}
             />
             {startError && (
