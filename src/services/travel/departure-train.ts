@@ -61,6 +61,7 @@ async function loadSuggestion(userId: string, timeZone: string): Promise<Loaded 
     trains,
     fallbackWalk: await readWalkMinutes(userId, generated?.kind ?? null, pair),
     timeZone,
+    now: Date.now(),
   });
   return suggestion ? { running: current, travel, trains, suggestion } : null;
 }
@@ -99,6 +100,7 @@ function toDto({ running, travel, suggestion }: Loaded): DepartureTrainDto {
     travel: toTravelItem(travel),
     status: suggestion.status,
     leftAt: running.startedAt,
+    expiresAt: iso(suggestion.expiresAt),
     readyAt: iso(suggestion.ready),
     walkMinutes: suggestion.walkMinutes,
     originStation: stations.origin ?? travel.origin,

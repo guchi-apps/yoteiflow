@@ -8,6 +8,8 @@ export type DepartureTrainDto = {
   status: "late" | "early";
   /** 移動の記録を始めた時刻 */
   leftAt: string;
+  /** この時刻以降はカードを出さない */
+  expiresAt: string;
   /** 駅に着く見込み */
   readyAt: string;
   walkMinutes: number;
