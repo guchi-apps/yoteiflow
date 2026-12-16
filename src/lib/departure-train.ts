@@ -21,6 +21,10 @@ const MAX_GAP_MINUTES = 180;
 const EARLY_THRESHOLD_MINUTES = 5;
 /** 移動に含まれる徒歩として扱う上限。これを超える差は徒歩とみなさない。 */
 const MAX_WALK_MINUTES = 90;
+/** 発車前に家を出て、計算上の遅れがこれ以内なら、予定の電車に乗れたものとみなす。 */
+const CAUGHT_LATE_MINUTES = 5;
+/** 間に合わず候補も無い提案を、駅に着く見込みからこの分だけ出し続ける。 */
+const NO_CANDIDATE_GRACE_MINUTES = 15;
 
 export type DepartureRunning = { title: string; startedAt: string; travelId: string | null };
 
@@ -134,10 +138,12 @@ export type DepartureSuggestion = {
   walkMinutes: number;
   /** 登録済みの電車の代わり。無ければ null（late のときだけ起こる） */
   candidate: DepartureCandidate | null;
+  /** この時刻以降は提案しない（乗車後に出し続けないため・issue #2010） */
+  expiresAt: number;
 };
 
 /**
- * 代わりの電車の提案。間に合っていて早すぎもしなければ null。
+ * 代わりの電車の提案。間に合っていて早すぎもしないとき、提案の期限（`expiresAt`）を過ぎたときは null。
  *
  * `fallbackWalk` は移動に徒歩が含まれていないときに使う自宅（出発地）から駅までの分（勤務先別・共通設定）。
  */
@@ -147,8 +153,9 @@ export function suggestDepartureTrain(input: {
   trains: WorkTrainItem[];
   fallbackWalk: number;
   timeZone: string;
+  now: number;
 }): DepartureSuggestion | null {
-  const { running, travel, trains, timeZone } = input;
+  const { running, travel, trains, timeZone, now } = input;
   const planned = readTrainTimes(travel, trains, timeZone);
   if (!planned) return null;
 
@@ -170,12 +177,19 @@ export function suggestDepartureTrain(input: {
   const base = { planned, ready, walkMinutes };
   if (ready > planned.depart) {
     const next = catchable.find((item) => item.depart <= planned.depart + MAX_GAP_MINUTES * MINUTE) ?? null;
-    return { ...base, status: "late", candidate: next };
+    // 発車前に出て遅れがわずかなら乗れた可能性が高い。発車後に出た人は確実に乗れていない
+    const caught = leave < planned.depart && ready - planned.depart <= CAUGHT_LATE_MINUTES * MINUTE;
+    const expiresAt = caught
+      ? planned.depart
+      : (next?.depart ?? ready + NO_CANDIDATE_GRACE_MINUTES * MINUTE);
+    return now < expiresAt ? { ...base, status: "late", candidate: next, expiresAt } : null;
   }
   const plannedLeave = planned.depart - walkMinutes * MINUTE;
   if (leave > plannedLeave - EARLY_THRESHOLD_MINUTES * MINUTE) return null;
   const earlier = catchable.find((item) => item.depart < planned.depart) ?? null;
-  return earlier ? { ...base, status: "early", candidate: earlier } : null;
+  return earlier && now < earlier.depart
+    ? { ...base, status: "early", candidate: earlier, expiresAt: earlier.depart }
+    : null;
 }
 
 /** 代わりの電車へ差し替えたあとの移動の値。移動に含まれていた徒歩は前後に残す。 */
