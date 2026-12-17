@@ -62,6 +62,9 @@ export function DepartureTrainCard({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
+  // シートを開いている間・送信中は、期限や取り直しでカードごと外さない（開いたまま外すと操作不能になりうる）
+  const [held, setHeld] = useState<DepartureTrainDto | null>(null);
+  const [expiredAt, setExpiredAt] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
   const reload = useCallback(() => setVersion((value) => value + 1), []);
@@ -95,8 +98,19 @@ export function DepartureTrainCard({
     };
   }, [reload]);
 
-  const suggestion = data?.runningKey === runningKey ? data.suggestion : null;
-  if (offline || !data || !suggestion) return null;
+  const fetched = data?.runningKey === runningKey ? data.suggestion : null;
+  const expiresAt = fetched?.expiresAt ?? null;
+  useEffect(() => {
+    if (!expiresAt) return;
+    const timer = setTimeout(
+      () => setExpiredAt(expiresAt),
+      Math.max(0, new Date(expiresAt).getTime() - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [expiresAt]);
+
+  const suggestion = held ?? (fetched && fetched.expiresAt !== expiredAt ? fetched : null);
+  if (!data || !suggestion || (offline && !held)) return null;
   if (travelId && suggestion.travel.id !== travelId) return null;
   if (dismissed.includes(suggestion.key)) return null;
 
@@ -117,6 +131,7 @@ export function DepartureTrainCard({
   const apply = async () => {
     if (!candidate) return;
     setBusy(true);
+    setHeld(suggestion);
     setMessage(null);
     try {
       const response = await fetch("/api/travels/departure-train", {
@@ -143,6 +158,7 @@ export function DepartureTrainCard({
       setMessage("通信できませんでした。");
     } finally {
       setBusy(false);
+      setHeld(null);
     }
   };
 
@@ -197,7 +213,10 @@ export function DepartureTrainCard({
         variant={candidate ? "outline" : "default"}
         className="h-11"
         disabled={busy}
-        onClick={() => setSearching(true)}
+        onClick={() => {
+          setHeld(suggestion);
+          setSearching(true);
+        }}
       >
         Yahoo!で調べ直す
       </Button>
@@ -221,7 +240,10 @@ export function DepartureTrainCard({
           places={places}
           travel={suggestion.travel}
           noteText={suggestion.travel.routeDetail ?? suggestion.travel.note ?? ""}
-          onClose={() => setSearching(false)}
+          onClose={() => {
+            setSearching(false);
+            setHeld(null);
+          }}
         />
       )}
     </div>

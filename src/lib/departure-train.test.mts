@@ -35,7 +35,15 @@ const travel: DepartureTravel = {
 const running = (time: string, travelId: string | null = "t1") => ({ title: "移動", startedAt: at(time), travelId });
 
 const suggest = (time: string, extra: Partial<Parameters<typeof suggestDepartureTrain>[0]> = {}) =>
-  suggestDepartureTrain({ running: running(time), travel, trains, fallbackWalk: 10, timeZone: TZ, ...extra });
+  suggestDepartureTrain({
+    running: running(time),
+    travel,
+    trains,
+    fallbackWalk: 10,
+    timeZone: TZ,
+    now: ms(time),
+    ...extra,
+  });
 
 test("間に合わないときは次に乗れる登録電車を返す", () => {
   const result = suggest("07:06");
@@ -53,6 +61,7 @@ test("予定どおり（秒のずれを含む）なら何も出さない", () =>
       trains,
       fallbackWalk: 10,
       timeZone: TZ,
+      now: ms("07:02"),
     }),
     null,
   );
@@ -90,6 +99,7 @@ test("経路の詳細があれば発車を読み、移動に含まれる徒歩�
     trains,
     fallbackWalk: 30,
     timeZone: TZ,
+    now: ms("07:06"),
   });
   assert.equal(result?.walkMinutes, 8);
   assert.equal(result?.candidate?.train.id, "c");
@@ -122,4 +132,42 @@ test("紐づいていない移動の記録は、出発が開始にいちばん�
   assert.equal(pickDepartureTravel(running("07:06", null), [later, car, travel])?.id, "t1");
   assert.equal(pickDepartureTravel({ title: "仕事", startedAt: at("07:06"), travelId: null }, [travel]), null);
   assert.equal(pickDepartureTravel(running("07:06", "t3"), [car]), null);
+});
+
+test("発車前に出て遅れがわずかなら、予定の電車の発車時刻まで出す（issue #2010）", () => {
+  // 6:27に出て徒歩20分、6:46発。6:52発の候補があっても、乗車後の6:56には出さない
+  const boarded = { ...travel, departAt: at("06:46"), arriveAt: at("07:20") };
+  const input = { travel: boarded, trains: [train("p", 406), train("n", 412)], fallbackWalk: 20 };
+  const run = (now: string) => suggest("06:27", { ...input, now: ms(now) });
+  assert.equal(run("06:45")?.expiresAt, ms("06:46"));
+  assert.equal(run("06:45")?.candidate?.train.id, "n");
+  assert.equal(run("06:46"), null);
+  assert.equal(run("06:56"), null);
+});
+
+test("遅れ5分までは発車時刻まで、6分からは候補の発車時刻まで出す", () => {
+  assert.equal(suggest("07:07")?.expiresAt, ms("07:12"));
+  assert.equal(suggest("07:08")?.expiresAt, ms("07:24"));
+  assert.notEqual(suggest("07:08", { now: ms("07:23") }), null);
+  assert.equal(suggest("07:08", { now: ms("07:24") }), null);
+});
+
+test("発車後に家を出たときは、遅れがわずかでも候補の発車時刻まで出す", () => {
+  const result = suggest("07:15", { fallbackWalk: 0 });
+  assert.equal(result?.status, "late");
+  assert.equal(result?.candidate?.train.id, "c");
+  assert.equal(result?.expiresAt, ms("07:24"));
+  assert.equal(suggest("07:12", { fallbackWalk: 3 })?.expiresAt, ms("07:24"));
+});
+
+test("候補の無い提案は、駅に着く見込みの15分後まで出す", () => {
+  const input = { trains: [trains[1]] };
+  assert.equal(suggest("07:20", input)?.expiresAt, ms("07:45"));
+  assert.notEqual(suggest("07:20", { ...input, now: ms("07:44") }), null);
+  assert.equal(suggest("07:20", { ...input, now: ms("07:45") }), null);
+});
+
+test("前の電車の提案は、その電車の発車時刻まで出す", () => {
+  assert.equal(suggest("06:46")?.expiresAt, ms("07:00"));
+  assert.equal(suggest("06:46", { now: ms("07:00") }), null);
 });
