@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.72.1",
+    date: "2026-12-17",
+    changes: [
+      "電車に乗ったあとでも「間に合いません」という電車の変更提案が出てしまう問題を直しました。",
+    ],
+  },
+  {
     version: "4.72.0",
     date: "2026-12-15",
     changes: [
