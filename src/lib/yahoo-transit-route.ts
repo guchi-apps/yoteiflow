@@ -11,7 +11,7 @@ import { ensureStationSuffix } from "@/lib/station-name";
  * 受け取る文字列の形（アプリの共有 ▸ コピー）:
  *
  * ```
- * 草津(滋賀県) ⇒ 高槻
+ * 若葉(架空県) ⇒ 青葉
  * 2026年8月28日(金)
  * 20:58 ⇒ 21:46
  * ------------------------------
@@ -21,14 +21,14 @@ import { ensureStationSuffix } from "@/lib/station-name";
  * 距離 43.8 km
  * ------------------------------
  *
- * ■草津(滋賀県)
+ * ■若葉(架空県)
  * ↓ 20:58〜21:21
- * ↓ ＪＲ琵琶湖線 姫路行
+ * ↓ ＪＲ湖岸線 港町行
  * ↓ 4・5番線着
- * ▼[乗換不要] 京都
+ * ▼[乗換不要] 白樺
  * ↓ 21:24〜21:46
- * ↓ ＪＲ京都線 姫路行
- * ■高槻
+ * ↓ ＪＲ丘陵線 港町行
+ * ■青葉
  *
  * [Yahoo!乗換案内]
  * ↓ アプリのダウンロードはこちらから
@@ -70,7 +70,7 @@ export type YahooTransitRoute = {
   walkAtStart: boolean;
   walkAtEnd: boolean;
   /**
-   * 始点・終点の隣の区間が鉄道か（issue #1639）。出発地・目的地欄に「高槻」ではなく「高槻駅」と入れるための判定で、
+   * 始点・終点の隣の区間が鉄道か（issue #1639）。出発地・目的地欄に「青葉」ではなく「青葉駅」と入れるための判定で、
    * 区間の路線名から鉄道だと言える（バス・飛行機・船・徒歩の語を含まない）ときだけ true。
    */
   railAtStart: boolean;
@@ -141,7 +141,7 @@ const RAIL_LEG = /線|新幹線|電鉄|鉄道|地下鉄|メトロ|ライン|特�
 function readEdgeRails(lines: string[]): { railAtStart: boolean; railAtEnd: boolean } {
   const marks = lines.flatMap((line, index) => (line.startsWith("■") || line.startsWith("▼") ? [index] : []));
   if (marks.length < 2) return { railAtStart: false, railAtEnd: false };
-  // 区間の行（`↓ ＪＲ京都線 姫路行`）のうち、時刻・番線の行を除いたものが路線名。
+  // 区間の行（`↓ ＪＲ丘陵線 港町行`）のうち、時刻・番線の行を除いたものが路線名。
   const isRail = (from: number, to: number) => {
     const legs = lines
       .slice(from + 1, to)
@@ -225,7 +225,7 @@ function readTransfers(text: string): number | null {
 /**
  * 乗降駅・乗換駅。`■` が始点と終点、`▼` が乗換駅。
  *
- * `▼[乗換不要] 京都` のように角括弧の注記が付くため、先頭の記号ごと落とす。
+ * `▼[乗換不要] 白樺` のように角括弧の注記が付くため、先頭の記号ごと落とす。
  */
 function readStations(lines: string[]): string[] {
   return lines
@@ -279,7 +279,7 @@ export function yahooSearchedDateKey(route: YahooTransitRoute): string | null {
  * 出発地・目的地欄へそのまま入れるための駅名。
  *
  * `readStations()` が返す駅名には、同名駅を区別する `(都道府県)` の注記が付くことがある
- * （例: `草津(滋賀県)`）。メモ（`noteText`）にはこの注記ごと残したいが、出発地・目的地欄に
+ * （例: `若葉(架空県)`）。メモ（`noteText`）にはこの注記ごと残したいが、出発地・目的地欄に
  * 入れると `splitNameAndAddress()`（`place-text.ts`）が丸括弧の中の都道府県名を住所の一部と
  * 誤認し、次にYahoo!乗換案内を開くときの地点解決が崩れる。欄に入れる用途だけ、末尾の注記を落とす。
  */
@@ -288,8 +288,8 @@ export function yahooStationName(station: string): string {
 }
 
 /**
- * 出発地・目的地欄へ入れる駅名に「駅」を補う（issue #1639）。Yahoo!は「高槻」のように「駅」を付けずに返し、
- * そのまま欄へ入れると詳細画面のGoogleマップ検索で高槻市が当たる。鉄道の駅と分かるとき（`rail`）だけ補い、
+ * 出発地・目的地欄へ入れる駅名に「駅」を補う（issue #1639）。Yahoo!は「青葉」のように「駅」を付けずに返し、
+ * そのまま欄へ入れると詳細画面のGoogleマップ検索で青葉市が当たる。鉄道の駅と分かるとき（`rail`）だけ補い、
  * すでに駅・空港・港・停留所・前などで終わる名前、バス停・空港・徒歩の起終点は触らない。
  */
 export function yahooPlaceName(station: string, rail: boolean): string {

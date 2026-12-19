@@ -29,7 +29,7 @@ enum TransitProgress: Equatable {
     struct Guide: Equatable {
         /// 次に起きること（発車・乗換駅への到着・目的駅への到着）の時刻
         var time: Date
-        /// 「高槻市 発」「南茨木で乗換」「大日 着」
+        /// 「青葉市 発」「南柳原で乗換」「桜台 着」
         var title: String
         /// 次に乗る電車の路線・番線
         var detail: String? = nil

@@ -56,14 +56,14 @@ describe("shiftAmountLabel", () => {
 describe("yahooTransitLink", () => {
   it("到着時刻を指定して検索URLを組む", () => {
     const url = yahooTransitLink({
-      origin: { name: "渋谷", query: "渋谷", coordinates: null },
-      destination: { name: "梅田", query: "梅田", coordinates: null },
+      origin: { name: "南町", query: "南町", coordinates: null },
+      destination: { name: "楓町", query: "楓町", coordinates: null },
       departAt: "2026-10-10T09:30",
       arriveAt: "2026-10-10T10:05",
       basis: "arrive",
     });
     const params = new URL(url).searchParams;
-    assert.equal(params.get("from"), "渋谷");
+    assert.equal(params.get("from"), "南町");
     assert.equal(params.get("hh"), "10");
     assert.equal(params.get("m1"), "0");
     assert.equal(params.get("m2"), "5");

@@ -200,8 +200,8 @@ extension RecordingActivityAttributes.ContentState {
             title: "移動",
             startedAtEpoch: now - 31 * 60,
             transit: .init(rides: [
-                .init(from: "草津", to: "京都", line: nil, dep: now - 20 * 60, arr: now + 8 * 60),
-                .init(from: "京都", to: "高槻", line: nil, dep: now + 15 * 60, arr: now + 37 * 60),
+                .init(from: "若葉", to: "白樺", line: nil, dep: now - 20 * 60, arr: now + 8 * 60),
+                .init(from: "白樺", to: "青葉", line: nil, dep: now + 15 * 60, arr: now + 37 * 60),
             ]))
     }
 }

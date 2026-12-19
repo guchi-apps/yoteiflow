@@ -29,20 +29,20 @@ const seg = (patch: Partial<WorkSegment>): WorkSegment => ({
 test("単日の記録は日付を書かず、出張は行き先を括弧で添える", () => {
   const text = formatWorkSegments(
     [
-      seg({ start: 780, end: 900, place: null, trip: true, destination: "大阪" }),
+      seg({ start: 780, end: 900, place: null, trip: true, destination: "汐見" }),
       seg({}),
       seg({ start: 960, end: 1035, place: null, trip: true }),
     ],
     single,
   );
-  assert.equal(text, "08:45-12:00 在宅\n13:00-15:00 出張（大阪）\n16:00-17:15 出張");
+  assert.equal(text, "08:45-12:00 在宅\n13:00-15:00 出張（汐見）\n16:00-17:15 出張");
 });
 
 test("書いた文字列はそのまま読み戻せる（期間の記録は日付付き）", () => {
   const segments = [
     seg({ date: "2026-10-08" }),
-    seg({ date: "2026-10-08", start: 780, end: 1035, place: null, trip: true, destination: "大阪" }),
-    seg({ date: "2026-10-09", start: 540, end: 1035, place: null, trip: true, destination: "京都" }),
+    seg({ date: "2026-10-08", start: 780, end: 1035, place: null, trip: true, destination: "汐見" }),
+    seg({ date: "2026-10-09", start: 540, end: 1035, place: null, trip: true, destination: "白樺" }),
   ];
   const text = formatWorkSegments(segments, span);
   assert.match(text, /^2026-10-08 08:45-12:00 在宅$/m);
@@ -50,10 +50,10 @@ test("書いた文字列はそのまま読み戻せる（期間の記録は日�
 });
 
 test("手書きの揺れ（全角スペース・〜・出張 行き先）も読む", () => {
-  const { segments, invalid } = parseWorkSegments("8:45〜12:00　在宅\n13:00 - 17:15 出張 大阪", single);
+  const { segments, invalid } = parseWorkSegments("8:45〜12:00　在宅\n13:00 - 17:15 出張 汐見", single);
   assert.equal(invalid, false);
   assert.equal(segments[1].trip, true);
-  assert.equal(segments[1].destination, "大阪");
+  assert.equal(segments[1].destination, "汐見");
   assert.equal(segments[0].start, 525);
 });
 
@@ -100,12 +100,12 @@ test("検証: 重なり・逆転・期間外・出張でない記録の出張・
 
 test("APIの入力は形だけ整える（行き先の改行・括弧は落とす）", () => {
   const parsed = parseSegmentsInput([
-    { start: 780, end: 900, trip: true, destination: "大阪\n(本社)" },
+    { start: 780, end: 900, trip: true, destination: "汐見\n(本社)" },
     { start: 525, end: 720, place: "在宅" },
   ]);
   assert.ok(Array.isArray(parsed));
   assert.equal(parsed[0].start, 525);
-  assert.equal(parsed[1].destination, "大阪  本社");
+  assert.equal(parsed[1].destination, "汐見  本社");
   assert.equal(typeof parseSegmentsInput([{ start: -1, end: 10 }]), "string");
   assert.equal(typeof parseSegmentsInput("x"), "string");
 });
@@ -115,13 +115,13 @@ test("日別一覧の要約とその日の区切り", () => {
     startDate: "2026-10-08",
     endDate: "2026-10-08",
     segments: [
-      seg({ start: 780, end: 900, place: null, trip: true, destination: "大阪" }),
+      seg({ start: 780, end: 900, place: null, trip: true, destination: "汐見" }),
       seg({}),
       seg({ start: 960, end: 1035, place: null, trip: true, destination: null }),
     ],
   };
   const today = segmentsOn(record, "2026-10-08");
-  assert.equal(summarizeSegments(today, "京都"), "在宅 → 大阪 13:00〜 → 京都 16:00〜");
+  assert.equal(summarizeSegments(today, "白樺"), "在宅 → 汐見 13:00〜 → 白樺 16:00〜");
   assert.deepEqual(segmentsOn(record, "2026-10-09"), []);
   // 古い応答（segments が無い）でも落ちない。
   assert.deepEqual(

@@ -9,24 +9,24 @@ const place = (over: Partial<PlaceItem>): PlaceItem =>
   ({ id: "p", name: "n", address: null, tags: [], coordinates: null, station: null, ...over }) as PlaceItem;
 
 test("別名: 結び付け先の住所を勤務場所の名前で引ける", () => {
-  const places = [place({ id: "a", name: "本社ビル", address: "大阪府大阪市北区1-1" })];
+  const places = [place({ id: "a", name: "本社ビル", address: "福岡県架空市北区1-1" })];
   const merged = withWorkPlaceLinks(places, [
     { workPlace: "本社", placeId: "a", shortLabel2: null, shortLabel1: null },
   ]);
-  assert.equal(matchPlaceByText("本社", merged)?.address, "大阪府大阪市北区1-1");
+  assert.equal(matchPlaceByText("本社", merged)?.address, "福岡県架空市北区1-1");
   assert.equal(matchPlaceByText("本社ビル", merged)?.id, "a");
 });
 
 test("別名: 住所の無い同名の場所があっても結び付け先が優先される", () => {
   const places = [
     place({ id: "empty", name: "本社" }),
-    place({ id: "a", name: "本社ビル", address: "大阪府大阪市北区1-1" }),
+    place({ id: "a", name: "本社ビル", address: "福岡県架空市北区1-1" }),
   ];
   const merged = withWorkPlaceLinks(places, [
     { workPlace: "本社", placeId: "a", shortLabel2: null, shortLabel1: null },
   ]);
-  assert.equal(matchPlaceByText("本社", merged)?.address, "大阪府大阪市北区1-1");
-  assert.equal(matchPlaceByText("本社 大阪府大阪市北区1-1", merged)?.id, "a");
+  assert.equal(matchPlaceByText("本社", merged)?.address, "福岡県架空市北区1-1");
+  assert.equal(matchPlaceByText("本社 福岡県架空市北区1-1", merged)?.id, "a");
 });
 
 test("別名: 結び付け先が無い・未設定なら変えない", () => {

@@ -131,7 +131,7 @@ async function loadSource(
 
     items.push({
       kind: "travel",
-      // 枠に入るのは1行ぶん。「自宅 → 大阪駅」だと出発地で幅を使い切るため、行き先だけを出す。
+      // 枠に入るのは1行ぶん。「自宅 → 汐見駅」だと出発地で幅を使い切るため、行き先だけを出す。
       // 住所付きだとその行き先自体が埋もれるため、場所名だけにする（issue #587）。
       title: placeDisplayName(travel.destination),
       allDay: false,

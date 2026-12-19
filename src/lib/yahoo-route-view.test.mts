@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { parseYahooRouteView, yahooRouteRows } from "@/lib/yahoo-route-view";
 
-const SAMPLE = `草津(滋賀県) ⇒ 高槻
+const SAMPLE = `若葉(架空県) ⇒ 青葉
 2026年8月28日(金)
 20:58 ⇒ 21:46
 ------------------------------
@@ -13,14 +13,14 @@ const SAMPLE = `草津(滋賀県) ⇒ 高槻
 距離 43.8 km
 ------------------------------
 
-■草津(滋賀県)
+■若葉(架空県)
 ↓ 20:58〜21:21
-↓ ＪＲ琵琶湖線 姫路行
+↓ ＪＲ湖岸線 港町行
 ↓ 4・5番線着
-▼[乗換不要] 京都
+▼[乗換不要] 白樺
 ↓ 21:24〜21:46
-↓ ＪＲ京都線 姫路行
-■高槻
+↓ ＪＲ丘陵線 港町行
+■青葉
 ---
 
 電車の発着 20:58〜21:46 ／ 徒歩 前5分・後10分を含む
@@ -37,12 +37,12 @@ test("要約・駅・区間を読む", () => {
   );
   assert.equal(view.walkNote, "徒歩 前5分・後10分を含む");
   assert.deepEqual(view.stations.map((s) => [s.name, s.tag, s.arriveTime, s.departTime]), [
-    ["草津", null, null, "20:58"],
-    ["京都", "乗換不要", "21:21", "21:24"],
-    ["高槻", null, "21:46", null],
+    ["若葉", null, null, "20:58"],
+    ["白樺", "乗換不要", "21:21", "21:24"],
+    ["青葉", null, "21:46", null],
   ]);
   assert.deepEqual(view.legs[0], {
-    names: ["ＪＲ琵琶湖線 姫路行"],
+    names: ["ＪＲ湖岸線 港町行"],
     platforms: ["4・5番線着"],
     extras: [],
     walk: false,
@@ -52,7 +52,7 @@ test("要約・駅・区間を読む", () => {
 });
 
 test("「｜ 発／着」の形と徒歩の区間を読み、概要が無ければ区間から補う", () => {
-  const view = parseYahooRouteView("■高槻市(大阪府)\n｜ 23:50発\n↓ ＪＲ京都線 普通\n｜ 00:05着\n▼大日\n↓ 徒歩\n■本社");
+  const view = parseYahooRouteView("■青葉市(福岡県)\n｜ 23:50発\n↓ ＪＲ丘陵線 普通\n｜ 00:05着\n▼桜台\n↓ 徒歩\n■本社");
   assert.ok(view);
   assert.deepEqual([view.departTime, view.minutes, view.arriveTime], ["23:50", null, null]);
   assert.equal(view.legs[0].minutes, 15);
@@ -67,28 +67,28 @@ test("読み取らない行は捨てずに残す", () => {
   assert.deepEqual(view.notes, ["※IC優先", "持ち物: 傘"]);
 });
 
-const WALK_TRANSFER = (to: string) => `■門真市
+const WALK_TRANSFER = (to: string) => `■緑丘市
 ↓ 19:03〜19:16
-↓ 大阪モノレール 大阪空港行
-▼南茨木(大阪モノレール)
+↓ 中央モノレール 海辺空港行
+▼南柳原(中央モノレール)
 ↓ 19:18〜19:20
 ↓ 徒歩
 ▼${to}
 ↓ 19:22〜19:29
-↓ 阪急京都本線準急 京都河原町行
-■高槻市`;
+↓ 西部本線準急 港町行
+■青葉市`;
 
 test("徒歩を挟む乗換は、降りてから次の発車までを1段にまとめる", () => {
-  const view = parseYahooRouteView(WALK_TRANSFER("南茨木(阪急線)"));
+  const view = parseYahooRouteView(WALK_TRANSFER("南柳原(西部線)"));
   assert.ok(view);
   const rows = yahooRouteRows(view);
   assert.deepEqual(rows.map((row) => [row.station.name, row.legIndex, row.leg?.walk ?? null]), [
-    ["門真市", 0, false],
-    ["南茨木", 2, false],
-    ["高槻市", 3, null],
+    ["緑丘市", 0, false],
+    ["南柳原", 2, false],
+    ["青葉市", 3, null],
   ]);
   assert.deepEqual(rows[1].transfer, {
-    names: ["南茨木"],
+    names: ["南柳原"],
     arriveTime: "19:16",
     departTime: "19:22",
     minutes: 6,
@@ -100,10 +100,10 @@ test("徒歩を挟む乗換は、降りてから次の発車までを1段にま�
 });
 
 test("乗換の前後で駅名が違えば両方を残し、再検索は乗り換え先の駅にする", () => {
-  const view = parseYahooRouteView(WALK_TRANSFER("南茨木東"));
+  const view = parseYahooRouteView(WALK_TRANSFER("南柳原東"));
   assert.ok(view);
   const transfer = yahooRouteRows(view)[1].transfer;
-  assert.deepEqual(transfer?.names, ["南茨木", "南茨木東"]);
+  assert.deepEqual(transfer?.names, ["南柳原", "南柳原東"]);
   assert.equal(transfer?.restartLineIndex, view.stations[2].lineIndex);
 });
 

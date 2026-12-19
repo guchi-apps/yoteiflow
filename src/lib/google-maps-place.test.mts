@@ -5,15 +5,15 @@ import { parseGoogleMapsPlaceUrl } from "@/lib/google-maps-place";
 
 test("place URLから名前・ピンの座標を読む（ピンを表示中心より優先）", () => {
   const place = parseGoogleMapsPlaceUrl(
-    "https://www.google.com/maps/place/%E5%A4%A7%E9%98%AA%E5%9F%8E/@34.6873,135.5262,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x1!8m2!3d34.687315!4d135.526201",
+    "https://www.google.com/maps/place/%E6%9E%B6%E7%A9%BA%E5%9F%8E/@35.6873,139.5262,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x1!8m2!3d35.687315!4d139.526201",
   );
-  assert.deepEqual(place, { name: "大阪城", address: null, coordinates: { lat: 34.687315, lng: 135.526201 } });
+  assert.deepEqual(place, { name: "架空城", address: null, coordinates: { lat: 35.687315, lng: 139.526201 } });
 });
 
 test("名前, 住所 の形は分ける", () => {
-  const place = parseGoogleMapsPlaceUrl("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("カフェ, 大阪府大阪市1-1"));
+  const place = parseGoogleMapsPlaceUrl("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("カフェ, 福岡県架空市1-1"));
   assert.equal(place?.name, "カフェ");
-  assert.equal(place?.address, "大阪府大阪市1-1");
+  assert.equal(place?.address, "福岡県架空市1-1");
 });
 
 test("座標だけのqは名前にしない", () => {
@@ -25,7 +25,7 @@ test("座標だけのqは名前にしない", () => {
 });
 
 test("経路・Google以外・範囲外の座標は読まない", () => {
-  assert.equal(parseGoogleMapsPlaceUrl("https://www.google.com/maps/dir/東京駅/大阪駅"), null);
+  assert.equal(parseGoogleMapsPlaceUrl("https://www.google.com/maps/dir/東京駅/汐見駅"), null);
   // 経路の旧形式（目的地だけ・q付きでも）は場所として読まない（issue #1142）
   assert.equal(parseGoogleMapsPlaceUrl("https://maps.google.com/?daddr=東京駅&q=35.68,139.76"), null);
   assert.equal(parseGoogleMapsPlaceUrl("https://maps.google.com/?saddr=35.68,139.76&daddr=東京駅"), null);

@@ -156,7 +156,7 @@ export function parseGoogleMapsRouteUrl(input: string): GoogleMapsRoute | null {
   // 読めない（null）地点が途中に混ざるときは順序を保証できないため、経由地ごと読まない
   const pathVia = pathPlaces.length > 2 ? pathPlaces.slice(1, -1) : [];
   const waypoints = pathVia.every((item): item is string => item !== null) ? (pathVia as string[]).slice(0, MAX_WAYPOINTS) : [];
-  // 座標だけの出発地（`saddr=34.84,135.61`）も名称が無いまま文字列で保持する
+  // 座標だけの出発地（`saddr=35.84,139.61`）も名称が無いまま文字列で保持する
   const origin = place(url.searchParams.get("origin")) ?? place(url.searchParams.get("saddr")) ?? pathOrigin;
   const destination = place(url.searchParams.get("destination")) ?? place(url.searchParams.get("daddr")) ?? pathDestination;
   if (!origin || !destination || origin === "data=" || destination === "data=") return null;

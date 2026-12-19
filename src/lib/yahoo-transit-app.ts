@@ -87,7 +87,7 @@ export function transitPlaceLabel(place: YahooTransitPlace): string {
   return place.query;
 }
 
-/** 「梅田 → 本社（住所で検索）・11/1(日) 9:30 到着」 */
+/** 「楓町 → 本社（住所で検索）・11/1(日) 9:30 到着」 */
 export function transitConditionSummary(condition: Extract<TransitSearchCondition, { ok: true }>): string {
   const [date, time] = condition.at.split("T");
   const [year, month, day] = date.split("-").map(Number);

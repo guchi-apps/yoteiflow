@@ -14,7 +14,7 @@ import type { WorkRecordItem } from "@/types/work";
 function record(overrides: Partial<WorkRecordItem>): WorkRecordItem {
   return {
     id: "r1",
-    title: "大阪",
+    title: "汐見",
     startDate: "2026-11-18",
     endDate: "2026-11-18",
     place: null,
@@ -80,10 +80,10 @@ test("設定タイムゾーンの日付と時", () => {
 });
 
 test("メールの件名は改行を含まず、本文はエスケープされる", () => {
-  const mail = buildApplyMail([record({ title: "<大阪>" }), record({ id: "l", businessTrip: false, annualLeave: "全休" })]);
+  const mail = buildApplyMail([record({ title: "<汐見>" }), record({ id: "l", businessTrip: false, annualLeave: "全休" })]);
   assert.ok(!/[\r\n]/.test(mail.subject));
   assert.ok(mail.subject.includes("2件"));
-  assert.ok(mail.bodyHtml.includes("&lt;大阪&gt;"));
+  assert.ok(mail.bodyHtml.includes("&lt;汐見&gt;"));
   assert.ok(mail.bodyText.includes("年休（全休）"));
 });
 

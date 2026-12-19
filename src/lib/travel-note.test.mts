@@ -9,7 +9,7 @@ import {
 } from "@/lib/travel-note";
 import { GENERATED_NOTE } from "@/lib/work-generated-note";
 
-const route = "■高槻市\n↓ 阪急京都線\n■淡路\n↓ 阪急千里線\n■天神橋筋六丁目";
+const route = "■青葉市\n↓ 西部本線\n■中洲\n↓ 西部支線\n■本町六丁目";
 const empty = { note: null, routeDetail: null };
 
 test("勤務同期: 固定文だけ・空なら利用者のメモは無い", () => {

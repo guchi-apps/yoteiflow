@@ -1,7 +1,7 @@
 /**
  * 最寄り駅の駅名の扱い（docs/spec.md §29・issue #1356）。
  *
- * 保存と表示は「梅田駅」の形にそろえ、Yahoo!乗換案内へ渡す直前だけ末尾の「駅」を外す。
+ * 保存と表示は「楓町駅」の形にそろえ、Yahoo!乗換案内へ渡す直前だけ末尾の「駅」を外す。
  * 保存値は変えないので、場所DB・画面表示には影響しない。
  */
 
@@ -35,13 +35,13 @@ export function normalizeStationMinutes(value: number | null | undefined): numbe
   return rounded >= 0 && rounded <= 180 ? rounded : null;
 }
 
-// 「高槻駅 20分」「高槻駅（徒歩20分）」「高槻駅 徒歩20分」の末尾の分を読む。
+// 「青葉駅 20分」「青葉駅（徒歩20分）」「青葉駅 徒歩20分」の末尾の分を読む。
 const MINUTES_SUFFIX = /^(.*?)[\s　]*[(（]?[\s　]*(?:徒歩)?[\s　]*(\d{1,3})[\s　]*分[\s　]*[)）]?$/;
 
 /**
  * Notionの「最寄り駅」欄（rich_text）を駅の一覧に読む（docs/spec.md §29・issue #1607）。
  *
- * 1行1駅で、末尾に「20分」があれば徒歩分として読む。Notionで手で書かれた「高槻駅、高槻市駅」の
+ * 1行1駅で、末尾に「20分」があれば徒歩分として読む。Notionで手で書かれた「青葉駅、青葉市駅」の
  * ような読点・カンマ区切りも受ける。**徒歩分の正は行内の値**で、`fallbackMinutes`（「最寄り駅までの
  * 時間」の数値の列＝先頭駅の写し）は先頭の駅に分が書かれていないときだけ補う。従来の1駅だけの
  * データ（駅名だけ＋数値の列）は、そのまま1件として読める。
@@ -81,12 +81,12 @@ export function normalizeStations(stations: ReadonlyArray<{ name?: unknown; minu
   return result;
 }
 
-/** Notionの「最寄り駅」欄へ書く文字列。1行1駅、分があれば「高槻駅 20分」。空なら空文字。 */
+/** Notionの「最寄り駅」欄へ書く文字列。1行1駅、分があれば「青葉駅 20分」。空なら空文字。 */
 export function formatStations(stations: readonly PlaceStation[]): string {
   return stations.map((station) => (station.minutes === null ? station.name : `${station.name} ${station.minutes}分`)).join("\n");
 }
 
-/** 画面の一覧に添える短い表記（「高槻駅・高槻市駅」）。 */
+/** 画面の一覧に添える短い表記（「青葉駅・青葉市駅」）。 */
 export function stationsLabel(stations: readonly PlaceStation[]): string {
   return stations.map((station) => station.name).join("・");
 }

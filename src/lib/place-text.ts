@@ -47,7 +47,7 @@ export function matchPlaceByText(text: string, places: PlaceItem[]): PlaceItem |
 }
 
 /**
- * 都道府県名。`[都道府県]` の1文字で探すと「京都市」「県民ホール」に当たるため、名前で持つ。
+ * 都道府県名。`[都道府県]` の1文字で探すと「白樺市」「県民ホール」に当たるため、名前で持つ。
  * 祝日（`japanese-holidays.ts`）と同じく、外部に取りにいかず自前の表で判定する。
  */
 const PREFECTURES = [
@@ -107,14 +107,14 @@ const SEPARATORS = /[\s、,]+$/;
  * `名前 住所` を分ける。住所の始まりが読めなければ null（分けずにそのまま使う）。
  *
  * 住所の始まりは**先頭以外に現れる最後の都道府県名**とする。先頭を飛ばすのは、
- * `東京都新宿区…` のような住所そのものを名前と住所に割らないため。
+ * `東京都北区…` のような住所そのものを名前と住所に割らないため。
  *
- * **最初ではなく最後を採る。** 名前の側に都道府県を含む値（`カフェ大阪府庁前 大阪府大阪市…`）で
- * 最初を採ると、名前の中の `大阪府` で切れて住所側が `庁前 大阪府大阪市…` という `名前 住所` の
+ * **最初ではなく最後を採る。** 名前の側に都道府県を含む値（`カフェ福岡県庁前 福岡県架空市…`）で
+ * 最初を採ると、名前の中の `福岡県` で切れて住所側が `庁前 福岡県架空市…` という `名前 住所` の
  * 塊のまま残り、分ける前と同じ失敗に戻る。住所に都道府県が2回現れることは無いので、
  * 最後を採れば住所側は必ず都道府県から始まる。
  *
- * 英語の住所や `梅田スカイビル` のような施設名だけの値は null になるが、どちらも
+ * 英語の住所や `楓町タワー` のような施設名だけの値は null になるが、どちらも
  * Yahoo!がそのまま引けることを確かめている（docs/spec.md §29）。
  */
 export function splitNameAndAddress(text: string): { name: string; address: string } | null {
@@ -138,7 +138,7 @@ export function splitNameAndAddress(text: string): { name: string; address: stri
 
 /**
  * 文字列に都道府県から始まる住所が含まれているか（issue #1319）。`名前 住所` の形と、
- * 住所だけ（`大阪府大阪市…`）の両方を含む。
+ * 住所だけ（`福岡県架空市…`）の両方を含む。
  */
 export function containsAddress(text: string): boolean {
   const value = text.trim();
@@ -157,7 +157,7 @@ export function placeDisplayName(text: string): string {
   // 先頭に郵便番号が付く値（`〒100-0001 東京都…`）は、先に外さないと郵便番号が名前として残る。
   const withoutLead = text.trim().replace(POSTAL_CODE_HEAD, "");
   const name = splitNameAndAddress(withoutLead)?.name ?? withoutLead;
-  // 住所の前に郵便番号が付いている値（`名前 〒530-0001 大阪府…`）は、名前の末尾に郵便番号が残る。
+  // 住所の前に郵便番号が付いている値（`名前 〒530-0001 福岡県…`）は、名前の末尾に郵便番号が残る。
   return name.replace(POSTAL_CODE_TAIL, "").trim() || text.trim();
 }
 

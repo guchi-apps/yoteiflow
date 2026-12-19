@@ -27,10 +27,10 @@ const settings: WorkSyncSettings = {
 
 const record = (patch: Partial<WorkRecordItem>): WorkRecordItem => ({
   id: "r1",
-  title: "栗東",
+  title: "川辺",
   startDate: "2026-10-05",
   endDate: "2026-10-05",
-  place: "栗東",
+  place: "川辺",
   annualLeave: null,
   businessTrip: false,
   companyHoliday: false,
@@ -45,10 +45,10 @@ const record = (patch: Partial<WorkRecordItem>): WorkRecordItem => ({
 });
 
 const routes: Record<string, number> = {
-  "自宅→栗東": 60,
-  "栗東→自宅": 60,
-  "自宅→門真": 50,
-  "門真→自宅": 55,
+  "自宅→川辺": 60,
+  "川辺→自宅": 60,
+  "自宅→緑丘": 50,
+  "緑丘→自宅": 55,
 };
 const lookup: RouteLookup = (o, d) =>
   routes[`${o}→${d}`] ? { minutes: routes[`${o}→${d}`], mode: "PUBLIC_TRANSIT" } : null;
@@ -102,14 +102,14 @@ test("半休・時間休は実際の勤務時間帯にする", () => {
 });
 
 test("移動時間が未設定なら推測せず未設定として返す", () => {
-  const { items, missingRoutes } = planWorkItems(record({ place: "京都", title: "京都" }), settings, [], lookup);
+  const { items, missingRoutes } = planWorkItems(record({ place: "白樺", title: "白樺" }), settings, [], lookup);
   assert.deepEqual(items.map((item) => item.kind), ["WORK"]);
   assert.equal(missingRoutes.length, 2);
 });
 
 test("出張は行き先で引き、期間は初日に往路・最終日に復路", () => {
   const { items } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null, startDate: "2026-10-05", endDate: "2026-10-07" }),
+    record({ businessTrip: true, title: "緑丘", place: null, startDate: "2026-10-05", endDate: "2026-10-07" }),
     settings,
     [],
     lookup,
@@ -124,15 +124,15 @@ test("出張は行き先で引き、期間は初日に往路・最終日に復�
 });
 
 test("出張の行き先は場所DBの名前へ照合する", () => {
-  const places = [{ id: "p", name: "門真", address: "大阪府門真市", tags: [], coordinates: null, station: null }];
-  assert.equal(tripDestination("門真 大阪府門真市", places), "門真");
-  assert.equal(tripDestination(" 神戸 ", places), "神戸");
+  const places = [{ id: "p", name: "緑丘", address: "福岡県緑丘市", tags: [], coordinates: null, station: null }];
+  assert.equal(tripDestination("緑丘 福岡県緑丘市", places), "緑丘");
+  assert.equal(tripDestination(" 海原 ", places), "海原");
 });
 
 test("出発地が未設定なら通勤の移動は作れない", () => {
   const { items, missingRoutes } = planWorkItems(record({}), { ...settings, homeOrigin: null }, [], lookup);
   assert.deepEqual(items.map((item) => item.kind), ["WORK"]);
-  assert.deepEqual(missingRoutes, [{ origin: null, destination: "栗東" }]);
+  assert.deepEqual(missingRoutes, [{ origin: null, destination: "川辺" }]);
 });
 
 test("期間の列挙", () => {
@@ -141,7 +141,7 @@ test("期間の列挙", () => {
 
 test("勤務先の既定とその記録だけの指定で、勤務時刻・反映・往復の所要時間が変わる", () => {
   const defaults = (key: string, isTrip: boolean) =>
-    key === "栗東" && !isTrip
+    key === "川辺" && !isTrip
       ? { workEnabled: true, startMinutes: 540, endMinutes: 1080, outboundEnabled: true, returnEnabled: false }
       : null;
   const base = planWorkItems(record({}), settings, [], lookup, { placeDefaults: defaults });
@@ -172,10 +172,10 @@ test("勤務先の既定とその記録だけの指定で、勤務時刻・反�
 });
 
 test("反映ONで所要時間が無い移動だけ未設定として挙げ、OFFの移動は挙げない", () => {
-  const result = planWorkItems(record({ place: "新宿", title: "新宿" }), settings, [], lookup, {
+  const result = planWorkItems(record({ place: "北町", title: "北町" }), settings, [], lookup, {
     override: { outbound: { enabled: false }, return: { enabled: true } },
   });
-  assert.deepEqual(result.missingRoutes, [{ origin: "新宿", destination: "自宅" }]);
+  assert.deepEqual(result.missingRoutes, [{ origin: "北町", destination: "自宅" }]);
 });
 
 test("半休は記録ごとに指定した勤務時間帯を使い、全休では何も作らない", () => {
@@ -201,7 +201,7 @@ test("移動の出発地・目的地は場所DBに当たれば名前と住所、
     coordinates: null,
     station: null,
   });
-  const places = [place("自宅", "大阪府吹田市1-1"), place("栗東", "滋賀県栗東市2-2")];
+  const places = [place("自宅", "福岡県桜丘市1-1"), place("川辺", "長野県川辺市2-2")];
   const seen: string[] = [];
   const spy: RouteLookup = (o, d) => {
     seen.push(`${o}→${d}`);
@@ -210,21 +210,21 @@ test("移動の出発地・目的地は場所DBに当たれば名前と住所、
   const { items, missingRoutes } = planWorkItems(record({}), settings, places, spy);
   const by = Object.fromEntries(items.map((item) => [item.kind, item]));
   assert.deepEqual(missingRoutes, []);
-  assert.equal(by.OUTBOUND.origin, "自宅 大阪府吹田市1-1");
-  assert.equal(by.OUTBOUND.destination, "栗東 滋賀県栗東市2-2");
-  assert.equal(by.RETURN.origin, "栗東 滋賀県栗東市2-2");
-  assert.equal(by.RETURN.destination, "自宅 大阪府吹田市1-1");
-  assert.equal(by.OUTBOUND.title, "自宅 → 栗東");
-  assert.deepEqual(seen, ["自宅→栗東", "栗東→自宅"]);
+  assert.equal(by.OUTBOUND.origin, "自宅 福岡県桜丘市1-1");
+  assert.equal(by.OUTBOUND.destination, "川辺 長野県川辺市2-2");
+  assert.equal(by.RETURN.origin, "川辺 長野県川辺市2-2");
+  assert.equal(by.RETURN.destination, "自宅 福岡県桜丘市1-1");
+  assert.equal(by.OUTBOUND.title, "自宅 → 川辺");
+  assert.deepEqual(seen, ["自宅→川辺", "川辺→自宅"]);
 });
 
 test("homeOriginが名前と住所の形でも引き当てキーは変えない（#1106）", () => {
   const places = [
-    { id: "h", name: "自宅", address: "大阪府吹田市1-1", tags: [], coordinates: null, station: null },
+    { id: "h", name: "自宅", address: "福岡県桜丘市1-1", tags: [], coordinates: null, station: null },
   ];
-  const home = "自宅 大阪府吹田市1-1";
+  const home = "自宅 福岡県桜丘市1-1";
   const keyed: RouteLookup = (o, d) =>
-    o === home && d === "栗東" ? { minutes: 40, mode: "PUBLIC_TRANSIT" } : null;
+    o === home && d === "川辺" ? { minutes: 40, mode: "PUBLIC_TRANSIT" } : null;
   const { items, missingRoutes } = planWorkItems(
     record({}),
     { ...settings, homeOrigin: home },
@@ -233,8 +233,8 @@ test("homeOriginが名前と住所の形でも引き当てキーは変えない�
   );
   const outbound = items.find((item) => item.kind === "OUTBOUND")!;
   assert.equal(outbound.origin, home);
-  assert.equal(outbound.title, `${home} → 栗東`);
-  assert.deepEqual(missingRoutes, [{ origin: "栗東", destination: home }]);
+  assert.equal(outbound.title, `${home} → 川辺`);
+  assert.deepEqual(missingRoutes, [{ origin: "川辺", destination: home }]);
 });
 
 test("場所DBに当たらない・住所が無いときは名前のまま（#1106）", () => {
@@ -244,17 +244,17 @@ test("場所DBに当たらない・住所が無いときは名前のまま（#11
   const { items } = planWorkItems(record({}), settings, places, lookup);
   const outbound = items.find((item) => item.kind === "OUTBOUND")!;
   assert.equal(outbound.origin, "自宅");
-  assert.equal(outbound.destination, "栗東");
+  assert.equal(outbound.destination, "川辺");
 });
 
 // --- 時間帯の内訳（issue #1155） ---
 
 const segmentRoutes: Record<string, number> = {
-  "自宅→大阪": 90,
-  "大阪→京都": 40,
-  "京都→自宅": 75,
-  "大阪→自宅": 90,
-  "自宅→栗東": 60,
+  "自宅→汐見": 90,
+  "汐見→白樺": 40,
+  "白樺→自宅": 75,
+  "汐見→自宅": 90,
+  "自宅→川辺": 60,
 };
 const segmentLookup: RouteLookup = (o, d) =>
   segmentRoutes[`${o}→${d}`] ? { minutes: segmentRoutes[`${o}→${d}`], mode: "PUBLIC_TRANSIT" } : null;
@@ -265,7 +265,7 @@ test("朝は在宅、13:00から出張: 往路は出張の区切りの開始に�
   const { items, missingRoutes } = planWorkItems(
     record({
       businessTrip: true,
-      title: "大阪",
+      title: "汐見",
       place: null,
       segments: [
         { date: null, start: 525, end: 720, place: "在宅", trip: false, destination: null },
@@ -281,21 +281,21 @@ test("朝は在宅、13:00から出張: 往路は出張の区切りの開始に�
   assert.deepEqual(missingRoutes, []);
   assert.deepEqual(summary(items), [
     ["WORK", 0, "08:45", "12:00", "勤務（在宅）"],
-    ["WORK", 1, "13:00", "17:15", "出張（大阪）"],
-    ["OUTBOUND", 0, "11:30", "13:00", "自宅 → 大阪"],
-    ["RETURN", 0, "17:15", "18:45", "大阪 → 自宅"],
+    ["WORK", 1, "13:00", "17:15", "出張（汐見）"],
+    ["OUTBOUND", 0, "11:30", "13:00", "自宅 → 汐見"],
+    ["RETURN", 0, "17:15", "18:45", "汐見 → 自宅"],
   ]);
 });
 
-test("複数の出張先: 大阪のあと京都へは往路として京都の開始に着く", () => {
+test("複数の出張先: 汐見のあと白樺へは往路として白樺の開始に着く", () => {
   const { items } = planWorkItems(
     record({
       businessTrip: true,
-      title: "大阪",
+      title: "汐見",
       place: null,
       segments: [
         { date: null, start: 600, end: 900, place: null, trip: true, destination: null },
-        { date: null, start: 960, end: 1080, place: null, trip: true, destination: "京都" },
+        { date: null, start: 960, end: 1080, place: null, trip: true, destination: "白樺" },
       ],
     }),
     settings,
@@ -305,9 +305,9 @@ test("複数の出張先: 大阪のあと京都へは往路として京都の開
   assert.deepEqual(
     summary(items).filter((row) => row[0] !== "WORK"),
     [
-      ["OUTBOUND", 0, "08:30", "10:00", "自宅 → 大阪"],
-      ["OUTBOUND", 1, "15:20", "16:00", "大阪 → 京都"],
-      ["RETURN", 0, "18:00", "19:15", "京都 → 自宅"],
+      ["OUTBOUND", 0, "08:30", "10:00", "自宅 → 汐見"],
+      ["OUTBOUND", 1, "15:20", "16:00", "汐見 → 白樺"],
+      ["RETURN", 0, "18:00", "19:15", "白樺 → 自宅"],
     ],
   );
 });
@@ -316,7 +316,7 @@ test("出社→在宅: 出社の終わりに復路を出し、在宅の区切り
   const { items } = planWorkItems(
     record({
       segments: [
-        { date: null, start: 525, end: 720, place: "栗東", trip: false, destination: null },
+        { date: null, start: 525, end: 720, place: "川辺", trip: false, destination: null },
         { date: null, start: 780, end: 1035, place: "在宅", trip: false, destination: null },
       ],
     }),
@@ -327,8 +327,8 @@ test("出社→在宅: 出社の終わりに復路を出し、在宅の区切り
   assert.deepEqual(
     summary(items).filter((row) => row[0] !== "WORK"),
     [
-      ["OUTBOUND", 0, "07:45", "08:45", "自宅 → 栗東"],
-      ["RETURN", 0, "12:00", "13:00", "栗東 → 自宅"],
+      ["OUTBOUND", 0, "07:45", "08:45", "自宅 → 川辺"],
+      ["RETURN", 0, "12:00", "13:00", "川辺 → 自宅"],
     ],
   );
 });
@@ -337,7 +337,7 @@ test("期間の出張は内訳の無い日を記録の行き先で通し、日�
   const { items } = planWorkItems(
     record({
       businessTrip: true,
-      title: "大阪",
+      title: "汐見",
       place: null,
       startDate: "2026-10-05",
       endDate: "2026-10-06",
@@ -365,20 +365,20 @@ test("期間の出張は内訳の無い日を記録の行き先で通し、日�
 test("内訳の移動で既定の移動時間が無い組は推測せず挙げ、反映オフの移動は作らない", () => {
   const segments = [
     { date: null, start: 525, end: 720, place: "在宅", trip: false, destination: null },
-    { date: null, start: 780, end: 1035, place: null, trip: true, destination: "神戸" },
+    { date: null, start: 780, end: 1035, place: null, trip: true, destination: "海原" },
   ];
   const planned = planWorkItems(
-    record({ businessTrip: true, title: "大阪", place: null, segments }),
+    record({ businessTrip: true, title: "汐見", place: null, segments }),
     settings,
     [],
     segmentLookup,
   );
   assert.deepEqual(planned.missingRoutes, [
-    { origin: "自宅", destination: "神戸" },
-    { origin: "神戸", destination: "自宅" },
+    { origin: "自宅", destination: "海原" },
+    { origin: "海原", destination: "自宅" },
   ]);
   const off = planWorkItems(
-    record({ businessTrip: true, title: "大阪", place: null, segments }),
+    record({ businessTrip: true, title: "汐見", place: null, segments }),
     settings,
     [],
     segmentLookup,
@@ -392,20 +392,20 @@ test("内訳の移動で既定の移動時間が無い組は推測せず挙げ�
 
 test("勤務予定の場所: 場所DBに当たれば名前と住所、当たらなければ名前、在宅は自宅", () => {
   const places = [
-    { id: "h", name: "自宅", address: "大阪府吹田市1-1", tags: [], coordinates: null, station: null },
-    { id: "r", name: "栗東", address: "滋賀県栗東市2-2", tags: [], coordinates: null, station: null },
+    { id: "h", name: "自宅", address: "福岡県桜丘市1-1", tags: [], coordinates: null, station: null },
+    { id: "r", name: "川辺", address: "長野県川辺市2-2", tags: [], coordinates: null, station: null },
   ];
   const work = (patch: Partial<WorkRecordItem>, set = settings) =>
     planWorkItems(record(patch), set, places, lookup).items.find((item) => item.kind === "WORK")!;
 
-  assert.equal(work({}).location, "栗東 滋賀県栗東市2-2");
-  assert.equal(work({ place: "門真" }).location, "門真");
-  assert.equal(work({ place: "在宅" }).location, "自宅 大阪府吹田市1-1");
+  assert.equal(work({}).location, "川辺 長野県川辺市2-2");
+  assert.equal(work({ place: "緑丘" }).location, "緑丘");
+  assert.equal(work({ place: "在宅" }).location, "自宅 福岡県桜丘市1-1");
   // 自宅が未設定なら在宅の場所名のまま。
   assert.equal(work({ place: "在宅" }, { ...settings, homeOrigin: null }).location, "在宅");
   assert.equal(work({ place: null }).location, undefined);
   // 出張は行き先で引く。移動には location を付けない。
-  assert.equal(work({ businessTrip: true, title: "栗東", place: null }).location, "栗東 滋賀県栗東市2-2");
+  assert.equal(work({ businessTrip: true, title: "川辺", place: null }).location, "川辺 長野県川辺市2-2");
   const outbound = planWorkItems(record({}), settings, places, lookup).items.find(
     (item) => item.kind === "OUTBOUND",
   )!;
@@ -414,12 +414,12 @@ test("勤務予定の場所: 場所DBに当たれば名前と住所、当たら�
 
 test("勤務予定の場所: 時間帯の内訳でも区切りごとに入る", () => {
   const places = [
-    { id: "h", name: "自宅", address: "大阪府吹田市1-1", tags: [], coordinates: null, station: null },
+    { id: "h", name: "自宅", address: "福岡県桜丘市1-1", tags: [], coordinates: null, station: null },
   ];
   const { items } = planWorkItems(
     record({
       businessTrip: true,
-      title: "大阪",
+      title: "汐見",
       place: null,
       segments: [
         { date: null, start: 525, end: 720, place: "在宅", trip: false, destination: null },
@@ -432,13 +432,13 @@ test("勤務予定の場所: 時間帯の内訳でも区切りごとに入る", 
   );
   assert.deepEqual(
     items.filter((item) => item.kind === "WORK").map((item) => item.location),
-    ["自宅 大阪府吹田市1-1", "大阪"],
+    ["自宅 福岡県桜丘市1-1", "汐見"],
   );
 });
 
 test("期間の出張は日ごとの時間帯を使い、往路は初日の開始・復路は最終日の終了に合わせる（issue #1342）", () => {
   const result = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null, startDate: "2026-10-27", endDate: "2026-10-29" }),
+    record({ businessTrip: true, title: "緑丘", place: null, startDate: "2026-10-27", endDate: "2026-10-29" }),
     settings,
     [],
     lookup,
@@ -466,7 +466,7 @@ test("期間の出張は日ごとの時間帯を使い、往路は初日の開�
 
 test("日ごとの指定は開始・終了の共通指定より優先する", () => {
   const result = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null, startDate: "2026-10-27", endDate: "2026-10-28" }),
+    record({ businessTrip: true, title: "緑丘", place: null, startDate: "2026-10-27", endDate: "2026-10-28" }),
     settings,
     [],
     lookup,
@@ -480,7 +480,7 @@ test("内訳の無い日だけ日ごとの時間帯を使い、内訳のある�
   const result = planWorkItems(
     record({
       businessTrip: true,
-      title: "門真",
+      title: "緑丘",
       place: null,
       startDate: "2026-10-27",
       endDate: "2026-10-28",
@@ -504,8 +504,8 @@ test("内訳の無い日だけ日ごとの時間帯を使い、内訳のある�
 const nozomi = {
   id: "t1",
   origin: "自宅",
-  destination: "門真",
-  label: "のぞみ",
+  destination: "緑丘",
+  label: "特急",
   departMinutes: 7 * 60 + 30,
   durationMinutes: 140,
   isDefault: false,
@@ -513,9 +513,9 @@ const nozomi = {
 };
 const nozomiBack = {
   id: "t2",
-  origin: "門真",
+  origin: "緑丘",
   destination: "自宅",
-  label: "のぞみ",
+  label: "特急",
   departMinutes: 17 * 60 + 20,
   durationMinutes: 140,
   isDefault: false,
@@ -525,7 +525,7 @@ const trains = (id: string) => [nozomi, nozomiBack].find((train) => train.id ===
 
 test("電車を選んだ往路・復路は、勤務開始/終了からの逆算ではなく電車の時刻で作る", () => {
   const { items, missingTrains } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null }),
+    record({ businessTrip: true, title: "緑丘", place: null }),
     settings,
     [],
     lookup,
@@ -546,7 +546,7 @@ test("電車の詳細（Yahoo!の経路テキスト）は移動の trainNote に
   const withNote = (id: string) =>
     id === "t1" ? { ...nozomi, note: "7:30発 → 9:50着" } : trains(id);
   const { items } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null }),
+    record({ businessTrip: true, title: "緑丘", place: null }),
     settings,
     [],
     lookup,
@@ -558,24 +558,24 @@ test("電車の詳細（Yahoo!の経路テキスト）は移動の trainNote に
 });
 
 test("電車の詳細から駅が読めれば、移動の出発地・目的地は「駅」付きの駅名にする。見出しは場所名のまま（issue #1829）", () => {
-  const note = "■高槻市\n↓ 06:38〜06:47\n▼南茨木\n↓ 阪急京都本線 大阪梅田行\n↓ 06:51〜07:01\n■大日";
+  const note = "■青葉市\n↓ 06:38〜06:47\n▼南柳原\n↓ 西部本線 汐見楓町行\n↓ 06:51〜07:01\n■桜台";
   const withNote = (id: string) => (id === "t1" ? { ...nozomi, note } : trains(id));
   const { items } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null }),
+    record({ businessTrip: true, title: "緑丘", place: null }),
     settings,
     [],
     lookup,
     { override: { outbound: { trainId: "t1" } }, trains: withNote },
   );
   const out = items.find((item) => item.kind === "OUTBOUND")!;
-  assert.equal(out.origin, "高槻市駅");
-  assert.equal(out.destination, "大日駅");
-  assert.equal(out.title, "自宅 → 門真");
+  assert.equal(out.origin, "青葉市駅");
+  assert.equal(out.destination, "桜台駅");
+  assert.equal(out.title, "自宅 → 緑丘");
 });
 
 test("電車は往路を初日、復路を最終日に置く", () => {
   const { items } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null, endDate: "2026-10-07" }),
+    record({ businessTrip: true, title: "緑丘", place: null, endDate: "2026-10-07" }),
     settings,
     [],
     lookup,
@@ -588,7 +588,7 @@ test("電車は往路を初日、復路を最終日に置く", () => {
 test("夜をまたぐ到着は出発 + 所要分で表す", () => {
   const night = { ...nozomiBack, id: "t3", departMinutes: 22 * 60, durationMinutes: 180 };
   const { items } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null }),
+    record({ businessTrip: true, title: "緑丘", place: null }),
     settings,
     [],
     lookup,
@@ -601,7 +601,7 @@ test("夜をまたぐ到着は出発 + 所要分で表す", () => {
 
 test("電車が見つからないときは作り直さず今の往路を残し、missingTrains に挙げる（issue #1759）", () => {
   const { items, missingTrains, missingRoutes, keepKinds } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null }),
+    record({ businessTrip: true, title: "緑丘", place: null }),
     settings,
     [],
     lookup,
@@ -616,7 +616,7 @@ test("電車が見つからないときは作り直さず今の往路を残し�
 
 test("区間が合わない電車（復路の電車を往路に指定）は見つからない扱い", () => {
   const { missingTrains } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null }),
+    record({ businessTrip: true, title: "緑丘", place: null }),
     settings,
     [],
     lookup,
@@ -627,7 +627,7 @@ test("区間が合わない電車（復路の電車を往路に指定）は見�
 
 test("反映オフの項目の電車は使わない・missingTrains にも挙げない", () => {
   const { items, missingTrains } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null }),
+    record({ businessTrip: true, title: "緑丘", place: null }),
     settings,
     [],
     lookup,
@@ -641,7 +641,7 @@ test("時間帯の内訳のある記録では電車を使わない", () => {
   const result = planWorkItems(
     record({
       businessTrip: true,
-      title: "門真",
+      title: "緑丘",
       place: null,
       segments: [{ date: "2026-10-05", start: 540, end: 1020, place: null, trip: true, destination: null }],
     } as Partial<WorkRecordItem>),
@@ -683,7 +683,7 @@ test("往路・復路の移動方法を記録ごとに選べる。行が無い�
 });
 
 test("電車（時刻指定）は公共交通のときだけ使う（issue #1447）", () => {
-  const train = { id: "t1", origin: "自宅", destination: "栗東", label: "快速", departMinutes: 450, durationMinutes: 40, isDefault: true, note: null };
+  const train = { id: "t1", origin: "自宅", destination: "川辺", label: "快速", departMinutes: 450, durationMinutes: 40, isDefault: true, note: null };
   const run = (mode?: "CAR" | "PUBLIC_TRANSIT") =>
     planWorkItems(record({}), settings, [], lookup, {
       override: { outbound: { trainId: "t1", ...(mode ? { mode } : {}) } },
@@ -711,33 +711,33 @@ test("勤務予定の説明はGoogleの上限に収める（issue #1446）", () 
 
 // --- 指定を作ったときの勤務先の印（issue #1834） ---
 
-test("前の勤務先（栗東）向けの所要時間の指定は、勤務先が門真に変わったら使わず門真の既定で作る", () => {
+test("前の勤務先（川辺）向けの所要時間の指定は、勤務先が緑丘に変わったら使わず緑丘の既定で作る", () => {
   const { items } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null }),
+    record({ businessTrip: true, title: "緑丘", place: null }),
     settings,
     [],
     lookup,
     {
       override: {
-        place: { key: "栗東", isTrip: false },
+        place: { key: "川辺", isTrip: false },
         outbound: { enabled: true, minutes: 60 },
         return: { enabled: true, minutes: 70 },
       },
     },
   );
   const by = Object.fromEntries(items.map((item) => [item.kind, item]));
-  // 門真の既定（往路50分・復路55分）。
+  // 緑丘の既定（往路50分・復路55分）。
   assert.equal(hhmm(by.OUTBOUND.start), "07:55");
   assert.equal(hhmm(by.RETURN.end), "18:10");
 });
 
 test("印が今の勤務先と同じなら、保存した指定（電車）をそのまま使う", () => {
   const { items, keepKinds } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null }),
+    record({ businessTrip: true, title: "緑丘", place: null }),
     settings,
     [],
     lookup,
-    { override: { place: { key: "門真", isTrip: true }, outbound: { trainId: "t1" } }, trains },
+    { override: { place: { key: "緑丘", isTrip: true }, outbound: { trainId: "t1" } }, trains },
   );
   assert.deepEqual(keepKinds, []);
   assert.equal(hhmm(items.find((item) => item.kind === "OUTBOUND")!.start), "07:30");
@@ -745,18 +745,18 @@ test("印が今の勤務先と同じなら、保存した指定（電車）を�
 
 test("印が違っても反映のオフは残す", () => {
   const { items } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null }),
+    record({ businessTrip: true, title: "緑丘", place: null }),
     settings,
     [],
     lookup,
-    { override: { place: { key: "栗東", isTrip: false }, outbound: { enabled: false, minutes: 60 } } },
+    { override: { place: { key: "川辺", isTrip: false }, outbound: { enabled: false, minutes: 60 } } },
   );
   assert.equal(items.some((item) => item.kind === "OUTBOUND"), false);
 });
 
 test("印の無い旧い指定は、勤務先によらず従来どおり使う", () => {
   const { items } = planWorkItems(
-    record({ businessTrip: true, title: "門真", place: null }),
+    record({ businessTrip: true, title: "緑丘", place: null }),
     settings,
     [],
     lookup,
@@ -766,7 +766,7 @@ test("印の無い旧い指定は、勤務先によらず従来どおり使う",
 });
 
 test("勤務先の印の照合は `名前 住所` の形も同じ勤務先とみなし、出張かどうかの違いは別とみなす", () => {
-  assert.equal(placeMatches({ key: "門真", isTrip: true }, true, ["門真 大阪府門真市"]), true);
-  assert.equal(placeMatches({ key: "門真", isTrip: true }, false, ["門真"]), false);
-  assert.equal(placeMatches({ key: "栗東", isTrip: false }, false, ["門真", null]), false);
+  assert.equal(placeMatches({ key: "緑丘", isTrip: true }, true, ["緑丘 福岡県緑丘市"]), true);
+  assert.equal(placeMatches({ key: "緑丘", isTrip: true }, false, ["緑丘"]), false);
+  assert.equal(placeMatches({ key: "川辺", isTrip: false }, false, ["緑丘", null]), false);
 });

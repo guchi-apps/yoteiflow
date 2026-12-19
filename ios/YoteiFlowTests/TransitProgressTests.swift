@@ -6,8 +6,8 @@ final class TransitProgressTests: XCTestCase {
     }
 
     func testBeforeBoardingRidingAndFinished() {
-        let a = ride("草津", "京都", dep: 1000, arr: 2000)
-        let b = ride("京都", "高槻", dep: 2180, arr: 3000)
+        let a = ride("若葉", "白樺", dep: 1000, arr: 2000)
+        let b = ride("白樺", "青葉", dep: 2180, arr: 3000)
         XCTAssertEqual(TransitProgress.resolve(rides: [a, b], now: Date(timeIntervalSince1970: 900)), .beforeBoarding(a))
         XCTAssertEqual(TransitProgress.resolve(rides: [a, b], now: Date(timeIntervalSince1970: 1500)), .riding(a, next: b))
         // 乗換中は次の乗車の発車待ち
@@ -24,27 +24,27 @@ final class TransitProgressTests: XCTestCase {
     }
 
     func testGuideDropsDepartedInformation() {
-        var a = ride("高槻市", "南茨木", dep: 1000, arr: 2000)
-        a.line = "阪急京都本線"
+        var a = ride("青葉市", "南柳原", dep: 1000, arr: 2000)
+        a.line = "西部本線"
         a.platform = "3番線"
-        var b = ride("南茨木", "大日", dep: 2200, arr: 3000)
-        b.line = "大阪モノレール"
+        var b = ride("南柳原", "桜台", dep: 2200, arr: 3000)
+        b.line = "中央モノレール"
         b.platform = "1番線"
 
         let before = guide([a, b], at: 900)
-        XCTAssertEqual(before?.title, "高槻市 発")
-        XCTAssertEqual(before?.detail, "阪急京都本線・3番線")
-        XCTAssertEqual(before?.footer, "南茨木で乗換 T2200発 → 大日 T3000着")
+        XCTAssertEqual(before?.title, "青葉市 発")
+        XCTAssertEqual(before?.detail, "西部本線・3番線")
+        XCTAssertEqual(before?.footer, "南柳原で乗換 T2200発 → 桜台 T3000着")
 
         let riding = guide([a, b], at: 1500)
-        XCTAssertEqual(riding?.title, "南茨木で乗換")
+        XCTAssertEqual(riding?.title, "南柳原で乗換")
         XCTAssertEqual(riding?.time, Date(timeIntervalSince1970: 2000))
-        XCTAssertEqual(riding?.detail, "T2200発 大阪モノレール・1番線")
+        XCTAssertEqual(riding?.detail, "T2200発 中央モノレール・1番線")
         XCTAssertEqual(riding?.shortDetail, "T2200発・1番線")
-        XCTAssertEqual(riding?.footer, "大日 T3000着")
+        XCTAssertEqual(riding?.footer, "桜台 T3000着")
 
-        XCTAssertEqual(guide([a, b], at: 2100)?.title, "南茨木 発")
-        XCTAssertEqual(guide([a, b], at: 2500), .init(time: Date(timeIntervalSince1970: 3000), title: "大日 着"))
+        XCTAssertEqual(guide([a, b], at: 2100)?.title, "南柳原 発")
+        XCTAssertEqual(guide([a, b], at: 2500), .init(time: Date(timeIntervalSince1970: 3000), title: "桜台 着"))
         XCTAssertNil(guide([a, b], at: 3000))
     }
 

@@ -3,7 +3,7 @@ import Foundation
 /// 移動の入力から「Yahoo!乗換案内で検索」したときの下書きの印（issue #1330）。
 ///
 /// 本体アプリ（WebViewのブリッジ）が書き、共有拡張が読む。拡張はこれがあれば主ボタンを
-/// 「『梅田→本社』に反映」にし、`session=<ID>` を付けて本体へ戻す。下書きの値そのものは
+/// 「『楓町→本社』に反映」にし、`session=<ID>` を付けて本体へ戻す。下書きの値そのものは
 /// WebViewのlocalStorage（`src/lib/transit-search-session.ts`）にあり、ここにはIDと表示名だけを置く。
 /// 期限はWeb側と同じ30分（Webが決めた `expiresAt` をそのまま持つ）。
 enum TransitSearchSession {

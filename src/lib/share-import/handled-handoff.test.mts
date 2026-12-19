@@ -33,7 +33,7 @@ test("同じ内容を共有し直す（op が違う）と別の操作、同じUR
 });
 
 test("キーに引き継ぎの内容を含めない（issue #1784）", () => {
-  assert.equal(handoffKey("?newEvent=place&title=Tower&address=%E5%A4%A7%E9%98%AA&op=1"), "op=1");
+  assert.equal(handoffKey("?newEvent=place&title=Tower&address=%E6%B1%90%E8%A6%8B&op=1"), "op=1");
   assert.equal(handoffKey("?link=1&note=memo&session=abc"), "session=abc");
 });
 

@@ -36,7 +36,7 @@ final class LiveActivityReconcileTests: XCTestCase {
 
     private var withTransit: LiveActivityReconcile.Running {
         var item = running
-        item.transit = .init(rides: [.init(from: "高槻市", to: "大日", line: nil, dep: 1_100, arr: 1_200)])
+        item.transit = .init(rides: [.init(from: "青葉市", to: "桜台", line: nil, dep: 1_100, arr: 1_200)])
         return item
     }
 

@@ -8,7 +8,7 @@ import {
   trainDuration,
 } from "@/lib/work-sync/train";
 
-const train = { id: "t", origin: "自宅", destination: "門真", label: "のぞみ", departMinutes: 450, durationMinutes: 140, isDefault: false, note: null };
+const train = { id: "t", origin: "自宅", destination: "緑丘", label: "特急", departMinutes: 450, durationMinutes: 140, isDefault: false, note: null };
 
 test("所要時間は到着 − 出発。到着が出発以前なら翌日着", () => {
   assert.equal(trainDuration(450, 590), 140);
@@ -16,14 +16,14 @@ test("所要時間は到着 − 出発。到着が出発以前なら翌日着", 
 });
 
 test("正しい電車は通り、前後の空白は取る", () => {
-  const result = parseTrainInput({ origin: " 自宅 ", destination: "門真", label: " のぞみ ", departMinutes: 450, durationMinutes: 140 });
+  const result = parseTrainInput({ origin: " 自宅 ", destination: "緑丘", label: " 特急 ", departMinutes: 450, durationMinutes: 140 });
   assert.ok(result.ok);
   assert.equal(result.train.origin, "自宅");
-  assert.equal(result.train.label, "のぞみ");
+  assert.equal(result.train.label, "特急");
 });
 
 test("不正な入力は断る", () => {
-  const base = { origin: "自宅", destination: "門真", label: "のぞみ", departMinutes: 450, durationMinutes: 140 };
+  const base = { origin: "自宅", destination: "緑丘", label: "特急", departMinutes: 450, durationMinutes: 140 };
   assert.equal(parseTrainInput({ ...base, origin: "" }).ok, false);
   assert.equal(parseTrainInput({ ...base, destination: "自宅" }).ok, false);
   assert.equal(parseTrainInput({ ...base, label: " " }).ok, false);
@@ -47,7 +47,7 @@ test("復路は出発が勤務終了より前なら早い分を返す", () => {
 
 import { defaultTrain, trainFromYahooText } from "@/lib/work-sync/train";
 
-const YAHOO = `草津(滋賀県) ⇒ 高槻
+const YAHOO = `若葉(架空県) ⇒ 青葉
 2026年8月28日(金)
 20:58 ⇒ 21:46
 ------------------------------
@@ -56,11 +56,11 @@ const YAHOO = `草津(滋賀県) ⇒ 高槻
 乗換 0回
 ------------------------------
 
-■草津(滋賀県)
+■若葉(架空県)
 ↓ 20:58〜21:21
-↓ ＪＲ琵琶湖線 姫路行
+↓ ＪＲ湖岸線 港町行
 ↓ 4・5番線着
-■高槻
+■青葉
 
 [Yahoo!乗換案内]
 https://transit.yahoo.co.jp/smartphone/app/`;
@@ -70,14 +70,14 @@ test("Yahoo!の経路テキストから時刻・名前・詳細を作る", () =>
   assert.ok(result);
   assert.equal(result.departMinutes, 20 * 60 + 58);
   assert.equal(result.durationMinutes, 48);
-  assert.equal(result.label, "ＪＲ琵琶湖線 姫路行");
+  assert.equal(result.label, "ＪＲ湖岸線 港町行");
   assert.ok(result.note.includes("運賃[IC優先] 750円"));
   assert.ok(!result.note.includes("アプリ"));
   assert.equal(trainFromYahooText("関係ない文章"), null);
 });
 
 test("デフォルトと詳細を検証して受け取る", () => {
-  const base = { origin: "自宅", destination: "門真", label: "のぞみ", departMinutes: 450, durationMinutes: 140 };
+  const base = { origin: "自宅", destination: "緑丘", label: "特急", departMinutes: 450, durationMinutes: 140 };
   const withDefault = parseTrainInput({ ...base, isDefault: true, note: " 詳細 " });
   assert.ok(withDefault.ok);
   assert.equal(withDefault.train.isDefault, true);
@@ -100,24 +100,24 @@ test("デフォルトが複数あっても出発時刻順の先頭に決まる",
 import { trainFromTravel } from "@/lib/work-sync/train";
 
 test("trainFromTravel: 移動から電車の登録値を作る（キーは渡した生の場所名・時刻は設定タイムゾーン）", () => {
-  const detail = "■高槻市(大阪府)\n｜ 06:32発\n↓ ＪＲ京都線 普通 東西線直通\n｜ 06:49着\n▼大日(大阪府)";
+  const detail = "■青葉市(福岡県)\n｜ 06:32発\n↓ ＪＲ丘陵線 普通 東西線直通\n｜ 06:49着\n▼桜台(福岡県)";
   const result = trainFromTravel(
-    { start: "2026-11-17T21:32:00Z", end: "2026-11-17T21:49:00Z", title: "自宅 → 門真", routeDetail: detail, note: null },
-    { origin: "自宅", destination: "門真" },
+    { start: "2026-11-17T21:32:00Z", end: "2026-11-17T21:49:00Z", title: "自宅 → 緑丘", routeDetail: detail, note: null },
+    { origin: "自宅", destination: "緑丘" },
     "Asia/Tokyo",
   );
   assert.ok(result);
   assert.equal(result.origin, "自宅");
-  assert.equal(result.destination, "門真");
+  assert.equal(result.destination, "緑丘");
   assert.equal(result.departMinutes, 6 * 60 + 32);
   assert.equal(result.durationMinutes, 17);
-  assert.equal(result.label, "ＪＲ京都線 普通 東西線直通");
+  assert.equal(result.label, "ＪＲ丘陵線 普通 東西線直通");
 });
 
 test("trainFromTravel: 所要時間が読めなければ null", () => {
   const result = trainFromTravel(
     { start: "2026-11-17T21:32:00Z", end: "2026-11-17T21:32:00Z", title: "t", routeDetail: null, note: null },
-    { origin: "自宅", destination: "門真" },
+    { origin: "自宅", destination: "緑丘" },
     "Asia/Tokyo",
   );
   assert.equal(result, null);
@@ -133,7 +133,7 @@ test("trainFromSharedRoute: 共有の経路の詳細から電車そのものの�
     assert.ok(result);
     assert.equal(result.departMinutes, 20 * 60 + 58);
     assert.equal(result.durationMinutes, 48);
-    assert.equal(result.label, "ＪＲ琵琶湖線 姫路行");
+    assert.equal(result.label, "ＪＲ湖岸線 港町行");
     assert.ok(!result.note.includes("徒歩 前5分"));
   }
   assert.equal(trainFromSharedRoute(""), null);
@@ -145,12 +145,12 @@ import { isCommuteRegistered } from "@/lib/work-sync/train";
 const commuteTravel = {
   start: "2026-11-29T21:38:00.000Z",
   end: "2026-11-29T22:01:00.000Z",
-  title: "高槻市駅 → 大日",
+  title: "青葉市駅 → 桜台",
   routeDetail: null,
   note: null,
   mode: "PUBLIC_TRANSIT",
 };
-const withStops = { ...commuteTravel, routeDetail: "■高槻市\n↓ 06:38〜06:47\n↓ 阪急京都本線 大阪梅田行\n■南茨木\n↓ 06:51〜07:01\n↓ 大阪モノレール 門真市行\n■大日" };
+const withStops = { ...commuteTravel, routeDetail: "■青葉市\n↓ 06:38〜06:47\n↓ 西部本線 汐見楓町行\n■南柳原\n↓ 06:51〜07:01\n↓ 中央モノレール 緑丘市行\n■桜台" };
 
 test("isCommuteRegistered: 出発時刻と所要時間が同じ電車があれば登録済み", () => {
   const registered = { trains: [{ departMinutes: 398, durationMinutes: 23 }], routes: [] };

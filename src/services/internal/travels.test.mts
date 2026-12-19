@@ -16,8 +16,8 @@ import type { TravelExportResult } from "@/services/travel/google-sync";
 
 const USER = "user-1";
 const BODY = {
-  origin: "伊丹空港",
-  destination: "羽田空港",
+  origin: "港町空港",
+  destination: "海辺空港",
   mode: "PUBLIC_TRANSIT",
   departAt: "2026-11-01T09:30:00+09:00",
   arriveAt: "2026-11-01T11:00:00+09:00",

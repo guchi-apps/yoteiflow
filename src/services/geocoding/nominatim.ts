@@ -49,8 +49,8 @@ type NominatimPlace = {
 /**
  * 都道府県を取り出す。
  *
- * 東京23区では `address` に都道府県のキーが入らず、`city` が「渋谷区」から始まる
- * （東京都は `display_name` の中にだけ現れる）。ここを落とすと「渋谷区渋谷二丁目」のように
+ * 東京23区では `address` に都道府県のキーが入らず、`city` が「南区」から始まる
+ * （東京都は `display_name` の中にだけ現れる）。ここを落とすと「南区青葉町二丁目」のように
  * 都道府県の無い住所になるため、無いときは `display_name` の要素から拾う。
  */
 function prefectureOf(address: NominatimAddress, displayName: string | undefined): string | undefined {

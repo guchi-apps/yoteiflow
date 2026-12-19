@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { buildYahooTravelImport, retargetYahooWalk } from "@/lib/yahoo-transit-import";
 
-const SAMPLE = `草津(滋賀県) ⇒ 高槻
+const SAMPLE = `若葉(架空県) ⇒ 青葉
 2026年8月28日(金)
 20:58 ⇒ 21:46
 ------------------------------
@@ -11,9 +11,9 @@ const SAMPLE = `草津(滋賀県) ⇒ 高槻
 乗換 0回
 ------------------------------
 
-■草津(滋賀県)
+■若葉(架空県)
 ↓ 20:58〜21:21
-■高槻
+■青葉
 
 [Yahoo!乗換案内]
 https://transit.yahoo.co.jp/smartphone/app/`;
@@ -21,8 +21,8 @@ https://transit.yahoo.co.jp/smartphone/app/`;
 test("検索日・駅名・時刻を設定タイムゾーンのISOへ直して取り込む", () => {
   const result = buildYahooTravelImport(SAMPLE, "Asia/Tokyo");
   assert.ok(result.ok);
-  assert.equal(result.travel.origin, "草津");
-  assert.equal(result.travel.destination, "高槻");
+  assert.equal(result.travel.origin, "若葉");
+  assert.equal(result.travel.destination, "青葉");
   assert.equal(result.travel.mode, "PUBLIC_TRANSIT");
   assert.equal(result.travel.estimateSource, "YAHOO");
   assert.equal(result.travel.departAt, "2026-08-28T11:58:00.000Z");
@@ -57,7 +57,7 @@ test("検索日が無ければ今日へ置かず断る", () => {
 });
 
 test("駅名が読めなければ断る", () => {
-  const text = SAMPLE.replace("草津(滋賀県) ⇒ 高槻\n", "").replace("■草津(滋賀県)", "").replace("■高槻", "");
+  const text = SAMPLE.replace("若葉(架空県) ⇒ 青葉\n", "").replace("■若葉(架空県)", "").replace("■青葉", "");
   const result = buildYahooTravelImport(text, "Asia/Tokyo");
   assert.ok(!result.ok);
   assert.equal(result.error, "no_stations");
@@ -66,7 +66,7 @@ test("駅名が読めなければ断る", () => {
 const WITH_WALK = { before: 5, after: 7 };
 
 test("徒歩の設定を電車の発着の前後へ足し、メモに電車の発着を残す（#1463）", () => {
-  const text = SAMPLE.replace("↓ 20:58〜21:21", "↓ 20:58〜21:21\n↓ ＪＲ琵琶湖線");
+  const text = SAMPLE.replace("↓ 20:58〜21:21", "↓ 20:58〜21:21\n↓ ＪＲ湖岸線");
   const result = buildYahooTravelImport(text, "Asia/Tokyo", WITH_WALK);
   assert.ok(result.ok);
   assert.equal(result.travel.departAt, "2026-08-28T11:53:00.000Z");
@@ -82,7 +82,7 @@ test("徒歩が0・未指定なら時刻もメモも変えない", () => {
 });
 
 test("始点が徒歩から始まるドアtoドア経路は、その側へ足さない（二重加算の回避）", () => {
-  const text = SAMPLE.replace("■草津(滋賀県)\n↓ 20:58〜21:21", "■草津(滋賀県)\n↓ 徒歩\n▼ 草津駅\n↓ 20:58〜21:21");
+  const text = SAMPLE.replace("■若葉(架空県)\n↓ 20:58〜21:21", "■若葉(架空県)\n↓ 徒歩\n▼ 若葉駅\n↓ 20:58〜21:21");
   const result = buildYahooTravelImport(text, "Asia/Tokyo", WITH_WALK);
   assert.ok(result.ok);
   assert.equal(result.travel.departAt, "2026-08-28T11:58:00.000Z");
@@ -91,7 +91,7 @@ test("始点が徒歩から始まるドアtoドア経路は、その側へ足さ
 });
 
 test("終点が徒歩で終わる経路は、その側へ足さない", () => {
-  const text = SAMPLE.replace("■高槻", "▼ 高槻駅\n↓ 徒歩\n■高槻市役所");
+  const text = SAMPLE.replace("■青葉", "▼ 青葉駅\n↓ 徒歩\n■青葉市役所");
   const result = buildYahooTravelImport(text, "Asia/Tokyo", WITH_WALK);
   assert.ok(result.ok);
   assert.equal(result.travel.departAt, "2026-08-28T11:53:00.000Z");
@@ -99,7 +99,7 @@ test("終点が徒歩で終わる経路は、その側へ足さない", () => {
 });
 
 test("区間を読めない経路（印が2つ未満）は足さない", () => {
-  const text = SAMPLE.replace("■草津(滋賀県)\n", "").replace("■高槻\n", "草津(滋賀県) ⇒ 高槻\n");
+  const text = SAMPLE.replace("■若葉(架空県)\n", "").replace("■青葉\n", "若葉(架空県) ⇒ 青葉\n");
   const result = buildYahooTravelImport(text, "Asia/Tokyo", WITH_WALK);
   if (result.ok) assert.equal(result.travel.departAt, "2026-08-28T11:58:00.000Z");
 });
@@ -129,7 +129,7 @@ test("共通の徒歩が0の取り込みも足し直せ、0にすればメモの
 });
 
 test("足し直しでもドアtoドア経路の徒歩側は足さない（#1471）", () => {
-  const text = SAMPLE.replace("■草津(滋賀県)\n↓ 20:58〜21:21", "■草津(滋賀県)\n↓ 徒歩\n▼ 草津駅\n↓ 20:58〜21:21");
+  const text = SAMPLE.replace("■若葉(架空県)\n↓ 20:58〜21:21", "■若葉(架空県)\n↓ 徒歩\n▼ 若葉駅\n↓ 20:58〜21:21");
   const built = buildYahooTravelImport(text, "Asia/Tokyo", WITH_WALK);
   assert.ok(built.ok);
   const result = retargetYahooWalk(built.travel, { before: 9, after: 10 });
@@ -144,11 +144,11 @@ test("経路を読めないメモは足し直さない（#1471）", () => {
 });
 
 test("鉄道と確認できる経路では出発地・目的地に「駅」を補う（issue #1639）", () => {
-  const rail = SAMPLE.replace("↓ 20:58〜21:21\n", "↓ 20:58〜21:21\n↓ ＪＲ琵琶湖線 姫路行\n");
+  const rail = SAMPLE.replace("↓ 20:58〜21:21\n", "↓ 20:58〜21:21\n↓ ＪＲ湖岸線 港町行\n");
   const result = buildYahooTravelImport(rail, "Asia/Tokyo");
   assert.ok(result.ok);
-  assert.equal(result.travel.origin, "草津駅");
-  assert.equal(result.travel.destination, "高槻駅");
+  assert.equal(result.travel.origin, "若葉駅");
+  assert.equal(result.travel.destination, "青葉駅");
 });
 
 test("再検索の反映では、サーバーが足した徒歩を引いて電車の発着へ戻す（#1746）", () => {
