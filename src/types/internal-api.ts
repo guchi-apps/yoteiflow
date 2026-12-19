@@ -116,7 +116,7 @@ export type InternalReminder = {
 
 export type InternalTravel = {
   id: string;
-  /** 「自宅 → 渋谷」の形 */
+  /** 「自宅 → 南町」の形 */
   title: string;
   origin: string;
   destination: string;

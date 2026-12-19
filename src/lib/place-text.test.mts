@@ -22,7 +22,7 @@ function place(overrides: Partial<PlaceItem>): PlaceItem {
 }
 
 test("toLocationText: 住所があれば名前へ続ける", () => {
-  assert.equal(toLocationText("自宅", "東京都渋谷区渋谷2-21-1"), "自宅 東京都渋谷区渋谷2-21-1");
+  assert.equal(toLocationText("自宅", "東京都南区青葉町2-21-1"), "自宅 東京都南区青葉町2-21-1");
 });
 
 test("toLocationText: 住所が無ければ名前だけ", () => {
@@ -35,8 +35,8 @@ test("matchPlaceByText: 名前だけの完全一致", () => {
 });
 
 test("matchPlaceByText: `名前 住所`の完全一致", () => {
-  const places = [place({ name: "本社", address: "大阪府大阪市北区梅田1-1-1" })];
-  const matched = matchPlaceByText("本社 大阪府大阪市北区梅田1-1-1", places);
+  const places = [place({ name: "本社", address: "福岡県架空市北区楓町1-1-1" })];
+  const matched = matchPlaceByText("本社 福岡県架空市北区楓町1-1-1", places);
   assert.equal(matched?.name, "本社");
 });
 
@@ -48,7 +48,7 @@ test("matchPlaceByText: 住所が古くなっていても名前の前方一致�
 
 test("matchPlaceByText: 区切りの空白まで見て、名前の前方一致だけの誤爆を避ける", () => {
   const places = [place({ name: "自宅" })];
-  assert.equal(matchPlaceByText("自宅近くのカフェ 大阪府大阪市", places), null);
+  assert.equal(matchPlaceByText("自宅近くのカフェ 福岡県架空市", places), null);
 });
 
 test("matchPlaceByText: 同じ名前で始まる候補が複数あれば長いほうを採る", () => {
@@ -66,18 +66,18 @@ test("matchPlaceByText: 空文字はnull", () => {
 });
 
 test("splitNameAndAddress: 先頭以外に現れる最後の都道府県名で分ける", () => {
-  assert.deepEqual(splitNameAndAddress("カフェ大阪府庁前 大阪府大阪市北区梅田1-1-1"), {
-    name: "カフェ大阪府庁前",
-    address: "大阪府大阪市北区梅田1-1-1",
+  assert.deepEqual(splitNameAndAddress("カフェ福岡県庁前 福岡県架空市北区楓町1-1-1"), {
+    name: "カフェ福岡県庁前",
+    address: "福岡県架空市北区楓町1-1-1",
   });
 });
 
 test("splitNameAndAddress: 先頭が都道府県名そのものの住所は分けない", () => {
-  assert.equal(splitNameAndAddress("東京都新宿区西新宿2-8-1"), null);
+  assert.equal(splitNameAndAddress("東京都北区西町2-8-1"), null);
 });
 
 test("splitNameAndAddress: 都道府県名を含まない値（施設名だけ）はnull", () => {
-  assert.equal(splitNameAndAddress("梅田スカイビル"), null);
+  assert.equal(splitNameAndAddress("楓町タワー"), null);
 });
 
 test("splitNameAndAddress: 空文字はnull", () => {
@@ -85,17 +85,17 @@ test("splitNameAndAddress: 空文字はnull", () => {
 });
 
 test("placeDisplayName: 住所を切り分けられれば名前だけを返す", () => {
-  assert.equal(placeDisplayName("自宅 東京都渋谷区渋谷2-21-1"), "自宅");
+  assert.equal(placeDisplayName("自宅 東京都南区青葉町2-21-1"), "自宅");
 });
 
 test("placeDisplayName: 分けられなければそのまま返す", () => {
-  assert.equal(placeDisplayName("梅田スカイビル"), "梅田スカイビル");
+  assert.equal(placeDisplayName("楓町タワー"), "楓町タワー");
 });
 
 test("placeDisplayName は名前に続く郵便番号も落とす", async () => {
   const { placeDisplayName } = await import("@/lib/place-text");
-  assert.equal(placeDisplayName("梅田駅 〒530-0001 大阪府大阪市北区梅田1"), "梅田駅");
-  assert.equal(placeDisplayName("梅田駅 5300001 大阪府大阪市北区梅田1"), "梅田駅");
+  assert.equal(placeDisplayName("楓町駅 〒530-0001 福岡県架空市北区楓町1"), "楓町駅");
+  assert.equal(placeDisplayName("楓町駅 5300001 福岡県架空市北区楓町1"), "楓町駅");
 });
 
 test("placeDisplayName は先頭に付く郵便番号の住所だけの値を落とす", () => {

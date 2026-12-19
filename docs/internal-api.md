@@ -113,7 +113,7 @@ Authorization: Bearer <DAYSPAN_INTERNAL_API_KEY>
           "end": "2026-08-19T02:00:00Z",
           "startTime": "10:00",               // 設定タイムゾーンでの HH:MM。終日は null
           "endTime": "11:00",
-          "location": "渋谷オフィス",
+          "location": "南町オフィス",
           "description": null,
           "calendarId": "abc@group.calendar.google.com", // 更新・削除で対象を指すのに使う
           "calendarName": "仕事",
@@ -166,9 +166,9 @@ Authorization: Bearer <DAYSPAN_INTERNAL_API_KEY>
       "travels": [
         {
           "id": "cuid",
-          "title": "自宅 → 渋谷",
+          "title": "自宅 → 南町",
           "origin": "自宅",
-          "destination": "渋谷",
+          "destination": "南町",
           "mode": "PUBLIC_TRANSIT",            // CAR|PUBLIC_TRANSIT|WALK|OTHER（旧: TRAIN|CAR|BUS|WALK|BICYCLE|PLANE|OTHER。issue #538で公共交通へ統合）
           "start": "2026-08-19T00:30:00Z",
           "end": "2026-08-19T01:00:00Z",
@@ -434,9 +434,9 @@ AIDEが会話から航空便などの移動を登録し、登録結果を読み�
 
 ```jsonc
 {
-  "origin": "伊丹空港",
-  "destination": "羽田空港",
-  "via": ["梅田"],                           // 任意（10件まで）
+  "origin": "港町空港",
+  "destination": "海辺空港",
+  "via": ["楓町"],                           // 任意（10件まで）
   "mode": "PUBLIC_TRANSIT",                  // CAR / PUBLIC_TRANSIT / WALK / OTHER
   "departAt": "2026-11-01T09:30:00+09:00",   // タイムゾーン（Z か ±hh:mm）必須。無いと 400
   "arriveAt": "2026-11-01T11:00:00+09:00",

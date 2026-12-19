@@ -76,7 +76,7 @@ export type TrainFromText = {
 /**
  * Yahoo!乗換案内の「共有 ▸ コピー」の文字列から、電車の登録値を作る（issue #1371）。
  * 結果ページは取得せず、貼り付けられた文字列だけを読む。詳細は案内文を除いた全文。
- * 名前は最初に乗る路線の行（`↓ ＪＲ琵琶湖線 姫路行`）。読めなければ空で、呼び出し側が入力させる。
+ * 名前は最初に乗る路線の行（`↓ ＪＲ湖岸線 港町行`）。読めなければ空で、呼び出し側が入力させる。
  */
 export function trainFromYahooText(text: string): TrainFromText | null {
   const route = parseYahooTransitRoute(text);

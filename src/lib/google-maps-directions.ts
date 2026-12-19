@@ -124,7 +124,7 @@ function readCandidate(node: unknown[]): DirectionsCandidate | null {
   };
 }
 
-/** 公共交通の候補の路線名（「山手線 → 銀座線」）。`[5,["山手線",1,色,色]]` の並びから取る。無ければ空文字 */
+/** 公共交通の候補の路線名（「湖岸線 → 丘陵線」）。`[5,["湖岸線",1,色,色]]` の並びから取る。無ければ空文字 */
 function transitLineNames(value: unknown): string {
   if (!Array.isArray(value)) return "";
   const names = value

@@ -134,7 +134,7 @@ test("組み立てた予定は保存先の名前と色を持ち、空のタイ�
 test("編集元の予定から、送っていない項目を引き継ぐ", () => {
   const base: CalendarEventItem = {
     ...event("a"),
-    location: "渋谷",
+    location: "南町",
     description: "メモ",
     attendees: ["a@example.com"],
     recurring: true,
@@ -150,7 +150,7 @@ test("編集元の予定から、送っていない項目を引き継ぐ", () =>
     CALENDARS,
     base,
   );
-  assert.equal(moved.location, "渋谷");
+  assert.equal(moved.location, "南町");
   assert.equal(moved.description, "メモ");
   assert.equal(moved.tentative, true);
   assert.equal(moved.recurring, true);

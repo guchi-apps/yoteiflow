@@ -6,11 +6,11 @@ import { isGoogleMapsRouteUrl, parseGoogleMapsRouteUrl } from "@/lib/google-maps
 test("共有された経路URLから座標・交通手段・指定日時（現地の壁時計）を読む", () => {
   assert.deepEqual(
     parseGoogleMapsRouteUrl(
-      "https://www.google.com/maps/dir/34.841753,135.61853/34.552378,135.496285/data=!4m11!8j1791103500!3e0",
+      "https://www.google.com/maps/dir/35.841753,139.61853/35.552378,139.496285/data=!4m11!8j1791103500!3e0",
     ),
     {
-      origin: "34.841753,135.61853",
-      destination: "34.552378,135.496285",
+      origin: "35.841753,139.61853",
+      destination: "35.552378,139.496285",
       mode: "CAR",
       waypoints: [],
       minutes: null,
@@ -22,9 +22,9 @@ test("共有された経路URLから座標・交通手段・指定日時（現�
 test("Google Maps URLs形式と交通手段を読む", () => {
   assert.deepEqual(
     parseGoogleMapsRouteUrl(
-      "https://www.google.com/maps/dir/?api=1&origin=東京駅&destination=新大阪駅&travelmode=transit",
+      "https://www.google.com/maps/dir/?api=1&origin=東京駅&destination=新汐見駅&travelmode=transit",
     ),
-    { origin: "東京駅", destination: "新大阪駅", mode: "PUBLIC_TRANSIT", waypoints: [], minutes: null, schedule: null },
+    { origin: "東京駅", destination: "新汐見駅", mode: "PUBLIC_TRANSIT", waypoints: [], minutes: null, schedule: null },
   );
 });
 
@@ -76,11 +76,11 @@ test("!6e の出発／到着指定と !8j を壁時計として読む（issue #1
 
 test("経由地のある経路（issue #1197の実URL）は、出発地・経由地・目的地に分ける", () => {
   const route = parseGoogleMapsRouteUrl(
-    "https://www.google.com/maps/dir/34.841753,135.61853/%E5%A4%A7%E9%98%AA%E5%BA%9C%E8%8C%A8%E6%9C%A8%E5%B8%82%E9%AB%98%E6%B5%9C%E7%94%BA194%E2%88%92%EF%BC%94/%E3%80%92518-0825+%E4%B8%89%E9%87%8D%E7%9C%8C%E4%BC%8A%E8%B3%80%E5%B8%82%E5%B0%8F%E7%94%B0%E7%94%BA%EF%BC%91%EF%BC%94%EF%BC%95%EF%BC%90%E2%88%92%EF%BC%91/data=!4m23!2m4!6e0!7e2!8j1791541800!11b1!3e0",
+    "https://www.google.com/maps/dir/35.841753,139.61853/%E7%A6%8F%E5%B2%A1%E7%9C%8C%E6%9F%B3%E5%8E%9F%E5%B8%82%E9%AB%98%E6%B5%9C%E7%94%BA194%E2%88%92%EF%BC%94/%E3%80%92518-0825+%E9%95%B7%E9%87%8E%E7%9C%8C%E5%B1%B1%E9%87%8C%E5%B8%82%E5%B0%8F%E7%94%B0%E7%94%BA%EF%BC%91%EF%BC%94%EF%BC%95%EF%BC%90%E2%88%92%EF%BC%91/data=!4m23!2m4!6e0!7e2!8j1791541800!11b1!3e0",
   );
-  assert.equal(route?.origin, "34.841753,135.61853");
-  assert.deepEqual(route?.waypoints, ["大阪府茨木市高浜町194−４"]);
-  assert.equal(route?.destination, "〒518-0825 三重県伊賀市小田町１４５０−１");
+  assert.equal(route?.origin, "35.841753,139.61853");
+  assert.deepEqual(route?.waypoints, ["福岡県柳原市高浜町194−４"]);
+  assert.equal(route?.destination, "〒518-0825 長野県山里市小田町１４５０−１");
 });
 
 test("経由地が複数あっても順番どおりに読み、上限を超える分は読まない", () => {

@@ -59,7 +59,7 @@ const stub = {
     runningActivity: { findUnique: readRunning },
     travelPlan: {
       findFirst: async ({ where }: { where: { id: string } }) => ({
-        routeDetail: where.id === "t1" ? route("大阪", "門真市") : route("京都", "高槻"),
+        routeDetail: where.id === "t1" ? route("汐見", "緑丘市") : route("白樺", "青葉"),
         note: null,
         departAt: new Date("2026-12-10T00:10:00.000Z"),
       }),
@@ -86,7 +86,7 @@ test("切り替えと重なっても、項目名と経路は同じ記録のも�
   assert.equal(stub.sent.length, 1);
   const state = stub.sent[0].aps["content-state"];
   assert.equal(state.title, "移動A");
-  assert.equal(state.transit?.rides[0].from, "大阪");
+  assert.equal(state.transit?.rides[0].from, "汐見");
 });
 
 test("移動に紐づかない記録へは送らない", async () => {

@@ -19,23 +19,23 @@ function record(overrides: Partial<WorkRecordItem>): WorkRecordItem {
 }
 
 test("設定した1文字を優先し、未設定は先頭の1文字", () => {
-  assert.equal(workShortLabel(record({ place: "門真" }), { 門真: "ド" }), "ド");
-  assert.equal(workShortLabel(record({ place: "栗東" }), {}), "栗");
+  assert.equal(workShortLabel(record({ place: "緑丘" }), { 緑丘: "ド" }), "ド");
+  assert.equal(workShortLabel(record({ place: "川辺" }), {}), "川");
 });
 
 test("出張は行き先の先頭1文字", () => {
-  assert.equal(workShortLabel(record({ businessTrip: true, title: "大阪", place: null }), {}), "大");
+  assert.equal(workShortLabel(record({ businessTrip: true, title: "汐見", place: null }), {}), "汐");
 });
 
 test("全休と休みは「休」、半休は残りの勤務場所の1文字", () => {
   assert.equal(workShortLabel(record({ annualLeave: "全休" }), {}), "休");
   assert.equal(workShortLabel(record({ companyHoliday: true }), {}), "休");
-  assert.equal(workShortLabel(record({ annualLeave: "午前半休", place: "門真" }), {}), "門");
+  assert.equal(workShortLabel(record({ annualLeave: "午前半休", place: "緑丘" }), {}), "緑");
 });
 
 test("1文字の判定は絵文字も1文字と数える", () => {
-  assert.equal(isSingleCharacter("門"), true);
+  assert.equal(isSingleCharacter("緑"), true);
   assert.equal(isSingleCharacter("🏠"), true);
-  assert.equal(isSingleCharacter("門真"), false);
+  assert.equal(isSingleCharacter("緑丘"), false);
   assert.equal(isSingleCharacter(""), false);
 });

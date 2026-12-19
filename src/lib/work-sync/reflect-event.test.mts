@@ -35,7 +35,7 @@ test("時刻だけを同じ日の中で直したときだけ反映する", () =>
     endMinutes: 1050,
   });
   assert.equal(reflectTarget(snapshot, "2026-10-06", edit({ title: "別" }), TZ), null);
-  assert.equal(reflectTarget(snapshot, "2026-10-06", edit({ location: "渋谷" }), TZ), null);
+  assert.equal(reflectTarget(snapshot, "2026-10-06", edit({ location: "南町" }), TZ), null);
   assert.equal(reflectTarget(snapshot, "2026-10-06", edit({ description: "メモ" }), TZ), null);
   assert.equal(reflectTarget(snapshot, "2026-10-06", edit({ end: "2026-10-06T15:30:00.000Z" }), TZ), null); // 日をまたぐ
   assert.equal(reflectTarget(snapshot, "2026-10-07", edit(), TZ), null);
@@ -83,14 +83,14 @@ test("ドラッグ（場所・メモを送らない）でも、場所・メモ�
 
 test("勤務予定の時刻を反映しても、指定の勤務先の印は付け替えずに引き継ぐ（issue #1834）", () => {
   const stored = readStoredOverride({
-    place: { key: "栗東", isTrip: false },
+    place: { key: "川辺", isTrip: false },
     outbound: { enabled: true, minutes: 45 },
   });
-  assert.deepEqual(stored?.place, { key: "栗東", isTrip: false });
+  assert.deepEqual(stored?.place, { key: "川辺", isTrip: false });
   const next = applyEventTime(stored, { startDate: "2026-10-06", endDate: "2026-10-06" }, {
     date: "2026-10-06",
     startMinutes: 540,
     endMinutes: 1050,
   });
-  assert.deepEqual(next.place, { key: "栗東", isTrip: false });
+  assert.deepEqual(next.place, { key: "川辺", isTrip: false });
 });

@@ -12,7 +12,7 @@ import {
 
 const row = (mode: RouteModeRow["mode"], minutes: number, isDefault = false, updatedAt = 0): RouteModeRow => ({
   origin: "自宅",
-  destination: "門真",
+  destination: "緑丘",
   mode,
   minutes,
   isDefault,
@@ -34,10 +34,10 @@ test("既定が複数あっても、更新の新しい行へ決定的に決ま�
 
 test("lookup は方法を省略すると既定、指定するとその方法だけを返す", () => {
   const lookup = buildRouteLookup([row("CAR", 35), row("PUBLIC_TRANSIT", 50, true)]);
-  assert.deepEqual(lookup("自宅", "門真"), { minutes: 50, mode: "PUBLIC_TRANSIT" });
-  assert.deepEqual(lookup("自宅", "門真", "CAR"), { minutes: 35, mode: "CAR" });
-  assert.equal(lookup("自宅", "門真", "WALK"), null);
-  assert.equal(lookup("門真", "自宅"), null);
+  assert.deepEqual(lookup("自宅", "緑丘"), { minutes: 50, mode: "PUBLIC_TRANSIT" });
+  assert.deepEqual(lookup("自宅", "緑丘", "CAR"), { minutes: 35, mode: "CAR" });
+  assert.equal(lookup("自宅", "緑丘", "WALK"), null);
+  assert.equal(lookup("緑丘", "自宅"), null);
 });
 
 const train = (departMinutes: number, durationMinutes: number, isDefault = false) => ({

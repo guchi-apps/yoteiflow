@@ -24,7 +24,7 @@ const travel = (extra: Partial<FollowTransitTravel> = {}): FollowTransitTravel =
   mode: "PUBLIC_TRANSIT",
   start: at("13:10"),
   end: at("13:45"),
-  origin: "梅田",
+  origin: "楓町",
   destination: "本社",
   linkedEventId: "ev",
   searchPurpose: "BEFORE_EVENT",
@@ -52,7 +52,7 @@ describe("アプリ内の変更", () => {
     });
     const condition = followSearchCondition(t, suggestion);
     assert.deepEqual(condition, {
-      origin: "梅田",
+      origin: "楓町",
       destination: "本社",
       departAt: at("14:10"),
       arriveAt: at("14:45"),
@@ -91,14 +91,14 @@ describe("アプリ内の変更", () => {
       target: { id: "ev", title: "打合せ", start: at("14:00"), end: at("15:00"), allDay: false, location: "支社" },
       purpose: "BEFORE_EVENT",
       marginMinutes: 15,
-      events: [{ id: "前", title: "前", start: at("11:00"), end: at("12:00"), allDay: false, location: "難波", skipped: false }],
+      events: [{ id: "前", title: "前", start: at("11:00"), end: at("12:00"), allDay: false, location: "浜町", skipped: false }],
       travels: [],
       home: "自宅",
       formatTime: formatAt,
     });
     const condition = followSearchCondition(travel(), suggestion);
     assert.equal(condition?.destination, "支社");
-    assert.equal(condition?.origin, "難波");
+    assert.equal(condition?.origin, "浜町");
   });
 
   it("日付をまたぐ変更（23:30終了→翌0:30終了）も予定後の基準を翌日にする", () => {

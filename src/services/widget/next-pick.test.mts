@@ -47,7 +47,7 @@ test("+09:00の予定とUTC表記の移動が混ざっても時刻順に並ぶ",
 test("勤務先の文字", () => {
   const base = { title: "", place: "在宅", businessTrip: false, annualLeave: null, companyHoliday: false };
   assert.equal(workLabel(base), "在宅");
-  assert.equal(workLabel({ ...base, businessTrip: true, title: "大阪" }), "出張 大阪");
+  assert.equal(workLabel({ ...base, businessTrip: true, title: "汐見" }), "出張 汐見");
   assert.equal(workLabel({ ...base, annualLeave: "全休" }), "年休");
   assert.equal(workLabel({ ...base, place: null }), null);
 });
@@ -63,6 +63,6 @@ test("下部欄の対象日は8時を境に今日から明日へ切り替わる"
 });
 
 test("移動の見出しは交通手段の絵文字と行き先", () => {
-  assert.equal(travelWidgetTitle("PUBLIC_TRANSIT", "大阪駅"), "🚃 大阪駅");
-  assert.equal(travelWidgetTitle("CAR", "梅田"), "🚗 梅田");
+  assert.equal(travelWidgetTitle("PUBLIC_TRANSIT", "汐見駅"), "🚃 汐見駅");
+  assert.equal(travelWidgetTitle("CAR", "楓町"), "🚗 楓町");
 });

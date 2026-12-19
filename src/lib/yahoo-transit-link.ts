@@ -69,7 +69,7 @@ export function resolveYahooPlace(
   if (place) {
     // 最寄り駅があるときは座標を添えない。座標があるとYahoo!はそちらで探索し、
     // 駅名は表示名にしかならないため、入れた駅から探せなくなる。
-    // 保存は「梅田駅」の形だが、Yahoo!には「駅」を外して渡す（issue #1356）。
+    // 保存は「楓町駅」の形だが、Yahoo!には「駅」を外して渡す（issue #1356）。
     const chosen = chooseStation(placeStations(place), station);
     if (chosen) {
       const name = yahooSearchStationName(chosen.name);
@@ -87,7 +87,7 @@ export function resolveYahooPlace(
 
 /**
  * 再検索で渡す目的地（issue #1674）。優先順位は 経路の到着駅 > 場所DBの最寄り駅 > 住所・名前。
- * 勤務の自動生成の移動は目的地が勤務先名で保存され、経路で選んだ駅（大日）はメモにしか無いため、
+ * 勤務の自動生成の移動は目的地が勤務先名で保存され、経路で選んだ駅（桜台）はメモにしか無いため、
  * 経路の到着駅が読めるときはそれを使う。読めなければ従来どおり保存済みの目的地を解決する。
  * 検索に渡すだけで、移動の保存値・下書きの目的地は変えない。
  */

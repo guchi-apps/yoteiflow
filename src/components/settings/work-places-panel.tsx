@@ -740,7 +740,7 @@ export function WorkPlacesPanel({
                     variant="flat"
                     className="h-10 min-w-0 flex-1"
                     aria-label="出張先を追加"
-                    placeholder="出張先を追加（例: 門真）"
+                    placeholder="出張先を追加（例: 緑丘）"
                     value={newTrip}
                     onChange={(event) => setNewTrip(event.target.value)}
                   />
