@@ -358,7 +358,36 @@ export function isYahooRouteText(text: string): boolean {
   return readYahooRouteStops(text).length > 0 || readYahooRouteRestartPoints(text).length > 0;
 }
 
+export type YahooRouteArrivalPoint = {
+  /** 到着駅の行番号（`YahooRouteStop.lineIndex` と同じ基準）。 */
+  lineIndex: number;
+  /** 経路の到着時刻（`HH:MM`）。読めなければ null。 */
+  arriveTime: string | null;
+  arriveDayOffset: number;
+  /** 検索の起点にする出発駅（今の移動を更新する扱いになる）。 */
+  origin: YahooRouteStop;
+};
+
+/**
+ * 到着駅の「再検索」（issue #2015）。出発駅を起点に、到着時刻を指定して経路全体を調べ直すための読み取り。
+ * 到着駅が住所・現在地（ドアtoドア）、または出発駅の再検索が出せない経路では null。
+ */
+export function readYahooRouteArrivalPoint(text: string): YahooRouteArrivalPoint | null {
+  const origin = readYahooRouteRestartPoints(text).find((stop) => stop.isOrigin);
+  if (!origin || readYahooRouteEndpoints(text).destination === null) return null;
+  const { last } = scanYahooRoute(text, 2, 0);
+  return last ? { ...last, origin } : null;
+}
+
 function readStopsFrom(text: string, minMarks: number, skip: number): YahooRouteStop[] {
+  return scanYahooRoute(text, minMarks, skip).stops;
+}
+
+function scanYahooRoute(
+  text: string,
+  minMarks: number,
+  skip: number,
+): { stops: YahooRouteStop[]; last: Omit<YahooRouteArrivalPoint, "origin"> | null } {
   const lines = text.split(/\r?\n/);
   const end = lines.findIndex((line) => line.includes("[Yahoo!乗換案内]"));
   const body = end === -1 ? lines : lines.slice(0, end);
@@ -367,7 +396,7 @@ function readStopsFrom(text: string, minMarks: number, skip: number): YahooRoute
     const trimmed = line.trim();
     return trimmed.startsWith("■") || trimmed.startsWith("▼") ? [index] : [];
   });
-  if (marks.length < minMarks) return [];
+  if (marks.length < minMarks) return { stops: [], last: null };
 
   let previous = -1;
   let dayOffset = 0;
@@ -427,7 +456,16 @@ function readStopsFrom(text: string, minMarks: number, skip: number): YahooRoute
     });
   });
 
-  return stops;
+  // ループの最後に残った到着が、末尾の印（到着駅）のもの
+  const final = pendingArrive as { time: string; dayOffset: number } | null;
+  return {
+    stops,
+    last: {
+      lineIndex: marks[marks.length - 1],
+      arriveTime: final?.time ?? null,
+      arriveDayOffset: final?.dayOffset ?? dayOffset,
+    },
+  };
 }
 
 /**

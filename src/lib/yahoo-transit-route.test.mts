@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   isYahooRouteText,
   parseYahooTransitRoute,
+  readYahooRouteArrivalPoint,
   readYahooRouteEndpoints,
   readYahooRouteRestartPoints,
   readYahooRouteStops,
@@ -382,4 +383,16 @@ test("isYahooRouteText: 乗換のある経路と直通を経路とみなし、�
   assert.equal(isYahooRouteText(SAMPLE), true);
   assert.equal(isYahooRouteText("■梅田\n↓ 13:00〜13:10\n■本社"), true);
   assert.equal(isYahooRouteText("■買うもの\n牛乳\n■やること"), false);
+});
+
+test("readYahooRouteArrivalPoint: 到着駅の行と到着時刻を返し、起点は出発駅（issue #2015）", () => {
+  const note = "■高槻市\n↓ 23:41〜23:50\n■南茨木\n↓ 23:58〜00:12\n■門真市";
+  const arrival = readYahooRouteArrivalPoint(note);
+  assert.deepEqual([arrival?.lineIndex, arrival?.arriveTime, arrival?.arriveDayOffset], [4, "00:12", 1]);
+  assert.deepEqual([arrival?.origin.station, arrival?.origin.isOrigin], ["高槻市", true]);
+});
+
+test("readYahooRouteArrivalPoint: 到着が住所・出発の時刻行が無い経路では出さない（issue #2015）", () => {
+  assert.equal(readYahooRouteArrivalPoint("■高槻市\n↓ 22:41〜22:50\n■大阪府門真市1-2-3"), null);
+  assert.equal(readYahooRouteArrivalPoint("■高槻市\n■門真市"), null);
 });

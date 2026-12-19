@@ -55,6 +55,14 @@ describe("applySharedRoute", () => {
     assert.match(draft.notice, /確かめてから保存/);
   });
 
+  it("到着指定の下書きは到着の日付で検索日と比べる（issue #2015）", () => {
+    const arriveOnly: TransitSearchSession = { ...session, draft: { ...session.draft, departAt: "", arriveAt: "2026-11-01T13:45" } };
+    assert.doesNotMatch(applySharedRoute(arriveOnly, route).notice, /違う日/);
+    const other = applySharedRoute(arriveOnly, { ...route, departAt: "2026-11-02T13:20", arriveAt: "2026-11-02T13:38" });
+    assert.match(other.notice, /違う日/);
+    assert.equal(other.arriveAt, "2026-11-02T13:38");
+  });
+
   it("再検索の続きは新規の移動のまま、元の移動の切り詰め情報を持ち回って案内する（issue #1642）", () => {
     const continueFrom = {
       travelId: "t0",

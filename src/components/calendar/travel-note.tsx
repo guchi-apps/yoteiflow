@@ -13,11 +13,23 @@ import {
 } from "@/components/ui/dialog";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { formatPickerDateLabel, formatPickerLabel, NO_TIME_LABEL } from "@/lib/date-time-picker";
+import { cn } from "@/lib/utils";
 import { clearTransitInNativeApp, hasNativeTransit, openTransitInNativeApp, type NativeTransitOpened } from "@/lib/native-transit";
 import { transitSearchCondition, yahooTransitAppLink } from "@/lib/yahoo-transit-app";
-import { resolveResearchDestination, resolveYahooPlace, yahooTransitLink } from "@/lib/yahoo-transit-link";
+import {
+  resolveResearchDestination,
+  resolveYahooPlace,
+  yahooTransitLink,
+  type YahooTransitBasis,
+} from "@/lib/yahoo-transit-link";
 import { originResearchDraft, rememberTransitSession } from "@/lib/transit-search-session";
-import { readYahooRouteEndpoints, readYahooRouteRestartPoints, truncateYahooRouteAt, type YahooRouteStop } from "@/lib/yahoo-transit-route";
+import {
+  readYahooRouteArrivalPoint,
+  readYahooRouteEndpoints,
+  readYahooRouteRestartPoints,
+  truncateYahooRouteAt,
+  type YahooRouteStop,
+} from "@/lib/yahoo-transit-route";
 import type { PlaceItem } from "@/services/notion/places";
 import type { TravelContinueFrom, TravelItem } from "@/types/calendar";
 
@@ -25,7 +37,10 @@ import { TimeFirstPickerDialog } from "./date-time-picker";
 import { isoToLocalInput, localInputToIso } from "./datetime-fields";
 import { FormRow } from "./event-form-row";
 
-type Segment = { kind: "text"; text: string } | { kind: "stop"; text: string; stop: YahooRouteStop };
+/** 再検索の開き方。`basis` はシートを開いた時点で選ぶ基準（到着駅のボタンは到着）。 */
+export type ResearchTarget = { stop: YahooRouteStop; basis: YahooTransitBasis };
+
+type Segment = { kind: "text"; text: string } | { kind: "stop"; text: string; label: string; target: ResearchTarget };
 
 /**
  * 移動のメモ（issue #1515）。Yahoo!乗換案内の経路なら、途中駅の行に「ここから再検索」を置く。
@@ -57,26 +72,36 @@ export function TravelNote({
    */
   travel?: TravelItem;
 }) {
-  const [selected, setSelected] = useState<YahooRouteStop | null>(null);
+  const [selected, setSelected] = useState<ResearchTarget | null>(null);
 
   const segments = useMemo<Segment[]>(() => {
     const stops = readYahooRouteRestartPoints(note);
     if (stops.length === 0) return [{ kind: "text", text: note }];
 
     const lines = note.split(/\r?\n/);
-    const byLine = new Map(stops.map((stop) => [stop.lineIndex, stop]));
+    const byLine = new Map<number, { label: string; target: ResearchTarget }>(
+      stops.map((stop) => [stop.lineIndex, { label: `${stop.station}から再検索`, target: { stop, basis: "depart" } }]),
+    );
+    // 到着駅は、出発駅から到着時刻を指定して調べ直す（issue #2015）
+    const arrival = readYahooRouteArrivalPoint(note);
+    if (arrival) {
+      byLine.set(arrival.lineIndex, {
+        label: `${readYahooRouteEndpoints(note).destination}着で再検索`,
+        target: { stop: arrival.origin, basis: "arrive" },
+      });
+    }
     const result: Segment[] = [];
     let buffer: string[] = [];
 
     lines.forEach((line, index) => {
-      const stop = byLine.get(index);
-      if (!stop) {
+      const entry = byLine.get(index);
+      if (!entry) {
         buffer.push(line);
         return;
       }
       if (buffer.length > 0) result.push({ kind: "text", text: buffer.join("\n") });
       buffer = [];
-      result.push({ kind: "stop", text: line, stop });
+      result.push({ kind: "stop", text: line, ...entry });
     });
     if (buffer.length > 0) result.push({ kind: "text", text: buffer.join("\n") });
     return result;
@@ -98,8 +123,8 @@ export function TravelNote({
                   variant="outline"
                   size="sm"
                   className="shrink-0"
-                  aria-label={`${segment.stop.station}から再検索`}
-                  onClick={() => setSelected(segment.stop)}
+                  aria-label={segment.label}
+                  onClick={() => setSelected(segment.target)}
                 >
                   <RefreshCw className="size-3.5" />
                   再検索
@@ -112,7 +137,8 @@ export function TravelNote({
 
       {selected && (
         <ResearchSheet
-          stop={selected}
+          stop={selected.stop}
+          initialBasis={selected.basis}
           startIso={startIso}
           timeZone={timeZone}
           destination={destination}
@@ -126,7 +152,10 @@ export function TravelNote({
   );
 }
 
-/** 再検索の確認シート。出発時刻は既定でその駅の発車時刻で、遅れたときは直せる。経路カードからも開く（issue #1763）。 */
+/**
+ * 再検索の確認シート。出発はその駅の発車時刻、到着は経路の到着時刻が初期値で、切り替えて直せる
+ * （issue #2015）。経路カードからも開く（issue #1763）。
+ */
 export function ResearchSheet({
   stop,
   startIso,
@@ -136,6 +165,7 @@ export function ResearchSheet({
   travel,
   noteText,
   originalIso,
+  initialBasis = "depart",
   onClose,
 }: {
   stop: YahooRouteStop;
@@ -147,22 +177,37 @@ export function ResearchSheet({
   places: PlaceItem[];
   travel?: TravelItem;
   noteText: string;
+  initialBasis?: YahooTransitBasis;
   onClose: () => void;
 }) {
   // 開いたままアンマウントすると<body>のpointer-eventsが残るため、閉じ切ってから返す。
   const [open, setOpen] = useState(true);
-  const [date, setDate] = useState(() => addDays(zonedDateKey(startIso, timeZone), stop.dayOffset));
-  const [time, setTime] = useState(stop.departTime ?? "");
-  // 欄を直しても元の出発日時が分かるよう、開いた時点の値を別に持つ（発車時刻が読めない駅では出さない）
-  const [originalDeparture] = useState(() => {
+  const [basis, setBasis] = useState<YahooTransitBasis>(initialBasis);
+  // 出発と到着は別々に持ち、切り替えても直した値を失わない
+  const [values, setValues] = useState<Record<YahooTransitBasis, { date: string; time: string }>>(() => {
+    const baseDate = zonedDateKey(startIso, timeZone);
+    const depart = { date: addDays(baseDate, stop.dayOffset), time: stop.departTime ?? "" };
+    const arrival = readYahooRouteArrivalPoint(noteText);
+    const [endDate, endTime] = travel ? isoToLocalInput(travel.end, timeZone).split("T") : [depart.date, ""];
+    const arrive = arrival?.arriveTime
+      ? { date: addDays(baseDate, arrival.arriveDayOffset), time: arrival.arriveTime }
+      : { date: endDate, time: endTime };
+    return { depart, arrive };
+  });
+  const { date, time } = values[basis];
+  const setValue = (nextDate: string, nextTime: string) =>
+    setValues((current) => ({ ...current, [basis]: { date: nextDate, time: nextTime } }));
+  // 欄を直しても元の日時が分かるよう、開いた時点の値を別に持つ（時刻が読めないときは出さない）
+  const [originals] = useState(() => {
+    const label = (value: { date: string; time: string }) => (value.time ? formatPickerLabel(value) : "");
+    let depart = label(values.depart);
     if (originalIso) {
       const [originalDate, originalTime] = isoToLocalInput(originalIso, timeZone).split("T");
-      return formatPickerLabel({ date: originalDate, time: originalTime });
+      depart = formatPickerLabel({ date: originalDate, time: originalTime });
     }
-    return stop.departTime
-      ? formatPickerLabel({ date: addDays(zonedDateKey(startIso, timeZone), stop.dayOffset), time: stop.departTime })
-      : "";
+    return { depart, arrive: label(values.arrive) };
   });
+  const basisLabel = basis === "depart" ? "出発" : "到着";
   // 日時の選択画面。開いた時点の値を持つ（時刻が空の駅では、いまの時刻から選び始める）
   const [picking, setPicking] = useState<{ date: string; time: string } | null>(null);
 
@@ -170,8 +215,7 @@ export function ResearchSheet({
   const readNow = () => isoToLocalInput(new Date().toISOString(), timeZone).split("T");
   const setNow = () => {
     const [nowDate, nowTime] = readNow();
-    setDate(nowDate);
-    setTime(nowTime);
+    setValue(nowDate, nowTime);
   };
 
   const close = () => {
@@ -182,12 +226,13 @@ export function ResearchSheet({
   const origin = resolveYahooPlace(stop.station, places);
   // 検索の目的地は経路の到着駅を優先する（issue #1674）。保存用の下書き（destination）は変えない
   const target = resolveResearchDestination(destination, readYahooRouteEndpoints(noteText).destination, places);
-  const departAt = date && time ? `${date}T${time}` : "";
-  const href = yahooTransitLink({ origin, destination: target, departAt, arriveAt: "", basis: "depart" });
+  const at = date && time ? `${date}T${time}` : "";
+  const searchTimes = { departAt: basis === "depart" ? at : "", arriveAt: basis === "arrive" ? at : "" };
+  const href = yahooTransitLink({ origin, destination: target, ...searchTimes, basis });
   // アプリ用のリンク（issue #1520）。Web用のURLはiOSでUniversal Linkとしてアプリに渡ると、日時の指定が
   // 捨てられて「いま」で検索される。移動の入力画面（#1330）と同じ `ytransit://` で日時ごと渡す。
   // 発着地・日時が揃わなければ null で、Web版だけで開く。
-  const condition = transitSearchCondition({ origin, destination: target, departAt, arriveAt: "", basis: "depart" });
+  const condition = transitSearchCondition({ origin, destination: target, ...searchTimes, basis });
   const appHref = condition.ok ? yahooTransitAppLink(condition) : null;
   const nativeTransit = useSyncExternalStore(() => () => {}, hasNativeTransit, () => false);
   const [opened, setOpened] = useState<NativeTransitOpened | null>(null);
@@ -203,8 +248,8 @@ export function ResearchSheet({
         // 共有で戻ったときの「検索した日と違う日です」は、実際に検索した日と比べる（issue #1770）。
         // 日時を指定せずに開いたときは元の移動の日時のまま
         originResearchDraft(travel, {
-          departAt: departAt || isoToLocalInput(travel.start, timeZone),
-          arriveAt: departAt ? "" : isoToLocalInput(travel.end, timeZone),
+          departAt: searchTimes.departAt || (at ? "" : isoToLocalInput(travel.start, timeZone)),
+          arriveAt: searchTimes.arriveAt || (at ? "" : isoToLocalInput(travel.end, timeZone)),
         }),
       );
       setOpened(
@@ -219,7 +264,10 @@ export function ResearchSheet({
     // 途中駅からの再検索は、共有で戻した経路を「元の移動の続き」として登録する下書きを置く（issue #1642）。
     // 続きにできない（移動に紐づかない・駅への到着が読めない）ときは下書きを持たず、移動の入力画面で
     // 置いた印が残っていると別の移動の下書きへ反映されうるため、開く前に消す。
-    const continueFrom = travel ? buildContinuation(travel, stop, noteText, timeZone, startIso, date, time) : null;
+    // 到着指定の日時は最終目的地に着く時刻で、この駅の到着の代わりには使えない（issue #2015）
+    const continueFrom = travel
+      ? buildContinuation(travel, stop, noteText, timeZone, startIso, searchTimes.departAt)
+      : null;
     if (!continueFrom) {
       clearTransitInNativeApp();
       setOpened(await openTransitInNativeApp({ appUrl: appHref ?? "", webUrl: href, session: null }));
@@ -229,8 +277,7 @@ export function ResearchSheet({
       origin: stop.station,
       destination: travel!.destination,
       mode: "PUBLIC_TRANSIT",
-      departAt: departAt,
-      arriveAt: "",
+      ...searchTimes,
       continueFrom,
     });
     setOpened(
@@ -247,7 +294,9 @@ export function ResearchSheet({
       {/* 開いた直後に出発日の欄へフォーカスが移ると端末の日付ピッカーが開くため、自動フォーカスを止める（issue #1641） */}
       <DialogContent position="bottom" onOpenAutoFocus={(event) => event.preventDefault()}>
         <DialogHeader>
-          <DialogTitle>{stop.station}から再検索</DialogTitle>
+          <DialogTitle>
+            {basis === "depart" ? `${stop.station}から再検索` : `${target?.name ?? destination}着で再検索`}
+          </DialogTitle>
         </DialogHeader>
 
         <div className="flex min-w-0 flex-col text-sm">
@@ -257,6 +306,22 @@ export function ResearchSheet({
             </p>
           </FormRow>
           <FormRow icon={<Clock />}>
+            <div role="group" aria-label="指定する時刻" className="flex overflow-hidden rounded-md border border-outline">
+              {(["depart", "arrive"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={basis === value}
+                  onClick={() => setBasis(value)}
+                  className={cn(
+                    "min-h-10 flex-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+                    basis === value && "bg-secondary-container font-bold text-on-secondary-container",
+                  )}
+                >
+                  {value === "depart" ? "出発" : "到着"}
+                </button>
+              ))}
+            </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -266,36 +331,42 @@ export function ResearchSheet({
                 }}
                 className="flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <span className="shrink-0 text-on-surface-variant">出発</span>
+                <span className="shrink-0 text-on-surface-variant">{basisLabel}</span>
                 <span className="flex min-w-0 flex-wrap gap-x-2">
                   <span>{formatPickerDateLabel({ date, time: null })}</span>
                   <span>{time || NO_TIME_LABEL}</span>
                 </span>
               </button>
-              <Button type="button" variant="outline" className="shrink-0 px-3 has-[>svg]:pl-3" aria-label="現在時刻にする" onClick={setNow}>
-                <Clock />
-                現在
-              </Button>
+              {basis === "depart" && (
+                <Button type="button" variant="outline" className="shrink-0 px-3 has-[>svg]:pl-3" aria-label="現在時刻にする" onClick={setNow}>
+                  <Clock />
+                  現在
+                </Button>
+              )}
             </div>
             {time && (
               <div>
                 {/* 時刻を入れたあとでも、時刻を指定しない検索へ戻せるようにする（issue #1785） */}
-                <Button type="button" variant="ghost" size="sm" onClick={() => setTime("")}>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setValue(date, "")}>
                   時刻を指定しない
                 </Button>
               </div>
             )}
-            {originalDeparture && <p className="pb-1 text-xs text-on-surface-variant">元の出発 {originalDeparture}</p>}
+            {originals[basis] && (
+              <p className="pb-1 text-xs text-on-surface-variant">
+                元の{basisLabel} {originals[basis]}
+              </p>
+            )}
             {!time && (
               <p className="pb-1 text-xs text-on-surface-variant">
-                時刻を入れると、その時刻に出発する経路で調べます。空のままでは時刻を指定せずに開きます。
+                時刻を入れると、その時刻に{basisLabel}する経路で調べます。空のままでは時刻を指定せずに開きます。
               </p>
             )}
           </FormRow>
           {nativeTransit && updatesTravel && (
             <FormRow icon={<Info />}>
               <p className="py-2 text-xs text-on-surface-variant">
-                出発駅からの再検索は、この移動を選んだ経路で更新します（保存の前に確かめられます）。
+                この再検索は、この移動を選んだ経路で更新します（保存の前に確かめられます）。
               </p>
             </FormRow>
           )}
@@ -336,13 +407,12 @@ export function ResearchSheet({
 
         {picking && (
           <TimeFirstPickerDialog
-            title="出発日時を設定"
+            title={`${basisLabel}日時を設定`}
             initialDate={picking.date}
             initialTime={picking.time}
             onCancel={() => setPicking(null)}
             onDone={(nextDate, nextTime) => {
-              setDate(nextDate);
-              setTime(nextTime);
+              setValue(nextDate, nextTime);
               setPicking(null);
             }}
           />
@@ -354,7 +424,7 @@ export function ResearchSheet({
 
 /**
  * 再検索駅までに切り詰めたあとの元の移動（issue #1642）。駅への到着時刻が読めないときは、再検索の
- * 出発日時を使う。切り詰め後の到着が出発以前になる（＝切り詰められない）ときは null。
+ * 出発日時（`searchDepartAt`・到着指定では空）を使う。切り詰め後の到着が出発以前になる（＝切り詰められない）ときは null。
  */
 function buildContinuation(
   travel: TravelItem,
@@ -362,15 +432,12 @@ function buildContinuation(
   noteText: string,
   timeZone: string,
   startIso: string,
-  searchDate: string,
-  searchTime: string,
+  searchDepartAt: string,
 ): TravelContinueFrom | null {
   const baseDate = zonedDateKey(startIso, timeZone);
   const arriveLocal = stop.arriveTime
     ? `${addDays(baseDate, stop.arriveDayOffset)}T${stop.arriveTime}`
-    : searchDate && searchTime
-      ? `${searchDate}T${searchTime}`
-      : "";
+    : searchDepartAt;
   if (!arriveLocal) return null;
   const arriveAt = localInputToIso(arriveLocal, timeZone);
   if (new Date(arriveAt).getTime() <= new Date(travel.start).getTime()) return null;
