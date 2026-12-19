@@ -16,6 +16,7 @@ import type {
 } from "@/types/calendar";
 import type { WorkRecordItem } from "@/types/work";
 
+import { fetchJsonWithTimeout, retryDelayMs } from "./calendar-fetch";
 import {
   taskOccurrenceCalendarDate,
   taskOccurrences,
@@ -62,12 +63,6 @@ export const FRESH_REQUEST_HEADER = "X-Dayspan-Fresh";
 
 /** 取得の失敗が続いても要求を出し続けないよう、再試行の間隔には下限を設ける。 */
 const MIN_REFRESH_SECONDS = 30;
-
-/**
- * 保存済み・取得元の一部失敗の応答で足し合わせたあと、確かな応答で置き換えるために取り直すまでの
- * 待ち（issue #1408・#1425。日・3日・週表示の `UNCERTAIN_RETRY_MS` と同じ値）。
- */
-const UNCERTAIN_RETRY_MS = 30_000;
 
 /** 日時文字列（YYYY-MM-DD または ISO 8601）の先頭は必ず YYYY-MM。 */
 function monthKeysBetween(start: string, end: string): string[] {
@@ -390,14 +385,19 @@ export function useCalendarChunks({
     };
   }, [seedPromise, seedMonths, seedEnabled, utils]);
 
-  // 保存済み・取得元の一部失敗の応答で足し合わせた月を、少し後に1回だけ取り直す（issue #1408・
-  // #1425）。取り直しも確かでなかったとき（通信・外部APIの失敗が続くとき）に30秒ごとの要求を
-  // 出し続けないよう、確かな応答が届くまでは同じ月を2回目には積まない。
-  const staleRetried = useRef(new Set<string>());
-  // 次のタイマーで取り直す月。取り直し済み（staleRetried）とは分け、前に取り直した月を巻き込まない。
+  // 保存済み・取得元の一部失敗の応答で足し合わせた月・取得に失敗した月を、少し後に取り直す
+  // （issue #1408・#1425・#2014）。確かな応答が届くまで、月ごとの回数から15秒→30秒→60秒…と
+  // 間隔を広げて繰り返す（`retryDelayMs`）。上限は自動更新の間隔のため、通信・外部APIの失敗が
+  // 続くときも正常時より頻繁には問い合わせない。
+  const retryAttempts = useRef(new Map<string, number>());
+  // 次のタイマーで取り直す月。
   const staleRetryPending = useRef(new Set<string>());
   const staleRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const invalidateRef = useRef<(months: string[] | null) => void>(() => {});
+  const autoRefreshMsRef = useRef(Math.max(autoRefreshSeconds, MIN_REFRESH_SECONDS) * 1000);
+  useEffect(() => {
+    autoRefreshMsRef.current = Math.max(autoRefreshSeconds, MIN_REFRESH_SECONDS) * 1000;
+  }, [autoRefreshSeconds]);
 
   useEffect(
     () => () => {
@@ -406,29 +406,44 @@ export function useCalendarChunks({
     [],
   );
 
+  const runStaleRetry = useCallback(() => {
+    staleRetryTimer.current = null;
+    // 取り直しは invalidate と同じ経路に乗せる。FRESH_REQUEST_HEADER が付くため、
+    // 遅い回線でもタイムアウトで再び保存済みへ倒れず最新を待てる（待ちすぎは打ち切りが止める）。
+    const pending = [...staleRetryPending.current];
+    staleRetryPending.current.clear();
+    if (pending.length > 0) invalidateRef.current(pending);
+  }, []);
+
+  // 通信が戻ったら、積んである取り直しを待たずに実行する（issue #2014）。
+  useEffect(() => {
+    const onOnline = () => {
+      // 回線が変わったので、再試行の間隔も最初から数え直す。
+      retryAttempts.current.clear();
+      if (!staleRetryTimer.current) return;
+      clearTimeout(staleRetryTimer.current);
+      runStaleRetry();
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [runStaleRetry]);
+
   const scheduleUncertainRetry = useCallback((months: string[], uncertain: boolean) => {
     if (!uncertain) {
-      months.forEach((month) => staleRetried.current.delete(month));
+      months.forEach((month) => retryAttempts.current.delete(month));
       return;
     }
+    if (months.length === 0) return;
 
-    const targets = months.filter((month) => !staleRetried.current.has(month));
-    if (targets.length === 0) return;
-    targets.forEach((month) => {
-      staleRetried.current.add(month);
+    const attempt = Math.max(...months.map((month) => retryAttempts.current.get(month) ?? 0));
+    months.forEach((month) => {
+      retryAttempts.current.set(month, (retryAttempts.current.get(month) ?? 0) + 1);
       staleRetryPending.current.add(month);
     });
 
     if (staleRetryTimer.current) clearTimeout(staleRetryTimer.current);
-    staleRetryTimer.current = setTimeout(() => {
-      staleRetryTimer.current = null;
-      // 取り直しは invalidate と同じ経路に乗せる。FRESH_REQUEST_HEADER が付くため、
-      // 遅い回線でもタイムアウトで再び保存済みへ倒れず最新を待てる。
-      const months = [...staleRetryPending.current];
-      staleRetryPending.current.clear();
-      invalidateRef.current(months);
-    }, UNCERTAIN_RETRY_MS);
-  }, []);
+    staleRetryTimer.current = setTimeout(runStaleRetry, retryDelayMs(attempt, autoRefreshMsRef.current));
+  }, [runStaleRetry]);
 
   const fetchMonths = useCallback(async (months: string[]) => {
     months.forEach((month) => inFlight.current.add(month));
@@ -445,17 +460,18 @@ export function useCalendarChunks({
 
     try {
       const params = new URLSearchParams({ months: months.join(",") });
-      const response = await fetch(`/api/calendar?${params.toString()}`, {
+      // 返事の来ない要求を待ち続けると、その月が「取得中」のまま以後の取り直しが止まる。
+      // 打ち切って失敗にする（issue #2014）。
+      const result = await fetchJsonWithTimeout<CalendarLoadResult>(`/api/calendar?${params.toString()}`, {
         headers: fresh ? { [FRESH_REQUEST_HEADER]: "1" } : undefined,
       });
-      if (!response.ok) throw new Error(`status ${response.status}`);
 
       // 通信が遅くてService Workerがタイムアウトで保存済みを代わりに返したとき（issue #718）。
       // 届いた応答ごとに毎回上書きする（loadError と同じ扱い）。
-      const responseStale = response.headers.get("X-Dayspan-Stale") === "1";
+      const responseStale = result.stale;
       setStale(responseStale);
 
-      const data = (await response.json()) as CalendarLoadResult;
+      const data = result.data;
       // 保存済み・取得元の一部失敗の応答は、表示中の項目を消さずに足し合わせる（issue #1425）。
       const uncertain = responseStale || data.errors.length > 0;
       const fetched = splitByMonth(
@@ -537,6 +553,8 @@ export function useCalendarChunks({
           ? null
           : "表示範囲の予定とタスクを取得できませんでした。",
       );
+      // 自動更新の間隔（既定5分）まで待たせず、間隔を広げながら取り直す（issue #2014）。
+      scheduleUncertainRetry(months, true);
     } finally {
       months.forEach((month) => inFlight.current.delete(month));
       onLoadingChangeRef.current(inFlight.current.size > 0);

@@ -21,6 +21,7 @@ import type {
 import type { WorkRecordItem } from "@/types/work";
 
 import { rangesWithin } from "./optimistic-events";
+import { fetchJsonWithTimeout, retryDelayMs } from "./calendar-fetch";
 import { mergeRangeResponse } from "./range-data-merge";
 import {
   FRESH_REQUEST_HEADER,
@@ -42,12 +43,6 @@ const MIN_REFRESH_SECONDS = 30;
  * 取ってあるため、少し待っても動かした先は埋まっている。
  */
 const FETCH_DEBOUNCE_MS = 250;
-
-/**
- * 保存済み・取得元の一部失敗の応答を足し合わせたあと、確かな応答で置き換えるために
- * 取り直すまでの待ち（issue #1377）。
- */
-const UNCERTAIN_RETRY_MS = 30_000;
 
 const EMPTY_RESULT: CalendarLoadResult = {
   events: [],
@@ -206,10 +201,17 @@ export function useCalendarRangeData({
   // 要求時刻が invalidate より古ければ、表示は更新しつつもう一度取りにいく。
   const invalidatedAtRef = useRef(0);
   const freshPendingRef = useRef(false);
-  // 確かでない応答のあとの取り直し（issue #1377）。取り直しの応答も確かでなかったとき
-  // （認可の失効のように続く失敗）に30秒ごとの要求を出し続けないよう、取り直しは1回に限る。
+  // 確かでない応答・取得の失敗のあとの取り直し（issue #1377・#2014）。確かな応答が届くまで
+  // 15秒→30秒→60秒…と間隔を広げて繰り返す（`retryDelayMs`）。上限は自動更新の間隔のため、
+  // 認可の失効のように続く失敗でも正常時より頻繁には問い合わせない。
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const retryPendingRef = useRef(false);
+  const retryAttemptRef = useRef(0);
+  // 積んである取り直しの中身。通信が戻ったときに待たずに実行するため、タイマーとは別に持つ。
+  const retryRunRef = useRef<(() => void) | null>(null);
+  const autoRefreshMsRef = useRef(Math.max(autoRefreshSeconds, MIN_REFRESH_SECONDS) * 1000);
+  useEffect(() => {
+    autoRefreshMsRef.current = Math.max(autoRefreshSeconds, MIN_REFRESH_SECONDS) * 1000;
+  }, [autoRefreshSeconds]);
 
   useEffect(
     () => () => {
@@ -217,6 +219,23 @@ export function useCalendarRangeData({
     },
     [],
   );
+
+  // 通信が戻ったら、積んである取り直しを待たずに実行する（issue #2014）。
+  useEffect(() => {
+    const onOnline = () => {
+      // 回線が変わったので、再試行の間隔も最初から数え直す。
+      retryAttemptRef.current = 0;
+      const run = retryRunRef.current;
+      if (!run) return;
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+      run();
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
 
   useEffect(() => {
     if (seedView === "month") return;
@@ -256,28 +275,46 @@ export function useCalendarRangeData({
     const requestedAt = Date.now();
     const fresh = freshPendingRef.current;
     freshPendingRef.current = false;
-    const isRetry = retryPendingRef.current;
-    retryPendingRef.current = false;
     if (retryTimerRef.current) {
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
     }
+    retryRunRef.current = null;
     inFlightKeyRef.current = targetKey;
     onLoadingChangeRef.current(true);
     // 「保存済みを表示中」の印は、届いた応答で切り替える。取り直しを始めた時点で下ろすと、
     // 動かすたびに帯が消えて出直し、グリッドが上下にずれる（issue #1425）。
 
+    // 少し後にもう一度取りにいく（取得判定の effect を起こす）。通信が戻ったとき（`online`）は
+    // 待ちを飛ばしてすぐ実行する（下の effect）。
+    const scheduleRetry = () => {
+      const delay = retryDelayMs(retryAttemptRef.current, autoRefreshMsRef.current);
+      retryAttemptRef.current += 1;
+      retryRunRef.current = () => {
+        retryRunRef.current = null;
+        // 保存済みが返るほど遅い回線でも最新を待てるよう、Service Workerのタイムアウトで
+        // 保存済みへ倒さない（FRESH_REQUEST_HEADER）。待ちすぎは打ち切り（20秒）が止める。
+        freshPendingRef.current = true;
+        fetchedRef.current = { key: null, fetchedAt: 0 };
+        setInvalidateNonce((n) => n + 1);
+      };
+      retryTimerRef.current = setTimeout(() => {
+        retryTimerRef.current = null;
+        retryRunRef.current?.();
+      }, delay);
+    };
+
     try {
       const params = new URLSearchParams({ view: targetView, date: targetAnchorKey });
-      const response = await fetch(`/api/calendar?${params.toString()}`, {
+      // 返事の来ない要求を待ち続けると、以後の取り直しがすべて止まる。打ち切って失敗にする（issue #2014）。
+      const result = await fetchJsonWithTimeout<CalendarLoadResult>(`/api/calendar?${params.toString()}`, {
         headers: fresh ? { [FRESH_REQUEST_HEADER]: "1" } : undefined,
       });
-      if (!response.ok) throw new Error(`status ${response.status}`);
 
       // 通信が遅くてService Workerがタイムアウトで保存済みを代わりに返したとき（issue #718）。
-      const responseStale = response.headers.get("X-Dayspan-Stale") === "1";
+      const responseStale = result.stale;
 
-      const data = normalize((await response.json()) as CalendarLoadResult);
+      const data = normalize(result.data);
       // 自分より後に発行された要求があれば、追い越された古い応答として捨てる。
       if (latestRequestIdRef.current !== requestId) return;
       // 保存済み・取得元の一部失敗の応答では、表示中の項目を消さずに足し合わせる（issue #1377）。
@@ -304,17 +341,12 @@ export function useCalendarRangeData({
         fetchedRef.current = { key: targetKey, fetchedAt: Date.now() };
       }
 
-      if (uncertain && !isRetry) {
+      if (uncertain) {
         // 足し合わせたぶんには、他の端末で消した・完了した項目が残りうる。少し後に取り直し、
-        // 確かな応答で置き換える。保存済みが返るほど遅い回線でも最新を待てるよう、
-        // Service Workerのタイムアウトで保存済みへ倒さない（FRESH_REQUEST_HEADER）。
-        retryTimerRef.current = setTimeout(() => {
-          retryTimerRef.current = null;
-          retryPendingRef.current = true;
-          freshPendingRef.current = true;
-          fetchedRef.current = { key: null, fetchedAt: 0 };
-          setInvalidateNonce((n) => n + 1);
-        }, UNCERTAIN_RETRY_MS);
+        // 確かな応答で置き換える。
+        scheduleRetry();
+      } else {
+        retryAttemptRef.current = 0;
       }
     } catch {
       if (latestRequestIdRef.current !== requestId) return;
@@ -327,6 +359,8 @@ export function useCalendarRangeData({
       setLoadError(
         isOfflineNow(offlineRef.current) ? null : "表示範囲の予定とタスクを取得できませんでした。",
       );
+      // 自動更新の間隔（既定5分）まで待たせず、間隔を広げながら取り直す（issue #2014）。
+      scheduleRetry();
     } finally {
       // 追い越された要求は、自分がin-flightの主でなくなっている（新しい要求が
       // inFlightKeyRef・ローディング表示を引き継いでいる）ため、ここで下ろさない。
