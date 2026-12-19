@@ -41,7 +41,7 @@ const departResponse = wrap(
 const arriveResponse = wrap(
   candidate({ name: "国道422号", meters: 78129, distance: "78.1 km", rep: [6600, "1 時間 50 分"], range: [5400, 7800, "1 時間 30 分～2 時間 10 分"], other: 1791508800, otherIndex: 8 }),
   candidate({ name: "国道163号", meters: 60552, distance: "60.6 km", rep: [7200, "2 時間"], range: [5400, 9600, "1 時間 30 分～2 時間 40 分"], other: 1791507000, otherIndex: 8 }),
-  candidate({ name: "京滋バイパス", meters: 72480, distance: "72.5 km", rep: [6600, "1 時間 50 分"], range: [5400, 9000, "1 時間 30 分～2 時間 30 分"], other: 1791507600, otherIndex: 8 }),
+  candidate({ name: "南部バイパス", meters: 72480, distance: "72.5 km", rep: [6600, "1 時間 50 分"], range: [5400, 9000, "1 時間 30 分～2 時間 30 分"], other: 1791507600, otherIndex: 8 }),
 );
 
 const departSchedule = { basis: "depart", local: "2026-10-07T14:08" } as const;
@@ -65,7 +65,7 @@ test("出発指定14:08＋代表50分＝14:58（予測幅の上限80分＝15:28�
 
 test("到着指定12:30−代表110分＝10:40（Googleが返す反対側の時刻で上書きしない）", () => {
   const candidates = parseDirectionsResponse(arriveResponse);
-  const kyoshi = candidates.find((item) => item.name === "京滋バイパス")!;
+  const kyoshi = candidates.find((item) => item.name === "南部バイパス")!;
   const times = scheduleCandidate(kyoshi, arriveSchedule, TZ);
   assert.equal(times.endAt, "2026-10-09T03:30:00.000Z"); // 12:30 JST
   assert.equal(times.minutes, 110);
@@ -138,7 +138,7 @@ test("fetch: 許可していないホスト・失敗・形式変更は取得失�
 });
 
 const dirUrl = (basis: 0 | 1, epoch: number) =>
-  `https://www.google.com/maps/dir/34.84,135.61/Dest/data=!4m1!2m4!6e${basis}!7e2!8j${epoch}!11b1!3e0`;
+  `https://www.google.com/maps/dir/35.84,139.61/Dest/data=!4m1!2m4!6e${basis}!7e2!8j${epoch}!11b1!3e0`;
 const share = (url: string, response: string) =>
   resolveGoogleMapsShare(url, {
     expand: async (value, parse) => ({ result: parse(value)!, url: value }),
@@ -195,7 +195,7 @@ test("共有（到着指定）: 3候補は選択式で、代表時間から 10:4
   assert.equal(byName["国道422号"].minutes, 110);
   assert.equal(byName["国道163号"].startAt, "2026-10-09T01:30:00.000Z"); // 10:30
   assert.equal(byName["国道163号"].minutes, 120);
-  assert.equal(byName["京滋バイパス"].startAt, "2026-10-09T01:40:00.000Z"); // 10:40（他候補の値が混ざらない）
+  assert.equal(byName["南部バイパス"].startAt, "2026-10-09T01:40:00.000Z"); // 10:40（他候補の値が混ざらない）
   for (const candidate of item.candidates ?? []) assert.equal(candidate.endAt, "2026-10-09T03:30:00.000Z");
   assert.match(item.notice ?? "", /1つ選んでください/);
 });
@@ -206,7 +206,7 @@ test("取得失敗: 発着地を保ち、日時・所要時間は未取得と明
     directions: async () => ({ ok: false, reason: "request_failed" }),
   }, TZ);
   assert.ok(result.ok);
-  assert.equal(result.item.origin, "34.84,135.61");
+  assert.equal(result.item.origin, "35.84,139.61");
   assert.equal(result.item.destination, "Dest");
   assert.equal(result.item.registrable, false);
   assert.equal(result.item.estimateSource, null);
@@ -230,7 +230,7 @@ test("表示文字列から分を読む（Googleの画面と同じ値）", () =>
 });
 
 test("車の代表時間は秒の切り上げではなく表示の分を採る（982秒＝「16 分」を17分にしない）", () => {
-  const [first] = parseDirectionsResponse(wrap(candidate({ name: "首都高", meters: 9293, distance: "9.3 km", rep: [982, "16 分"] })));
+  const [first] = parseDirectionsResponse(wrap(candidate({ name: "都市高速", meters: 9293, distance: "9.3 km", rep: [982, "16 分"] })));
   assert.equal(first.representativeMinutes, 16);
 });
 
@@ -250,11 +250,11 @@ test("徒歩の候補を読み、手順は候補にしない", () => {
 
 test("公共交通は運行間隔ではなく路線名を経路名にする", () => {
   const stamp = (epoch: number) => [epoch, "Asia/Tokyo", "13:10", 32400, epoch];
-  const lines = [[5, null, [3, "x.png", null, "地下鉄"]], [5, ["丸ノ内線", 1, "#f22d35", "#ffffff"]], [9], [5, ["銀座線", 1, "#f28e00", "#000000"]]];
+  const lines = [[5, null, [3, "x.png", null, "地下鉄"]], [5, ["丸ノ内線", 1, "#f22d35", "#ffffff"]], [9], [5, ["丘陵線", 1, "#f28e00", "#000000"]]];
   const [first] = parseDirectionsResponse(
     plainResponse([3, "4 分間隔", [7944, "7.9 km", 0], [1200, "20 分", 1200], null, [stamp(1791605400), stamp(1791606600)], null, [], null, null, null, null, null, null, lines]),
   );
-  assert.equal(first.name, "丸ノ内線 → 銀座線");
+  assert.equal(first.name, "丸ノ内線 → 丘陵線");
   assert.equal(first.representativeMinutes, 20);
   assert.equal(first.timeZone, "Asia/Tokyo");
 });
@@ -276,7 +276,7 @@ test("徒歩の経路でもGoogleの代表時間を使い、AIへ聞かない", 
 });
 
 test("Googleの代表時間53分を採用し、出発指定は出発＋53分・到着指定は到着−53分（日付またぎを含む・issue #1221）", async () => {
-  const walk = plainResponse([2, "御堂筋", [3900, "3.9 km", 0], [3180, "53 分"], null, null, null, []]);
+  const walk = plainResponse([2, "中央大通り", [3900, "3.9 km", 0], [3180, "53 分"], null, null, null, []]);
   const resolve = (url: string) =>
     resolveGoogleMapsShare(url, {
       expand: async (value, parse) => ({ result: parse(value)!, url: value }),
@@ -325,7 +325,7 @@ test("経路が無い応答（自転車の長距離など）は no_route とし�
 });
 
 test("旧形式の共有URLから経路ページを組み立てたときは、いまの条件で再取得したと断る", async () => {
-  const walk = plainResponse([2, "御堂筋", [3900, "3.9 km", 0], [3180, "53 分"], null, null, null, []]);
+  const walk = plainResponse([2, "中央大通り", [3900, "3.9 km", 0], [3180, "53 分"], null, null, null, []]);
   const result = await resolveGoogleMapsShare("https://maps.google.com/?saddr=A&daddr=B&dirflg=w", {
     expand: async (value, parse) => ({ result: parse(value)!, url: value }),
     directions: async (url) => {

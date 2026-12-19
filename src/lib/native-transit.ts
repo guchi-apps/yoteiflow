@@ -3,7 +3,7 @@
  *
  * 素の `<a href="ytransit://…">` だと、WKWebViewはアプリ未導入のとき何も起きず、Web版へ逃がせない。
  * アプリへ頼めば、開けなかったときに同じ条件のWeb検索をSafariで開ける。あわせて下書きのIDと表示名を
- * App Groupへ置かせ、共有拡張が「『梅田→本社』に反映」を出せるようにする。
+ * App Groupへ置かせ、共有拡張が「『楓町→本社』に反映」を出せるようにする。
  */
 
 import { NATIVE_TRANSIT_BRIDGE } from "@/lib/native-auth/native-app";

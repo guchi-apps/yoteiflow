@@ -9,7 +9,7 @@ const format = { formatTime: (iso: string) => iso.slice(11, 16), itemDateKey: (i
 const travel = {
   id: "t1",
   origin: "自宅",
-  destination: "渋谷",
+  destination: "南町",
   departAt: new Date("2026-10-06T09:00:00Z"),
   arriveAt: new Date("2026-10-06T10:00:00Z"),
 };
@@ -28,7 +28,7 @@ test("複数の何分前ごとに別の下書きを作り、出発時刻から�
   assert.equal(drafts.length, 2);
   assert.equal(drafts[0].scheduledAt.toISOString(), "2026-10-06T08:50:00.000Z");
   assert.notEqual(drafts[0].dedupeKey, drafts[1].dedupeKey);
-  assert.equal(drafts[0].title, "10分後 自宅 → 渋谷");
+  assert.equal(drafts[0].title, "10分後 自宅 → 南町");
 });
 
 test("親スイッチがオフなら作らない", () => {

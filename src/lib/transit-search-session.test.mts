@@ -6,7 +6,7 @@ import type { TravelItem } from "@/types/calendar";
 
 const session: TransitSearchSession = {
   id: "0b8f3c2e-1111-4222-8333-944445555666",
-  label: "梅田→本社",
+  label: "楓町→本社",
   draft: {
     origin: "自宅",
     destination: "本社",
@@ -23,7 +23,7 @@ const session: TransitSearchSession = {
 describe("matchTransitSession", () => {
   it("IDが一致し期限内のものだけ返す", () => {
     const raw = JSON.stringify(session);
-    assert.equal(matchTransitSession(raw, session.id, 1_000)?.label, "梅田→本社");
+    assert.equal(matchTransitSession(raw, session.id, 1_000)?.label, "楓町→本社");
     assert.equal(matchTransitSession(raw, session.id, 2_000), null);
     assert.equal(matchTransitSession(raw, "ffffffff-1111-4222-8333-944445555666", 1_000), null);
     assert.equal(matchTransitSession("{", session.id, 1_000), null);
@@ -37,17 +37,17 @@ describe("matchTransitSession", () => {
 });
 
 describe("applySharedRoute", () => {
-  const route = { origin: "梅田", destination: "淀屋橋", departAt: "2026-11-01T13:20", arriveAt: "2026-11-01T13:38", note: "梅田 13:20発\n淀屋橋 13:38着" };
+  const route = { origin: "楓町", destination: "大橋", departAt: "2026-11-01T13:20", arriveAt: "2026-11-01T13:38", note: "楓町 13:20発\n大橋 13:38着" };
 
   it("新規の下書きは選んだ経路で置き換え、元のメモ・紐づく予定・通知を残す", () => {
     const draft = applySharedRoute(session, route);
-    assert.equal(draft.origin, "梅田");
-    assert.equal(draft.destination, "淀屋橋");
+    assert.equal(draft.origin, "楓町");
+    assert.equal(draft.destination, "大橋");
     assert.equal(draft.departAt, "2026-11-01T13:20");
     assert.equal(draft.arriveAt, "2026-11-01T13:38");
     // 経路の詳細はメモに混ぜず別の項目へ入る（issue #1634）
     assert.equal(draft.note, "資料を持っていく");
-    assert.equal(draft.routeDetail, "梅田 13:20発\n淀屋橋 13:38着");
+    assert.equal(draft.routeDetail, "楓町 13:20発\n大橋 13:38着");
     assert.equal(draft.linkedEvent?.id, "e1");
     assert.deepEqual(draft.notification, { enabled: true, leadMinutes: [10] });
     assert.equal(draft.travel, undefined);
@@ -66,17 +66,17 @@ describe("applySharedRoute", () => {
   it("再検索の続きは新規の移動のまま、元の移動の切り詰め情報を持ち回って案内する（issue #1642）", () => {
     const continueFrom = {
       travelId: "t0",
-      title: "大阪→門真市",
-      destination: "南茨木",
+      title: "汐見→緑丘市",
+      destination: "南柳原",
       arriveAt: "2026-11-01T14:12:00.000Z",
-      routeDetail: "■大阪\n■南茨木",
+      routeDetail: "■汐見\n■南柳原",
     };
     const draft = applySharedRoute({ ...session, draft: { ...session.draft, continueFrom } }, route);
     assert.deepEqual(draft.continueFrom, continueFrom);
     assert.equal(draft.travel, undefined);
     assert.equal(draft.adoptCheck, false);
-    assert.match(draft.notice, /「大阪→門真市」の続きとして登録/);
-    assert.match(draft.notice, /「南茨木」までに切り詰まります/);
+    assert.match(draft.notice, /「汐見→緑丘市」の続きとして登録/);
+    assert.match(draft.notice, /「南柳原」までに切り詰まります/);
   });
 
   it("編集中の移動はそのまま持ち回り、同じ移動の更新になる", () => {
@@ -121,15 +121,15 @@ test("kind が違う印は取り出さない・旧い保存値は yahoo 扱い�
 });
 
 describe("出発駅からの再検索（issue #1645）", () => {
-  const route = { origin: "梅田", destination: "淀屋橋", departAt: "2026-11-01T13:20", arriveAt: "2026-11-01T13:38", note: "" };
+  const route = { origin: "楓町", destination: "大橋", departAt: "2026-11-01T13:20", arriveAt: "2026-11-01T13:38", note: "" };
   const base = {
     id: "t1",
-    title: "梅田 → 本社",
-    origin: "梅田",
+    title: "楓町 → 本社",
+    origin: "楓町",
     destination: "本社",
     via: [],
     note: "手書きのメモ",
-    routeDetail: "■梅田\n↓ 13:00〜13:10\n■本社",
+    routeDetail: "■楓町\n↓ 13:00〜13:10\n■本社",
     notification: null,
   } as unknown as TravelItem;
   const input = { departAt: "2026-11-01T13:00", arriveAt: "2026-11-01T13:10" };
@@ -145,14 +145,14 @@ describe("出発駅からの再検索（issue #1645）", () => {
   });
 
   it("旧データでメモに入っている経路は、メモを空にして経路の詳細へ移す", () => {
-    const legacy = { ...base, note: "■梅田\n↓ 13:00〜13:10\n▼京都\n↓ 13:12〜13:20\n■本社", routeDetail: null } as unknown as TravelItem;
+    const legacy = { ...base, note: "■楓町\n↓ 13:00〜13:10\n▼白樺\n↓ 13:12〜13:20\n■本社", routeDetail: null } as unknown as TravelItem;
     const draft = originResearchDraft(legacy, input);
     assert.equal(draft.note, "");
     assert.equal(draft.routeDetail, legacy.note);
   });
 
   it("直通（2駅）の旧データも、メモを空にして経路の詳細へ移す（issue #1763）", () => {
-    const legacy = { ...base, note: "■梅田\n｜ 13:00発\n｜ 13:10着\n■本社", routeDetail: null } as unknown as TravelItem;
+    const legacy = { ...base, note: "■楓町\n｜ 13:00発\n｜ 13:10着\n■本社", routeDetail: null } as unknown as TravelItem;
     const draft = originResearchDraft(legacy, input);
     assert.equal(draft.note, "");
     assert.equal(draft.routeDetail, legacy.note);
@@ -165,7 +165,7 @@ describe("isResearchDraft（issue #1746）", () => {
     assert.equal(
       isResearchDraft({
         ...session.draft,
-        continueFrom: { travelId: "t1", title: "大日→高槻市", destination: "南茨木", arriveAt: "2026-11-24T08:24:00.000Z", routeDetail: null },
+        continueFrom: { travelId: "t1", title: "桜台→青葉市", destination: "南柳原", arriveAt: "2026-11-24T08:24:00.000Z", routeDetail: null },
       }),
       true,
     );

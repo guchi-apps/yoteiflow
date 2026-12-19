@@ -7,7 +7,7 @@ import { workTodos, type WorkRecordItem } from "@/types/work";
 function rec(over: Partial<WorkRecordItem>): WorkRecordItem {
   return {
     id: "r",
-    title: "大阪",
+    title: "汐見",
     startDate: "2026-12-01",
     endDate: "2026-12-02",
     place: null,

@@ -36,7 +36,7 @@ export type PlaceItem = {
   stationMinutes?: number | null;
   /**
    * 最寄り駅の一覧（issue #1607）。先頭が優先で、`station` / `stationMinutes` は先頭の写し。
-   * Notionの「最寄り駅」欄に1行1駅（「高槻駅 20分」）で持つ。古い応答には無いので `placeStations()` で読む。
+   * Notionの「最寄り駅」欄に1行1駅（「青葉駅 20分」）で持つ。古い応答には無いので `placeStations()` で読む。
    */
   stations?: PlaceStation[];
 };
@@ -300,7 +300,7 @@ async function assertPlacePage(
  *
  * 住所・地点は**項目そのものが無い**ことに意味がある。`null` は「消す」で、項目を渡さない
  * ことは「触らない」を表す。同じにすると、DaySpanが読めない値（座標の欄に手で書かれた
- * `梅田駅の北側` のような文字列）が入っている場所を開いて保存しただけで、その文字が消える。
+ * `楓町駅の北側` のような文字列）が入っている場所を開いて保存しただけで、その文字が消える。
  */
 export type PlaceWriteInput = {
   name: string;

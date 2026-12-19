@@ -8,7 +8,7 @@ import type { WorkRecordItem, WorkSegment } from "@/types/work";
  *
  * ```
  * 08:45-12:00 在宅
- * 13:00-15:00 出張（大阪）
+ * 13:00-15:00 出張（汐見）
  * 2026-10-08 09:00-17:15 出張      ← 期間の記録は日付を前に置く。「出張」だけなら記録の行き先
  * ```
  *
@@ -177,7 +177,7 @@ export function segmentPlaceName(segment: WorkSegment, recordTitle: string): str
 }
 
 /**
- * 勤務の日別一覧に添える要約。`在宅 → 大阪 13:00〜 → 京都 16:00〜`。
+ * 勤務の日別一覧に添える要約。`在宅 → 汐見 13:00〜 → 白樺 16:00〜`。
  * 先頭の区切りは時刻を省く（その日の始まりで、行の左に日付が出ている）。
  */
 export function summarizeSegments(segments: WorkSegment[], recordTitle: string): string {

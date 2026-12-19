@@ -10,7 +10,7 @@ import {
   MAX_TRANSIT_JSON_BYTES,
 } from "@/lib/live-activity/transit";
 
-const ROUTE = `草津(滋賀県) ⇒ 高槻
+const ROUTE = `若葉(架空県) ⇒ 青葉
 2026年8月28日(金)
 20:58 ⇒ 21:46
 ------------------------------
@@ -18,28 +18,28 @@ const ROUTE = `草津(滋賀県) ⇒ 高槻
 乗換 1回
 ------------------------------
 
-■草津(滋賀県)
+■若葉(架空県)
 ↓ 20:58〜21:21
-↓ ＪＲ琵琶湖線 姫路行
-▼[乗換不要] 京都
+↓ ＪＲ湖岸線 港町行
+▼[乗換不要] 白樺
 ↓ 21:24〜21:46
-↓ ＪＲ京都線 姫路行
-■高槻
+↓ ＪＲ丘陵線 港町行
+■青葉
 `;
 
 const DEPART_AT = new Date("2026-08-28T11:50:00.000Z"); // 20:50 JST
 
-/** 京都で乗り換える経路（直通の注記なし）。 */
-const TRANSFER_ROUTE = ROUTE.replace("▼[乗換不要] 京都", "▼京都");
+/** 白樺で乗り換える経路（直通の注記なし）。 */
+const TRANSFER_ROUTE = ROUTE.replace("▼[乗換不要] 白樺", "▼白樺");
 
 test("[乗換不要]の駅は降車駅にせず、1つの乗車にまとめる", () => {
   const transit = buildLiveActivityTransit(ROUTE, DEPART_AT, "Asia/Tokyo");
   assert.ok(transit);
   assert.deepEqual(
     transit.rides.map((r) => [r.from, r.to, r.dep, r.arr]),
-    [["草津", "高槻", Date.parse("2026-08-28T20:58:00+09:00") / 1000, Date.parse("2026-08-28T21:46:00+09:00") / 1000]],
+    [["若葉", "青葉", Date.parse("2026-08-28T20:58:00+09:00") / 1000, Date.parse("2026-08-28T21:46:00+09:00") / 1000]],
   );
-  assert.equal(transit.rides[0].line, "ＪＲ琵琶湖線 姫路行");
+  assert.equal(transit.rides[0].line, "ＪＲ湖岸線 港町行");
 });
 
 test("乗る区間を時刻順に作り、時刻はUnix秒（Asia/Tokyo）", () => {
@@ -49,11 +49,11 @@ test("乗る区間を時刻順に作り、時刻はUnix秒（Asia/Tokyo）", () 
   assert.deepEqual(
     transit.rides.map((r) => [r.from, r.to, r.dep, r.arr]),
     [
-      ["草津", "京都", Date.parse("2026-08-28T20:58:00+09:00") / 1000, Date.parse("2026-08-28T21:21:00+09:00") / 1000],
-      ["京都", "高槻", Date.parse("2026-08-28T21:24:00+09:00") / 1000, Date.parse("2026-08-28T21:46:00+09:00") / 1000],
+      ["若葉", "白樺", Date.parse("2026-08-28T20:58:00+09:00") / 1000, Date.parse("2026-08-28T21:21:00+09:00") / 1000],
+      ["白樺", "青葉", Date.parse("2026-08-28T21:24:00+09:00") / 1000, Date.parse("2026-08-28T21:46:00+09:00") / 1000],
     ],
   );
-  assert.equal(transit.rides[0].line, "ＪＲ琵琶湖線 姫路行");
+  assert.equal(transit.rides[0].line, "ＪＲ湖岸線 港町行");
 });
 
 test("日をまたぐ経路は翌日へ繰り上げる", () => {
@@ -102,9 +102,9 @@ test("経路が無ければContentStateにtransitを含めない", () => {
 });
 
 test("番線は発車側だけを載せ、着だけの行や長すぎる表記は載せない", () => {
-  const route = TRANSFER_ROUTE.replace("↓ ＪＲ琵琶湖線 姫路行", "↓ ＪＲ琵琶湖線 姫路行\n↓ 3・4番線発 → 2番線着").replace(
-    "↓ ＪＲ京都線 姫路行",
-    "↓ ＪＲ京都線 姫路行\n↓ 4・5番線着",
+  const route = TRANSFER_ROUTE.replace("↓ ＪＲ湖岸線 港町行", "↓ ＪＲ湖岸線 港町行\n↓ 3・4番線発 → 2番線着").replace(
+    "↓ ＪＲ丘陵線 港町行",
+    "↓ ＪＲ丘陵線 港町行\n↓ 4・5番線着",
   );
   const transit = buildLiveActivityTransit(route, DEPART_AT, "Asia/Tokyo");
   assert.ok(transit);

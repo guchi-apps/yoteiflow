@@ -8,8 +8,8 @@ import {
 } from "@/lib/yahoo-transit-app";
 import type { YahooTransitPlace } from "@/lib/yahoo-transit-link";
 
-const station: YahooTransitPlace = { name: "梅田", query: "梅田", coordinates: null };
-const address: YahooTransitPlace = { name: "本社", query: "大阪府大阪市北区中之島1-1", coordinates: null };
+const station: YahooTransitPlace = { name: "楓町", query: "楓町", coordinates: null };
+const address: YahooTransitPlace = { name: "本社", query: "福岡県架空市北区中央町1-1", coordinates: null };
 const point: YahooTransitPlace = { name: "自宅", query: "自宅", coordinates: { lat: 34.7, lng: 135.5 } };
 
 function params(url: string | null): URLSearchParams {
@@ -21,8 +21,8 @@ function params(url: string | null): URLSearchParams {
 describe("yahooTransitAppLink", () => {
   it("公式の変換と同じ形で日時・基準を渡し、交通機関はすべて利用にする", () => {
     const p = params(yahooTransitAppLink({ origin: station, destination: address, at: "2026-11-01T09:30", basis: "arrive" }));
-    assert.equal(p.get("from"), "梅田");
-    assert.equal(p.get("to"), "大阪府大阪市北区中之島1-1");
+    assert.equal(p.get("from"), "楓町");
+    assert.equal(p.get("to"), "福岡県架空市北区中央町1-1");
     assert.equal(p.get("prop"), "y");
     assert.equal(p.get("d"), "20261101");
     assert.equal(p.get("t"), "0930");
@@ -68,6 +68,6 @@ describe("transitConditionSummary", () => {
   it("何で探すかと曜日つきの日時を出す", () => {
     const condition = transitSearchCondition({ origin: point, destination: address, departAt: "2026-11-01T09:05", arriveAt: "", basis: "depart" });
     assert.ok(condition.ok);
-    assert.equal(transitConditionSummary(condition), "自宅（地点で検索） → 大阪府大阪市北区中之島1-1（住所で検索）・11/1(日) 9:05 出発");
+    assert.equal(transitConditionSummary(condition), "自宅（地点で検索） → 福岡県架空市北区中央町1-1（住所で検索）・11/1(日) 9:05 出発");
   });
 });

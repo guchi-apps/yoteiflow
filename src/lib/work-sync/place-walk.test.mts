@@ -12,7 +12,7 @@ import type { PlaceItem } from "@/services/notion/places";
 
 const place = (over: Partial<PlaceItem>): PlaceItem => ({
   id: "p1",
-  name: "門真事業所",
+  name: "緑丘事業所",
   address: null,
   tags: [],
   coordinates: null,
@@ -21,24 +21,24 @@ const place = (over: Partial<PlaceItem>): PlaceItem => ({
 });
 
 test("紐づけ先を優先し、無ければ同名の場所を使う", () => {
-  const a = place({ id: "a", name: "門真" });
-  const b = place({ id: "b", name: "門真事業所" });
-  assert.equal(placeForWorkPlace("門真", "b", [a, b])?.id, "b");
-  assert.equal(placeForWorkPlace("門真", null, [a, b])?.id, "a");
-  assert.equal(placeForWorkPlace("門真", "zzz", [a, b])?.id, "a");
-  assert.equal(placeForWorkPlace("栗東", null, [a, b]), null);
+  const a = place({ id: "a", name: "緑丘" });
+  const b = place({ id: "b", name: "緑丘事業所" });
+  assert.equal(placeForWorkPlace("緑丘", "b", [a, b])?.id, "b");
+  assert.equal(placeForWorkPlace("緑丘", null, [a, b])?.id, "a");
+  assert.equal(placeForWorkPlace("緑丘", "zzz", [a, b])?.id, "a");
+  assert.equal(placeForWorkPlace("川辺", null, [a, b]), null);
 });
 
 test("最寄り駅の徒歩分と駅名は先頭の駅から取る", () => {
-  const p = place({ stations: [{ name: "大日駅", minutes: 8 }, { name: "門真市駅", minutes: 15 }] });
+  const p = place({ stations: [{ name: "桜台駅", minutes: 8 }, { name: "緑丘市駅", minutes: 15 }] });
   assert.equal(nearestStationWalk(p), 8);
-  assert.equal(nearestStationName(p), "大日駅");
+  assert.equal(nearestStationName(p), "桜台駅");
   assert.equal(nearestStationWalk(null), null);
-  assert.equal(nearestStationWalk(place({ stations: [{ name: "大日駅", minutes: null }] })), null);
+  assert.equal(nearestStationWalk(place({ stations: [{ name: "桜台駅", minutes: null }] })), null);
 });
 
 test("駅そのものの場所は最寄り駅を使わない", () => {
-  const p = place({ tags: ["駅・空港"], stations: [{ name: "大日駅", minutes: 8 }] });
+  const p = place({ tags: ["駅・空港"], stations: [{ name: "桜台駅", minutes: 8 }] });
   assert.equal(nearestStationWalk(p), null);
 });
 

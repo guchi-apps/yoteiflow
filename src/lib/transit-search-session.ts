@@ -67,7 +67,7 @@ export type TransitSearchKind = "yahoo" | "google";
 export type TransitSearchSession = {
   id: string;
   kind?: TransitSearchKind;
-  /** 共有拡張のボタンに出す名前（「梅田→本社」）。 */
+  /** 共有拡張のボタンに出す名前（「楓町→本社」）。 */
   label: string;
   draft: TransitSearchDraft;
   expiresAt: number;

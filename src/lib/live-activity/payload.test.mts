@@ -121,8 +121,8 @@ test("読み直しに失敗した回は何も送らず、記録なしはstopped�
 
 const transit = {
   rides: [
-    { from: "高槻市", to: "南茨木", dep: 1000, arr: 1500 },
-    { from: "南茨木", to: "大日", dep: 1700, arr: 2400 },
+    { from: "青葉市", to: "南柳原", dep: 1000, arr: 1500 },
+    { from: "南柳原", to: "桜台", dep: 1700, arr: 2400 },
   ],
 };
 

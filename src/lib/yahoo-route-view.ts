@@ -20,7 +20,7 @@ export type YahooRouteStationView = {
 };
 
 export type YahooRouteLegView = {
-  /** 路線・行き先（`ＪＲ京都線 姫路行`）。 */
+  /** 路線・行き先（`ＪＲ丘陵線 港町行`）。 */
   names: string[];
   /** 番線（`1番線発`）。 */
   platforms: string[];
@@ -247,7 +247,7 @@ function readHeader(line: string, view: YahooRouteView): void {
     view.arriveTime = toTime(range[3], range[4]);
     return;
   }
-  // 見出し（`草津 ⇒ 高槻`）と検索日はカードの駅の並び・移動の日時と重なるため出さない
+  // 見出し（`若葉 ⇒ 青葉`）と検索日はカードの駅の並び・移動の日時と重なるため出さない
   if (/⇒/.test(line) || /^\d{4}年\s*\d{1,2}月\s*\d{1,2}日/.test(line)) return;
 
   const minutes = /^所要時間\s*(?:(\d+)\s*時間)?\s*(?:(\d+)\s*分)?$/.exec(line);

@@ -18,11 +18,11 @@ export type JapaneseAddressParts = {
   city?: string;
   /** 郡・支庁など、市区町村と区の間に入る区分。 */
   district?: string;
-  /** 政令指定都市の区（大阪市の「北区」など）。 */
+  /** 政令指定都市の区（架空市の「北区」など）。 */
   suburb?: string;
-  /** 町名（「中桜塚」）。 */
+  /** 町名（「若松町」）。 */
   quarter?: string;
-  /** 丁目。「3」のような数字だけの形と、「渋谷二丁目」のような町名を含む形の両方が来る。 */
+  /** 丁目。「3」のような数字だけの形と、「青葉町二丁目」のような町名を含む形の両方が来る。 */
   neighbourhood?: string;
   /** 街区符号（「21」）。Nominatimは返さない。 */
   block?: string;
@@ -38,9 +38,9 @@ function isNumericChome(value: string): boolean {
 /**
  * 同じ地名を二重に並べずに繋ぐ。
  *
- * 「渋谷区」と「渋谷区」のように、上位の区分と同じ値が別の項目にも入っていることがある。
- * 突き合わせるのは区切りごとの値そのものにする（部分一致で落とすと、「渋谷区」を入れたあとの
- * 町名「渋谷」まで消えて「東京都渋谷区2-24-12」になる）。
+ * 「南区」と「南区」のように、上位の区分と同じ値が別の項目にも入っていることがある。
+ * 突き合わせるのは区切りごとの値そのものにする（部分一致で落とすと、「南区」を入れたあとの
+ * 町名「青葉町」まで消えて「東京都南区2-24-12」になる）。
  */
 function appendUnique(segments: string[], value: string | undefined): void {
   const trimmed = value?.trim();
@@ -53,7 +53,7 @@ function appendUnique(segments: string[], value: string | undefined): void {
  *
  * **街区符号が取れないときは住居番号ごと落とす。** Nominatimは日本の住所から
  * `addr:block_number` を落として `house_number` だけを返すため、そのまま繋ぐと
- * 渋谷2-21-1 が「渋谷二丁目1」という実在しない住所になる（issue #453）。
+ * 青葉町2-21-1 が「青葉町二丁目1」という実在しない住所になる（issue #453）。
  * 番地の無い住所は丁目までで正しく、誤った番地より地図で当たる地点が近い。
  */
 function buildBanchi(block: string | undefined, houseNumber: string | undefined): string | null {
@@ -71,7 +71,7 @@ function buildBanchi(block: string | undefined, houseNumber: string | undefined)
  * 日本の住所として読める順に組み立てる。1つも部品が無ければnull。
  *
  * Nominatimの `display_name` をそのまま使わないのは、細かい方から国まで逆順にカンマで
- * 並ぶため（「南改札, 玉川通り, 渋谷二丁目, …, 日本」）。予定表の場所欄に入れて読める形にならない。
+ * 並ぶため（「南改札, 中央通り, 青葉町二丁目, …, 日本」）。予定表の場所欄に入れて読める形にならない。
  */
 export function composeJapaneseAddress(parts: JapaneseAddressParts): string | null {
   const segments: string[] = [];
@@ -82,7 +82,7 @@ export function composeJapaneseAddress(parts: JapaneseAddressParts): string | nu
   const quarter = parts.quarter?.trim();
   const chome = parts.neighbourhood?.trim();
 
-  // 丁目が「渋谷二丁目」の形で町名を含んでいるときは、町名を別に繋がない（Nominatimはこの形）。
+  // 丁目が「青葉町二丁目」の形で町名を含んでいるときは、町名を別に繋がない（Nominatimはこの形）。
   if (quarter && !(chome && chome.includes(quarter))) appendUnique(segments, quarter);
   if (chome) segments.push(chome);
 
@@ -90,8 +90,8 @@ export function composeJapaneseAddress(parts: JapaneseAddressParts): string | nu
   const banchi = buildBanchi(parts.block, parts.houseNumber);
   if (!banchi) return result || null;
 
-  // 「中桜塚3」のように丁目が数字だけのときは、番地との境目が読めるようハイフンで繋ぐ
-  // （中桜塚3-1-1）。「渋谷二丁目」のように単位まで入っている形は、そのまま続ける。
+  // 「若松町3」のように丁目が数字だけのときは、番地との境目が読めるようハイフンで繋ぐ
+  // （若松町3-1-1）。「青葉町二丁目」のように単位まで入っている形は、そのまま続ける。
   return chome && isNumericChome(chome) ? `${result}-${banchi}` : result + banchi;
 }
 
@@ -112,12 +112,12 @@ function toKanjiNumber(value: string): string | null {
 /**
  * 番地を落として丁目までの住所にする（`composeJapaneseAddress()` の逆向き）。落とせなければnull。
  *
- * Nominatimの地名検索は、番地の入った日本の住所を引けない（`東京都渋谷区渋谷二丁目21-1`・
- * `大阪府豊中市中桜塚3-1-1` はいずれも該当なし。実測）。丁目までなら引けるため、
+ * Nominatimの地名検索は、番地の入った日本の住所を引けない（`◯◯区△△二丁目21-1`・
+ * `◯◯市△△町3-1-1` はいずれも該当なし。実測）。丁目までなら引けるため、
  * 完全な住所で見つからなかったときの予備にする。地図の中心を決めるだけなので、
  * 丁目の中心に立てば登録されている場所は画面の中に入る。
  *
- * 数字だけの丁目（`中桜塚3-1-1`）は漢数字へ直す。`中桜塚3` のまま引くとNominatimは
+ * 数字だけの丁目（`若松町3-1-1`）は漢数字へ直す。`若松町3` のまま引くとNominatimは
  * 一丁目を返し、別の丁目が中心になる（実測）。
  */
 export function broadenJapaneseAddress(address: string): string | null {
@@ -127,7 +127,7 @@ export function broadenJapaneseAddress(address: string): string | null {
   const chome = value.match(/^(.*丁目)\d+(?:-\d+)*$/);
   if (chome) return chome[1];
 
-  // 「…中桜塚3-1-1」。先頭の数字が丁目で、残りが番地。丁目は漢数字へ直す。
+  // 「…若松町3-1-1」。先頭の数字が丁目で、残りが番地。丁目は漢数字へ直す。
   const numeric = value.match(/^(.*[^0-9-])(\d+)(?:-\d+)+$/);
   if (numeric) {
     const kanji = toKanjiNumber(numeric[2]);
