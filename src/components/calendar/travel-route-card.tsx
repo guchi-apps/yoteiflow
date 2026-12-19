@@ -15,11 +15,11 @@ import {
   type YahooRouteTransfer,
   type YahooRouteView,
 } from "@/lib/yahoo-route-view";
-import { readYahooRouteRestartPoints, type YahooRouteStop } from "@/lib/yahoo-transit-route";
+import { readYahooRouteArrivalPoint, readYahooRouteRestartPoints } from "@/lib/yahoo-transit-route";
 import type { PlaceItem } from "@/services/notion/places";
 import type { TravelItem } from "@/types/calendar";
 
-import { ResearchSheet } from "./travel-note";
+import { ResearchSheet, type ResearchTarget } from "./travel-note";
 
 /** 駅と区間で共有する列。時刻・線・内容・ボタン。 */
 const COLUMNS = "grid grid-cols-[3rem_1rem_minmax(0,1fr)_auto] gap-x-2";
@@ -51,13 +51,15 @@ export function TravelRouteCard({
   readOnly: boolean;
   travel: TravelItem;
 }) {
-  const [selected, setSelected] = useState<YahooRouteStop | null>(null);
+  const [selected, setSelected] = useState<ResearchTarget | null>(null);
   const [rawOpen, setRawOpen] = useState(false);
   const rawId = useId();
   const restartPoints = useMemo(
     () => new Map(readYahooRouteRestartPoints(text).map((stop) => [stop.lineIndex, stop])),
     [text],
   );
+
+  const arrival = useMemo(() => readYahooRouteArrivalPoint(text), [text]);
 
   const rows = yahooRouteRows(view);
 
@@ -112,7 +114,18 @@ export function TravelRouteCard({
                     variant="outline"
                     size="sm"
                     aria-label={`${restart.station}から再検索`}
-                    onClick={() => setSelected(restart)}
+                    onClick={() => setSelected({ stop: restart, basis: "depart" })}
+                  >
+                    <RefreshCw className="size-3.5" />
+                    再検索
+                  </Button>
+                ) : arrival && station.lineIndex === arrival.lineIndex && !readOnly ? (
+                  // 到着駅は、出発駅から到着時刻を指定して調べ直す（issue #2015）
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`${station.name}着で再検索`}
+                    onClick={() => setSelected({ stop: arrival.origin, basis: "arrive" })}
                   >
                     <RefreshCw className="size-3.5" />
                     再検索
@@ -151,7 +164,8 @@ export function TravelRouteCard({
 
       {selected && (
         <ResearchSheet
-          stop={selected}
+          stop={selected.stop}
+          initialBasis={selected.basis}
           startIso={startIso}
           timeZone={timeZone}
           destination={destination}

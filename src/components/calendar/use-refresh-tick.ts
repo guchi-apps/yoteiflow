@@ -17,6 +17,9 @@ const TICK_MS = 60_000;
  * わずかに届かず1周遅れることがあるため細かく刻む）と、画面が再び見えたとき（`visibilitychange`・
  * `pageshow`・`focus`）に値を進める。呼び出し側は effect の依存に入れて判定をやり直すだけで、
  * 取り直すかどうかは従来どおり取得時刻で決める（進めただけでは外部APIへの往復は増えない）。
+ *
+ * 通信が戻ったとき（`online`）にも進める（issue #2014）。オフラインの間は取得の失敗のあとの
+ * 取り直しを積まないため、戻った時点で判定をやり直さないと次の1分刻みまで待つことになる。
  */
 export function useRefreshTick(enabled: boolean): number {
   const [tick, setTick] = useState(0);
@@ -32,12 +35,14 @@ export function useRefreshTick(enabled: boolean): number {
     document.addEventListener("visibilitychange", bump);
     window.addEventListener("pageshow", bump);
     window.addEventListener("focus", bump);
+    window.addEventListener("online", bump);
 
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", bump);
       window.removeEventListener("pageshow", bump);
       window.removeEventListener("focus", bump);
+      window.removeEventListener("online", bump);
     };
   }, [enabled]);
 
