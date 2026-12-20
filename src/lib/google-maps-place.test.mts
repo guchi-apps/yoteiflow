@@ -5,9 +5,9 @@ import { parseGoogleMapsPlaceUrl } from "@/lib/google-maps-place";
 
 test("place URLから名前・ピンの座標を読む（ピンを表示中心より優先）", () => {
   const place = parseGoogleMapsPlaceUrl(
-    "https://www.google.com/maps/place/%E6%9E%B6%E7%A9%BA%E5%9F%8E/@35.6873,139.5262,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x1!8m2!3d35.687315!4d139.526201",
+    "https://www.google.com/maps/place/%E6%9E%B6%E7%A9%BA%E5%9F%8E/@36.1873,138.5262,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x1!8m2!3d36.187315!4d138.526201",
   );
-  assert.deepEqual(place, { name: "架空城", address: null, coordinates: { lat: 35.687315, lng: 139.526201 } });
+  assert.deepEqual(place, { name: "架空城", address: null, coordinates: { lat: 36.187315, lng: 138.526201 } });
 });
 
 test("名前, 住所 の形は分ける", () => {
