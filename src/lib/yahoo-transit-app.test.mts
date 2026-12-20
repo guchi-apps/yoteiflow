@@ -10,7 +10,7 @@ import type { YahooTransitPlace } from "@/lib/yahoo-transit-link";
 
 const station: YahooTransitPlace = { name: "楓町", query: "楓町", coordinates: null };
 const address: YahooTransitPlace = { name: "本社", query: "福岡県架空市北区中央町1-1", coordinates: null };
-const point: YahooTransitPlace = { name: "自宅", query: "自宅", coordinates: { lat: 34.7, lng: 135.5 } };
+const point: YahooTransitPlace = { name: "自宅", query: "自宅", coordinates: { lat: 36.5, lng: 138.2 } };
 
 function params(url: string | null): URLSearchParams {
   assert.ok(url);
@@ -36,7 +36,7 @@ describe("yahooTransitAppLink", () => {
   });
 
   it("座標は 名前,経度,緯度 の順で渡す（Web用の flatlon と逆）", () => {
-    assert.equal(params(yahooTransitAppLink({ origin: point, destination: station, at: "2026-11-01T09:30", basis: "depart" })).get("from"), "自宅,135.5,34.7");
+    assert.equal(params(yahooTransitAppLink({ origin: point, destination: station, at: "2026-11-01T09:30", basis: "depart" })).get("from"), "自宅,138.2,36.5");
   });
 
   it("日時の形が違えば組み立てない", () => {

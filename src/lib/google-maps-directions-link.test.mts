@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { googleMapsDirectionsLink } from "@/lib/google-maps-directions-link";
 import { parseGoogleMapsRouteUrl } from "@/lib/google-maps-route";
 
-const home = { name: "自宅", address: "福岡県花園市若松町3-1-1", coordinates: { lat: 35.78, lng: 139.47 } };
+const home = { name: "自宅", address: "福岡県花園市若松町3-1-1", coordinates: { lat: 36.18, lng: 138.57 } };
 
 test("場所DBに当たる出発地は座標、目的地は文字列で渡す", () => {
   const url = googleMapsDirectionsLink({
@@ -15,7 +15,7 @@ test("場所DBに当たる出発地は座標、目的地は文字列で渡す", 
   });
   assert.equal(
     url,
-    "https://www.google.com/maps/dir/?api=1&destination=%E6%B1%90%E8%A6%8B%E9%A7%85&origin=35.78%2C139.47&travelmode=transit",
+    "https://www.google.com/maps/dir/?api=1&destination=%E6%B1%90%E8%A6%8B%E9%A7%85&origin=36.18%2C138.57&travelmode=transit",
   );
 });
 

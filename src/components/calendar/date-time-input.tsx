@@ -21,7 +21,9 @@ export function DateTimeInput({
   timeOnly,
   timeFirst,
   onClose,
+  dialogTitle,
 }: {
+  dialogTitle?: string;
   timeOnly?: boolean;
   timeFirst?: boolean;
   onClose?: () => void;
@@ -54,6 +56,7 @@ export function DateTimeInput({
       timeOnly={timeOnly}
       timeFirst={timeFirst}
       onClose={onClose}
+      dialogTitle={dialogTitle}
     />
   );
 }

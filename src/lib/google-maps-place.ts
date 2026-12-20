@@ -72,7 +72,7 @@ export function parseGoogleMapsPlaceUrl(input: string): GoogleMapsPlace | null {
   const queryText = decode(url.searchParams.get("q") ?? url.searchParams.get("query"));
   const raw = fromPath ?? queryText;
 
-  // 座標だけの文字列（`34.8,135.6`）は名前として使わない
+  // 座標だけの文字列（`36.1,138.6`）は名前として使わない
   const isCoordinateText = raw !== null && /^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(raw);
   const label = raw && !isCoordinateText ? raw : null;
   const coordinates = coordinatesFrom(url, `${url.pathname}${url.search}`);

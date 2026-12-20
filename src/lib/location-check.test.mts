@@ -26,7 +26,7 @@ test("locationIssue: 場所DBに住所付きで当たれば問題なし", () => 
 });
 
 test("locationIssue: 地点だけ登録された場所も問題なし", () => {
-  const places = [place({ coordinates: { lat: 34.7, lng: 135.5 } })];
+  const places = [place({ coordinates: { lat: 36.5, lng: 138.2 } })];
   assert.equal(locationIssue({ ...timed, location: "本社" }, places), null);
 });
 

@@ -29,10 +29,12 @@ export function ActivityPresetGrid({
         const Icon = key ? ACTIVITY_ICONS[key] : History;
 
         return (
+          // `has-[>svg]:px-1.5` は Button の既定サイズの `has-[>svg]:pl-4` を打ち消すため。
+          // `px-1.5` だけでは左が16pxのまま残り、中身が中央より右へ寄る（issue #2038）。
           <Button
             key={preset.id}
             variant={current ? "secondary" : "outline"}
-            className="type-title-small h-20 min-w-0 flex-col justify-center gap-1.5 rounded-lg px-1.5"
+            className="type-title-small h-20 min-w-0 flex-col justify-center gap-1.5 rounded-lg px-1.5 has-[>svg]:px-1.5"
             disabled={disabled || current}
             onClick={() => onSelect(preset)}
           >
