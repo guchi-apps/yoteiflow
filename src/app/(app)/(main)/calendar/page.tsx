@@ -134,7 +134,7 @@ export default async function CalendarPage({
       listActivityCalendarIds(user.id),
       listHolidayCalendarIds(user.id),
       getTravelSettings(user.id),
-      // 読み取り専用。listActivityPresets は初期項目を書き込むためここでは呼ばない（issue #907）。
+      // 読み取り専用。listActivityPresets は固定の項目を書き込むためここでは呼ばない（issue #907）。
       listActivityPresetIcons(user.id),
     ]);
 

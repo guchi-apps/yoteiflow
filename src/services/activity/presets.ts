@@ -1,15 +1,12 @@
 import type { Prisma } from "@prisma/client";
 
+import {
+  FIXED_ACTIVITY_NAMES,
+  isFixedActivity,
+  selectDisplayPresets,
+} from "@/lib/activity-presets";
 import { db } from "@/lib/db";
 import type { ActivityPresetItem } from "@/types/activity";
-
-/**
- * 記録の選択肢が1つも無いときに用意する初期値（issue #194）。
- *
- * 空の一覧から始めると、押せば記録できるという機能の形が画面に出ない。
- * よくある区切りをあらかじめ入れておき、要らないものは設定から消してもらう。
- */
-export const DEFAULT_ACTIVITY_NAMES = ["睡眠", "移動", "仕事", "プログラミング", "遊び"];
 
 /**
  * 表示順。sortOrder が同じ行でも並びが入れ替わらないよう、作成順を第二の基準にする
@@ -24,64 +21,70 @@ const PRESET_ORDER: Prisma.ActivityPresetOrderByWithRelationInput[] = [
 export const ACTIVITY_NAME_MAX_LENGTH = 40;
 
 /**
- * 記録の選択肢を返す。まだ初期値を入れたことがないユーザーには、入れてから返す。
+ * 記録画面に出す項目（固定4件＋直近の5件）を返す。固定の項目が無ければ作ってから返す。
  *
- * 初期値を入れるのは読み取りの側だが、無ければ作るという扱いにしておかないと、
- * 「設定画面を先に開いた人だけ使える」状態になる。並行に呼ばれても二重に増えないよう、
- * 一意制約（userId + name）に任せて skipDuplicates で足す。
- *
- * 「1件も無いなら入れる」だけでは判断しない。利用者が全部消しても開き直すたびに
- * 戻ってきて、消せない項目になってしまうため。
+ * 固定の項目も行として持つのは、アイコン・iOSのコントロール・内部APIがIDで扱うため。
+ * 並行に呼ばれても二重に増えないよう、一意制約（userId + name）に任せて skipDuplicates で足す。
  */
 export async function listActivityPresets(userId: string): Promise<ActivityPresetItem[]> {
-  const existing = await db.activityPreset.findMany({ where: { userId }, orderBy: PRESET_ORDER });
-  if (existing.length > 0) return existing.map(toItem);
+  let rows = await db.activityPreset.findMany({ where: { userId }, orderBy: PRESET_ORDER });
+  const missing = FIXED_ACTIVITY_NAMES.filter((name) => !rows.some((row) => row.name === name));
 
-  const setting = await db.uiSetting.findUnique({
-    where: { userId },
-    select: { activityPresetsSeeded: true },
-  });
-  if (setting?.activityPresetsSeeded) return [];
+  if (missing.length > 0) {
+    await db.activityPreset.createMany({
+      data: missing.map((name) => ({ userId, name, sortOrder: FIXED_ACTIVITY_NAMES.indexOf(name) })),
+      skipDuplicates: true,
+    });
+    rows = await db.activityPreset.findMany({ where: { userId }, orderBy: PRESET_ORDER });
+  }
 
-  // 印を先に立てる。作成の途中で失敗しても、次に開いたときに残りが足されるだけで済む
-  // （逆順にすると、印が立たないまま消した項目が何度でも戻ってくる）。
-  await db.uiSetting.upsert({
-    where: { userId },
-    create: { userId, activityPresetsSeeded: true },
-    update: { activityPresetsSeeded: true },
-  });
+  return selectDisplayPresets(rows).map(toItem);
+}
 
-  await db.activityPreset.createMany({
-    data: DEFAULT_ACTIVITY_NAMES.map((name, index) => ({ userId, name, sortOrder: index })),
-    skipDuplicates: true,
-  });
-
-  const seeded = await db.activityPreset.findMany({ where: { userId }, orderBy: PRESET_ORDER });
-  return seeded.map(toItem);
+/** 出している項目と同じ選び方の読み取り専用版。推測・通知・件数の表示に使う（何も書き込まない）。 */
+export async function listDisplayPresets(userId: string): Promise<ActivityPresetItem[]> {
+  const rows = await db.activityPreset.findMany({ where: { userId }, orderBy: PRESET_ORDER });
+  return selectDisplayPresets(rows).map(toItem);
 }
 
 /**
- * 選択肢を1つ足す。並びの末尾へ置く。
- * 途中へ割り込ませると、押す位置を覚えている利用者にとって並びが変わって見えるため。
+ * 記録を始めた項目を履歴に残す（自由記述の名前はここで項目になる）。固定の項目は何もしない。
+ * 記録そのものは始まっているため、失敗してもログに残すだけにする。
  */
-export async function createActivityPreset(
+export async function recordActivityUse(userId: string, name: string): Promise<void> {
+  if (isFixedActivity(name)) return;
+  try {
+    const lastUsedAt = new Date();
+    await db.activityPreset.upsert({
+      where: { userId_name: { userId, name } },
+      create: { userId, name, lastUsedAt },
+      update: { lastUsedAt },
+    });
+  } catch (error) {
+    console.error("[dayspan] failed to record activity history:", error);
+  }
+}
+
+/** 同じ名前の項目が（画面に出ていないものも含めて）あるか。 */
+export async function hasActivityPresetName(
   userId: string,
-  input: { name: string },
-): Promise<ActivityPresetItem> {
-  const last = await db.activityPreset.findFirst({
-    where: { userId },
-    orderBy: { sortOrder: "desc" },
+  name: string,
+  exceptId: string,
+): Promise<boolean> {
+  const found = await db.activityPreset.findFirst({
+    where: { userId, name, id: { not: exceptId } },
+    select: { id: true },
   });
+  return found !== null;
+}
 
-  const created = await db.activityPreset.create({
-    data: {
-      userId,
-      name: input.name,
-      sortOrder: (last?.sortOrder ?? -1) + 1,
-    },
+/** 固定の項目か。名前の変更・削除を断るのに使う。 */
+export async function isFixedActivityPreset(userId: string, presetId: string): Promise<boolean> {
+  const preset = await db.activityPreset.findFirst({
+    where: { id: presetId, userId },
+    select: { name: true },
   });
-
-  return toItem(created);
+  return preset !== null && isFixedActivity(preset.name);
 }
 
 /** 選択肢の名前を変える。他ユーザーの行を触れないよう userId で必ず絞る。 */
@@ -106,7 +109,7 @@ export async function updateActivityPreset(
 /**
  * 項目名 → アイコンキーの写像（カレンダー用・読み取り専用）。
  *
- * `listActivityPresets` は項目が無いと初期項目を書き込むため、カレンダーを開くだけの経路からは
+ * `listActivityPresets` は固定の項目が無いと書き込むため、カレンダーを開くだけの経路からは
  * 呼ばない。項目が無い利用者でも表示は変わらない（resolveActivityIcon が名前から既定を引く）。
  */
 export async function listActivityPresetIcons(userId: string): Promise<Record<string, string>> {
@@ -120,28 +123,6 @@ export async function listActivityPresetIcons(userId: string): Promise<Record<st
 export async function deleteActivityPreset(userId: string, presetId: string): Promise<boolean> {
   const result = await db.activityPreset.deleteMany({ where: { id: presetId, userId } });
   return result.count > 0;
-}
-
-/**
- * 並び順をまとめて保存する。渡されたIDの並びをそのまま sortOrder にする。
- *
- * 1つずつ入れ替えると、途中で失敗したときに同じ順位の行が残る。
- * 画面が持っている並び全体を受け取り、1つのトランザクションで置き換える。
- */
-export async function reorderActivityPresets(userId: string, ids: string[]): Promise<boolean> {
-  const owned = await db.activityPreset.findMany({ where: { userId }, select: { id: true } });
-  const ownedIds = new Set(owned.map((preset) => preset.id));
-
-  // 一部だけを並べ替えると、渡されなかった行の順位が宙に浮く。全件そろっているときだけ受ける。
-  if (ids.length !== ownedIds.size || ids.some((id) => !ownedIds.has(id))) return false;
-
-  await db.$transaction(
-    ids.map((id, index) =>
-      db.activityPreset.update({ where: { id }, data: { sortOrder: index } }),
-    ),
-  );
-
-  return true;
 }
 
 function toItem(preset: {

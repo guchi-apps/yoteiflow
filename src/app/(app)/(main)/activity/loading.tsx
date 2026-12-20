@@ -22,9 +22,9 @@ export default function Loading() {
             <SkeletonBlock className="h-4 w-24" />
 
             {/* 項目のボタン。実物と同じ高さ・列数にする。 */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:@lg/start:grid-cols-4">
-              {Array.from({ length: 6 }, (_, i) => (
-                <SkeletonBlock key={i} className="h-16 rounded-lg" />
+            <div className="grid grid-cols-3 gap-2">
+              {Array.from({ length: 9 }, (_, i) => (
+                <SkeletonBlock key={i} className="h-20 rounded-lg" />
               ))}
             </div>
           </div>

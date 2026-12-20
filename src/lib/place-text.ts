@@ -47,7 +47,7 @@ export function matchPlaceByText(text: string, places: PlaceItem[]): PlaceItem |
 }
 
 /**
- * 都道府県名。`[都道府県]` の1文字で探すと「白樺市」「県民ホール」に当たるため、名前で持つ。
+ * 都道府県名。`[都道府県]` の1文字で探すと「道の駅」「県民ホール」に当たるため、名前で持つ。
  * 祝日（`japanese-holidays.ts`）と同じく、外部に取りにいかず自前の表で判定する。
  */
 const PREFECTURES = [
@@ -157,7 +157,7 @@ export function placeDisplayName(text: string): string {
   // 先頭に郵便番号が付く値（`〒100-0001 東京都…`）は、先に外さないと郵便番号が名前として残る。
   const withoutLead = text.trim().replace(POSTAL_CODE_HEAD, "");
   const name = splitNameAndAddress(withoutLead)?.name ?? withoutLead;
-  // 住所の前に郵便番号が付いている値（`名前 〒530-0001 福岡県…`）は、名前の末尾に郵便番号が残る。
+  // 住所の前に郵便番号が付いている値（`名前 〒000-0003 福岡県…`）は、名前の末尾に郵便番号が残る。
   return name.replace(POSTAL_CODE_TAIL, "").trim() || text.trim();
 }
 

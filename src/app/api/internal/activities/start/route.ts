@@ -6,7 +6,7 @@ import { externalApiError } from "@/lib/api-error";
 import { db } from "@/lib/db";
 import { requireInternalEventsApiKey } from "@/lib/internal-auth";
 import { liveActivityResyncChange } from "@/lib/live-activity/payload";
-import { ACTIVITY_NAME_MAX_LENGTH } from "@/services/activity/presets";
+import { ACTIVITY_NAME_MAX_LENGTH, recordActivityUse } from "@/services/activity/presets";
 import {
   ActivityCalendarNotFoundError,
   getRunningActivity,
@@ -183,6 +183,8 @@ export async function POST(request: Request) {
         409,
       );
     }
+
+    if (result.status === "started" && !replayed) await recordActivityUse(userId, title);
 
     if (change === "started" && result.status === "started") {
       const started = result.running;

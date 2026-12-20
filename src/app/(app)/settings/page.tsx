@@ -24,6 +24,7 @@ import { SettingsShell } from "@/components/settings/settings-shell";
 import { AttentionDot } from "@/components/settings/attention-dot";
 import { Card } from "@/components/ui/card";
 import { countNotionActions } from "@/lib/notion-action-needed";
+import { listDisplayPresets } from "@/services/activity/presets";
 import type { PropertyMap } from "@/services/notion/task-database";
 import type { PlacePropertyMap } from "@/services/notion/place-database";
 import type { ShoppingPropertyMap } from "@/services/notion/shopping-database";
@@ -58,7 +59,7 @@ export default async function SettingsPage() {
     db.googleAccount.findMany({ where: { userId: user.id }, select: { email: true } }),
     db.notionConnection.findUnique({ where: { userId: user.id } }),
     db.uiSetting.findUnique({ where: { userId: user.id } }),
-    db.activityPreset.count({ where: { userId: user.id } }),
+    listDisplayPresets(user.id).then((presets) => presets.length),
     countNotificationDevices(user.id),
     getNotificationSettings(user.id),
     cookies(),
