@@ -98,6 +98,7 @@ export function EventDetailDialog({
   weekStartsOn = 0,
   onTravelLinkChanged,
   onActivityLinksChanged,
+  onActivityChanged,
   onOpenEventById,
   onOpenTravelById,
   renderEdit,
@@ -175,6 +176,8 @@ export function EventDetailDialog({
   onTravelLinkChanged?: (touched: TouchedRange[] | null) => void;
   /** 活動記録と予定の紐づけが変わったとき（issue #1514）。開いている予定へ反映して取り直す。 */
   onActivityLinksChanged?: (links: ActivityLinkItem[]) => void;
+  /** この予定から記録を始めた・止めた・紐づけを外したとき（issue #2029）。 */
+  onActivityChanged?: (touched: TouchedRange[] | null) => void;
   /** 紐づけの相手の予定を開く。手元に無ければ false（押せない表示にする）。 */
   onOpenEventById?: (eventId: string) => boolean;
   /** 活動記録に紐づいた移動を開く（issue #1810）。手元に無ければ false。 */
@@ -697,7 +700,7 @@ export function EventDetailDialog({
             </div>
           )}
 
-          {/* 活動記録と予定の紐づけ（issue #1514）。 */}
+          {/* 活動記録と予定の紐づけ（issue #1514）。予定側は開始・停止もできる（issue #2029）。 */}
           <ActivityLinkSection
             event={event}
             timeZone={timeZone}
@@ -705,6 +708,7 @@ export function EventDetailDialog({
             isActivity={isActivity}
             readOnly={readOnly}
             onChanged={(links) => onActivityLinksChanged?.(links)}
+            onActivityChanged={(touched) => onActivityChanged?.(touched)}
             onOpenEvent={(id) => onOpenEventById?.(id) ?? false}
             onOpenTravel={(id) => onOpenTravelById?.(id) ?? false}
           />
