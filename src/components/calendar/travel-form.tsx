@@ -217,6 +217,8 @@ export function TravelForm({
   // 「検索する日時」。利用者が直すまでは既存の出発・到着欄に追従し、既存欄・保存値には書き込まない（issue #1629）
   const [searchAtEdited, setSearchAtEdited] = useState<string | null>(null);
   const searchAt = searchAtEdited ?? ((basis === "arrive" ? arriveAt || departAt : departAt || arriveAt) || "");
+  // 今から出る電車を調べるときの1タップ（issue #2039）
+  const setSearchAtNow = () => setSearchAtEdited(isoToLocalInput(new Date().toISOString(), timeZone));
   // 探すボタンごとに基準側の条件とリンクを組み立てる。`basis`（時刻の固定側・保存値）は触らない
   const transitSearchFor = (side: TimeBasis) => {
     if (mode !== "PUBLIC_TRANSIT" || offline) return null;
@@ -1158,13 +1160,7 @@ export function TravelForm({
         {mode !== "PUBLIC_TRANSIT" && !offline && (
           <FormRow icon={<Search />}>
             <div className="flex flex-col gap-2 py-1">
-              <DateTimeInput
-                id="travel-search-at-google"
-                label="検索する日時"
-                flat
-                value={searchAt}
-                onChange={(value) => setSearchAtEdited(value)}
-              />
+              <SearchAtRow id="travel-search-at-google" value={searchAt} onChange={setSearchAtEdited} onNow={setSearchAtNow} />
               <div className="flex gap-2">
                 {(["depart", "arrive"] as const).map((side) => {
                   const href = googleSearchFor(side);
@@ -1197,7 +1193,7 @@ export function TravelForm({
                 </p>
               ) : !searchAt ? (
                 <p className="type-body-small text-on-surface-variant" role="status">
-                  Googleマップで日時を指定して探すには、検索する日時を入力してください。
+                  Googleマップで日時を指定して探すには、日時を入力してください。
                 </p>
               ) : null}
             </div>
@@ -1216,13 +1212,7 @@ export function TravelForm({
                 state={transitStations}
                 onChange={chooseTransitStation}
               />
-              <DateTimeInput
-                id="travel-search-at"
-                label="検索する日時"
-                flat
-                value={searchAt}
-                onChange={(value) => setSearchAtEdited(value)}
-              />
+              <SearchAtRow id="travel-search-at" value={searchAt} onChange={setSearchAtEdited} onNow={setSearchAtNow} />
               <div className="flex gap-2">
                 {(["depart", "arrive"] as const).map((side) => {
                   const search = side === "depart" ? transitDepart : transitArrive;
@@ -1271,7 +1261,7 @@ export function TravelForm({
                 </p>
               ) : (
                 <p className="type-body-small text-on-surface-variant" role="status">
-                  Yahoo!乗換案内で探すには、{transitDepart?.condition.ok === false ? transitDepart.condition.missing.join("・").replace("出発日時", "検索する日時") : ""}を入力してください。
+                  Yahoo!乗換案内で探すには、{transitDepart?.condition.ok === false ? transitDepart.condition.missing.join("・").replace("出発日時", "日時") : ""}を入力してください。
                 </p>
               )}
               {nativeTransit && (
@@ -1553,4 +1543,29 @@ export function toTravelDraft(travel: TravelItem, timeZone: string): TravelDraft
     note: travel.note ?? "",
     routeDetail: travel.routeDetail ?? "",
   };
+}
+
+/** 検索の日時と「現在」ボタンの1行。ボタンが次の行へ落ちないよう、見出しは短くする（issue #2039）。 */
+function SearchAtRow({
+  id,
+  value,
+  onChange,
+  onNow,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  onNow: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <DateTimeInput id={id} label="日時" flat value={value} onChange={onChange} />
+      </div>
+      <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1 px-2" onClick={onNow}>
+        <Clock />
+        現在
+      </Button>
+    </div>
+  );
 }
