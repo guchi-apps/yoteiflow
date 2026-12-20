@@ -174,6 +174,26 @@ export async function startActivity(
   };
 }
 
+/**
+ * 記録中の行が無い前提で置き、開始をMorrowへ知らせる。内部APIの開始（issue #1799）は前提の状態を
+ * 守るため `startActivity()` を通らないので、通知をここに置いて漏れを防ぐ（issue #2037）。
+ * すでに行があれば一意制約の例外になり、通知しない。
+ */
+export async function insertRunningActivity(data: {
+  userId: string;
+  title: string;
+  calendarId: string;
+  startedAt: Date;
+}): Promise<void> {
+  const row = await db.runningActivity.create({ data });
+
+  void notifyMorrowActivity(data.userId, {
+    type: "activity.started",
+    row,
+    occurredAt: row.startedAt,
+  });
+}
+
 export type StopResult =
   | { status: "not_running" }
   | { status: "saved"; range: ActivitySavedRange };

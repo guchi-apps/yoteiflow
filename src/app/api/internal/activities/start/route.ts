@@ -10,6 +10,7 @@ import { ACTIVITY_NAME_MAX_LENGTH, recordActivityUse } from "@/services/activity
 import {
   ActivityCalendarNotFoundError,
   getRunningActivity,
+  insertRunningActivity,
   resolveActivityCalendarId,
   resolveRecordTime,
   stopRunningActivity,
@@ -55,7 +56,7 @@ const deps: ActivityStartDeps = {
       }),
     (error) => error instanceof ActivityRecordChangedError,
   ),
-  insertRunning: insertRunningWith((data) => db.runningActivity.create({ data })),
+  insertRunning: insertRunningWith(insertRunningActivity),
 };
 
 /** 記録中の状態を読み直して、ライブアクティビティを合わせる。 */
