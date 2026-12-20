@@ -4,9 +4,9 @@ import test from "node:test";
 import { splitPlaceForDisplay } from "@/lib/place-text";
 
 test("名前と住所を分ける", () => {
-  assert.deepEqual(splitPlaceForDisplay("自宅 〒569-0076 福岡県青葉市xx"), {
+  assert.deepEqual(splitPlaceForDisplay("自宅 〒000-0002 福岡県青葉市xx"), {
     name: "自宅",
-    address: "〒569-0076 福岡県青葉市xx",
+    address: "〒000-0002 福岡県青葉市xx",
   });
   assert.deepEqual(splitPlaceForDisplay("さくらクリニック 楓町院 福岡県架空市北区1-1"), {
     name: "さくらクリニック 楓町院",

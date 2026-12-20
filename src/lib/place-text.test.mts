@@ -94,7 +94,7 @@ test("placeDisplayName: 分けられなければそのまま返す", () => {
 
 test("placeDisplayName は名前に続く郵便番号も落とす", async () => {
   const { placeDisplayName } = await import("@/lib/place-text");
-  assert.equal(placeDisplayName("楓町駅 〒530-0001 福岡県架空市北区楓町1"), "楓町駅");
+  assert.equal(placeDisplayName("楓町駅 〒000-0003 福岡県架空市北区楓町1"), "楓町駅");
   assert.equal(placeDisplayName("楓町駅 5300001 福岡県架空市北区楓町1"), "楓町駅");
 });
 

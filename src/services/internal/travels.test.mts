@@ -224,7 +224,7 @@ test("同一内容の既存があれば409相当で断り、confirmDuplicate付�
 test("同じキーで内容が違うと拒否する", async () => {
   const { run } = setup();
   await run("key-1");
-  await assert.rejects(() => run("key-1", { ...BODY, destination: "成田空港" }), /idempotency_key_reused/);
+  await assert.rejects(() => run("key-1", { ...BODY, destination: "丘上空港" }), /idempotency_key_reused/);
 });
 
 test("実在しない予定への紐づけは作らずに断る", async () => {
