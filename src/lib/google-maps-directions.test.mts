@@ -138,7 +138,7 @@ test("fetch: 許可していないホスト・失敗・形式変更は取得失�
 });
 
 const dirUrl = (basis: 0 | 1, epoch: number) =>
-  `https://www.google.com/maps/dir/35.84,139.61/Dest/data=!4m1!2m4!6e${basis}!7e2!8j${epoch}!11b1!3e0`;
+  `https://www.google.com/maps/dir/36.12,138.65/Dest/data=!4m1!2m4!6e${basis}!7e2!8j${epoch}!11b1!3e0`;
 const share = (url: string, response: string) =>
   resolveGoogleMapsShare(url, {
     expand: async (value, parse) => ({ result: parse(value)!, url: value }),
@@ -206,7 +206,7 @@ test("取得失敗: 発着地を保ち、日時・所要時間は未取得と明
     directions: async () => ({ ok: false, reason: "request_failed" }),
   }, TZ);
   assert.ok(result.ok);
-  assert.equal(result.item.origin, "35.84,139.61");
+  assert.equal(result.item.origin, "36.12,138.65");
   assert.equal(result.item.destination, "Dest");
   assert.equal(result.item.registrable, false);
   assert.equal(result.item.estimateSource, null);

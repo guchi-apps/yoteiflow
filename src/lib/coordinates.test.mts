@@ -10,16 +10,16 @@ test("0件は中心を決めない", () => {
 });
 
 test("1件はその地点を固定のズームで中心にする", () => {
-  const point = { lat: 35.7025, lng: 139.4959 };
+  const point = { lat: 36.1025, lng: 138.5959 };
   assert.deepEqual(fitBounds([point], SIZE, { singleZoom: 15 }), { center: point, zoom: 15 });
 });
 
 test("複数件はすべての地点が余白の内側に収まる", () => {
   const points: LatLng[] = [
-    { lat: 35.7809, lng: 139.4697 },
-    { lat: 35.7025, lng: 139.4959 },
-    { lat: 35.6937, lng: 139.5023 },
-    { lat: 35.7208, lng: 139.3615 },
+    { lat: 36.1809, lng: 138.5697 },
+    { lat: 36.1025, lng: 138.5959 },
+    { lat: 36.0937, lng: 138.6023 },
+    { lat: 36.1208, lng: 138.4615 },
   ];
   const padding = 48;
   const result = fitBounds(points, SIZE, { padding });
@@ -52,7 +52,7 @@ test("同じ地点が複数あっても上限のズームに留める", () => {
 });
 
 test("表示範囲の件数は枠の内側にある地点だけを数える", () => {
-  const center = { lat: 35.7025, lng: 139.4959 };
+  const center = { lat: 36.1025, lng: 138.5959 };
   const zoom = 14;
   const c = project(center, zoom);
   const at = (dx: number, dy: number) => {
@@ -67,9 +67,9 @@ test("表示範囲の件数は枠の内側にある地点だけを数える", ()
 
 test("拡大すると範囲の外へ出た地点は数えない", () => {
   const points: LatLng[] = [
-    { lat: 35.7809, lng: 139.4697 },
-    { lat: 35.7025, lng: 139.4959 },
-    { lat: 35.6937, lng: 139.5023 },
+    { lat: 36.1809, lng: 138.5697 },
+    { lat: 36.1025, lng: 138.5959 },
+    { lat: 36.0937, lng: 138.6023 },
   ];
   const fitted = fitBounds(points, SIZE)!;
   assert.equal(countInView(points, fitted, SIZE), 3);
@@ -80,7 +80,7 @@ test("精度円は距離を縮尺で割る（赤道・ズーム0は1ピクセル
   const { metersToPixels } = await import("@/lib/coordinates");
   assert.ok(Math.abs(metersToPixels(156_543.03392, 0, 0) - 1) < 1e-6);
   // ズームが1つ上がると同じ距離は2倍の大きさになる。
-  assert.ok(Math.abs(metersToPixels(100, 34.7, 16) / metersToPixels(100, 34.7, 15) - 2) < 1e-9);
+  assert.ok(Math.abs(metersToPixels(100, 36.5, 16) / metersToPixels(100, 36.5, 15) - 2) < 1e-9);
   // 高緯度ほど同じ距離が大きく見える。
   assert.ok(metersToPixels(100, 60, 15) > metersToPixels(100, 0, 15));
 });

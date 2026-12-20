@@ -9,7 +9,7 @@ const home: PlaceItem = {
   name: "自宅",
   address: "福岡県青葉市出丸町3-36",
   tags: [],
-  coordinates: { lat: 35.84, lng: 139.61 },
+  coordinates: { lat: 36.12, lng: 138.65 },
   station: "青葉駅",
   stationMinutes: 20,
   stations: [
@@ -33,7 +33,7 @@ describe("resolveYahooPlace（複数の最寄り駅・issue #1607）", () => {
     assert.deepEqual(resolveYahooPlace("自宅", [home], null), {
       name: "自宅",
       query: "福岡県青葉市出丸町3-36",
-      coordinates: { lat: 35.84, lng: 139.61 },
+      coordinates: { lat: 36.12, lng: 138.65 },
     });
   });
   it("stations を持たない古い値は station を使う", () => {
