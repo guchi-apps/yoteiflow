@@ -48,7 +48,10 @@ export function DateTimePickerField({
   timeOnly = false,
   timeFirst = false,
   onClose,
+  dialogTitle,
 }: {
+  /** モーダルの見出しに使う名前。欄の見出しを短くしたときに指定する（issue #2039）。 */
+  dialogTitle?: string;
   /** 時刻ホイールだけで完結させる。「決定」で確定してモーダルを閉じる（カレンダー面へ戻らない）。 */
   timeOnly?: boolean;
   /** 時刻ホイールを開いた状態で始め、日付の行も添える（`TimeFirstPickerDialog`・issue #1991）。 */
@@ -116,7 +119,7 @@ export function DateTimePickerField({
       )}
       {open && !timeFirst && (
         <PickerDialog
-          title={label}
+          title={dialogTitle ?? label}
           initial={parsed}
           allowNoTime={allowNoTime}
           defaultTime={defaultTime}

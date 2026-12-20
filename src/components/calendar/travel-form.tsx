@@ -1560,7 +1560,7 @@ function SearchAtRow({
   return (
     <div className="flex items-center gap-2">
       <div className="min-w-0 flex-1">
-        <DateTimeInput id={id} label="日時" flat value={value} onChange={onChange} />
+        <DateTimeInput id={id} label="日時" dialogTitle="検索" flat value={value} onChange={onChange} />
       </div>
       <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1 px-2" onClick={onNow}>
         <Clock />
