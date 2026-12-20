@@ -92,7 +92,13 @@ export async function getRunningActivity(userId: string): Promise<RunningActivit
  */
 export async function startActivity(
   userId: string,
-  input: { title: string; startedAt?: Date; travelId?: string },
+  input: {
+    title: string;
+    startedAt?: Date;
+    travelId?: string;
+    /** 予定の詳細から始めた場合の予定（issue #2029）。移動とは同時に持たない。 */
+    planned?: { calendarId: string; eventId: string; title: string };
+  },
 ): Promise<{ running: RunningActivityItem; saved: ActivitySavedRange | null }> {
   // 切り替えでは、前の記録の終わりと次の記録の始まりを同じ時刻にする。
   // それぞれで現在時刻を取ると、その間に何も記録していない数ミリ秒の隙間ができる。
@@ -133,19 +139,19 @@ export async function startActivity(
     throw new ActivityCalendarNotFoundError();
   }
 
+  const planned = input.travelId ? undefined : input.planned;
+  const link = {
+    travelId: input.travelId ?? null,
+    plannedCalendarId: planned?.calendarId ?? null,
+    plannedEventId: planned?.eventId ?? null,
+    plannedTitle: planned?.title.slice(0, 191) ?? null,
+  };
+
   const running = await db.runningActivity.upsert({
     where: { userId },
-    create: { userId, title: input.title, calendarId, startedAt, travelId: input.travelId ?? null },
+    create: { userId, title: input.title, calendarId, startedAt, ...link },
     // 切り替えでは前の記録の紐づけ先を引き継がない（issue #1839）
-    update: {
-      title: input.title,
-      calendarId,
-      startedAt,
-      travelId: input.travelId ?? null,
-      plannedCalendarId: null,
-      plannedEventId: null,
-      plannedTitle: null,
-    },
+    update: { title: input.title, calendarId, startedAt, ...link },
   });
 
   void notifyMorrowActivity(userId, {

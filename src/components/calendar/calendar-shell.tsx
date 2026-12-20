@@ -2400,6 +2400,7 @@ function CalendarBody({
             onOpenEvent({ ...viewingEvent, activityLinks: links });
             handleChanged([{ start: viewingEvent.start, end: viewingEvent.end }]);
           }}
+          onActivityChanged={handleChanged}
           onOpenEventById={(eventId) => {
             const target = data.events.find((item) => item.id === eventId);
             if (!target) return false;

@@ -6,6 +6,9 @@ import type { RunningActivityItem } from "@/types/activity";
 /** 操作が向けられた記録。サーバーへは前提条件として添え、違う記録への操作を断らせる。 */
 export type ExpectedRecord = { startedAt: string; title: string };
 
+/** 予定の詳細から始めた記録の紐づけ先（issue #2029）。 */
+export type PlannedEvent = { calendarId: string; eventId: string; title: string };
+
 type OpBase = {
   id: string;
   /** 操作した瞬間の端末の時刻（ISO 8601）。 */
@@ -22,7 +25,13 @@ type OpBase = {
 };
 
 export type PendingOp =
-  | (OpBase & { kind: "start"; presetId?: string; title: string; travelId?: string })
+  | (OpBase & {
+      kind: "start";
+      presetId?: string;
+      title: string;
+      travelId?: string;
+      planned?: PlannedEvent;
+    })
   | (OpBase & { kind: "stop"; expected: ExpectedRecord })
   | (OpBase & { kind: "discard"; expected: ExpectedRecord })
   | (OpBase & { kind: "updateStart"; startedAt: string; expected: ExpectedRecord });

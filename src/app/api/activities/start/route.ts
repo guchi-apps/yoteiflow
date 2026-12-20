@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { ACTIVITY_NAME_MAX_LENGTH } from "@/services/activity/presets";
 import { activityConflictResponse } from "@/app/api/activities/shared";
 import { ActivityCalendarNotFoundError, startActivity } from "@/services/activity/running";
+import { listActivityCalendarIds } from "@/services/activity/settings";
 
 type Body = {
   /** 選択肢から始める場合。記録する名前は選択肢のものになる。 */
@@ -17,6 +18,8 @@ type Body = {
   startedAt?: string;
   /** 移動の詳細から始めた場合の移動（issue #1810）。停止した記録をこの移動へ紐づける。 */
   travelId?: string;
+  /** 予定の詳細から始めた場合の予定（issue #2029）。停止した記録をこの予定へ紐づける。 */
+  planned?: { calendarId?: unknown; eventId?: unknown; title?: unknown };
 };
 
 /**
@@ -70,8 +73,27 @@ export async function POST(request: Request) {
     ? await db.travelPlan.findFirst({ where: { id: body.travelId, userId }, select: { id: true } })
     : null;
 
+  // 移動と同じく、使えない指定は断らずに紐づけだけ省く。活動記録どうしは紐づけない。
+  let planned: { calendarId: string; eventId: string; title: string } | undefined;
+  const { calendarId, eventId, title: plannedTitle } = body.planned ?? {};
+  if (typeof calendarId === "string" && typeof eventId === "string" && calendarId && eventId) {
+    const activityCalendarIds = await listActivityCalendarIds(userId);
+    if (!activityCalendarIds.includes(calendarId)) {
+      planned = {
+        calendarId,
+        eventId,
+        title: typeof plannedTitle === "string" ? plannedTitle : "",
+      };
+    }
+  }
+
   try {
-    const result = await startActivity(userId, { title, startedAt, travelId: travel?.id });
+    const result = await startActivity(userId, {
+      title,
+      startedAt,
+      travelId: travel?.id,
+      planned,
+    });
 
     // ライブアクティビティへ送る（#971）。応答を待たせないのは、
     // 送信先のプッシュサーバーへの往復が、押してから画面が変わるまでの時間になるため。

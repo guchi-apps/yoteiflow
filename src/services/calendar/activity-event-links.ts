@@ -209,6 +209,18 @@ export async function listActivityLinksForTravel(
   return links.map(toActivityLinkItem);
 }
 
+/** 予定に紐づいた活動記録。古い順。 */
+export async function listActivityLinksForEvent(
+  userId: string,
+  eventId: string,
+): Promise<ActivityLinkItem[]> {
+  const links = await db.activityEventLink.findMany({
+    where: { userId, plannedEventId: eventId },
+    orderBy: { recordStart: "asc" },
+  });
+  return links.map(toActivityLinkItem);
+}
+
 /** 移動を消したときに、指す先が無くなる紐づけを消す（記録の予定は残る）。 */
 export async function dropActivityLinksForTravel(userId: string, travelId: string): Promise<void> {
   await db.activityEventLink.deleteMany({ where: { userId, travelId } });

@@ -8,6 +8,7 @@ import {
   rebaseExpected,
   applyPendingOps,
   type PendingOp,
+  type PlannedEvent,
   type SendOutcome,
 } from "@/lib/activity-queue/ops";
 import { readQueue, setSyncState, writeQueue } from "@/lib/activity-queue/store";
@@ -38,6 +39,7 @@ async function sendOp(op: PendingOp): Promise<Sent> {
           title: op.presetId ? undefined : op.title,
           startedAt: op.at,
           travelId: op.travelId,
+          planned: op.planned,
         }),
       });
       break;
@@ -177,7 +179,14 @@ export async function flushActivityQueue(): Promise<FlushResult> {
 }
 
 export type SubmitInput =
-  | { kind: "start"; presetId?: string; title: string; at?: string; travelId?: string }
+  | {
+      kind: "start";
+      presetId?: string;
+      title: string;
+      at?: string;
+      travelId?: string;
+      planned?: PlannedEvent;
+    }
   | { kind: "stop"; at?: string }
   | { kind: "discard" }
   | { kind: "updateStart"; startedAt: string };
@@ -230,6 +239,7 @@ export async function submitActivityOp(
           presetId: input.presetId,
           title: input.title,
           travelId: input.travelId,
+          planned: input.planned,
           at: input.at ?? (withClientTime ? createdAt : undefined),
         };
       case "stop":

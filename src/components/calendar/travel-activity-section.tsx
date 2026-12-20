@@ -299,7 +299,7 @@ export function TravelActivitySection({
 }
 
 /** 経過時間は秒まで。毎秒の描き直しをこの行だけに閉じる。 */
-function RunningRow({
+export function RunningRow({
   running,
   disabled,
   onStop,
@@ -329,7 +329,7 @@ function RunningRow({
   );
 }
 
-function formatClock(iso: string, timeZone: string): string {
+export function formatClock(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat("ja-JP", {
     timeZone,
     hour: "2-digit",
@@ -339,7 +339,7 @@ function formatClock(iso: string, timeZone: string): string {
 }
 
 /** 「11/30 06:20–07:03（43分）」 */
-function formatSpan(record: ActivityLinkItem, timeZone: string): string {
+export function formatSpan(record: ActivityLinkItem, timeZone: string): string {
   const date = new Intl.DateTimeFormat("ja-JP", {
     timeZone,
     month: "numeric",
