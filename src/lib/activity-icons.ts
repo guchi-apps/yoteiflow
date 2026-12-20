@@ -64,6 +64,7 @@ const DEFAULT_ICON_BY_NAME: Record<string, ActivityIconKey> = {
   睡眠: "moon",
   移動: "navigation",
   仕事: "laptop",
+  風呂: "bath",
   プログラミング: "code",
   遊び: "gamepad",
 };

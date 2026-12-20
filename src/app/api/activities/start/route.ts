@@ -12,7 +12,7 @@ import { listActivityCalendarIds } from "@/services/activity/settings";
 type Body = {
   /** 選択肢から始める場合。記録する名前は選択肢のものになる。 */
   presetId?: string;
-  /** 選択肢に無いことを1回だけ記録する場合。 */
+  /** 選択肢に無いことを自由に入力して記録する場合。 */
   title?: string;
   /** 開始時刻（ISO 8601）。押し忘れて後から始めるとき以外は送らない。 */
   startedAt?: string;

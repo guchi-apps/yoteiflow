@@ -9,6 +9,7 @@ import { isUserIdAllowed } from "@/lib/access/user-access";
 import { db } from "@/lib/db";
 import { listEventNotificationSettings, toEventNotificationOverride } from "@/services/calendar/event-notification-settings";
 import { planTravelDrafts } from "@/services/notifications/plan-travels";
+import { listDisplayPresets } from "@/services/activity/presets";
 import { toGuessEvents } from "@/services/activity/guess";
 import { listActivityCalendarIds } from "@/services/activity/settings";
 import { loadGoogleEvents } from "@/services/calendar/load";
@@ -305,7 +306,7 @@ async function planActivityGuesses(
   windowEnd: Date,
   utils: ReturnType<typeof createCalendarDateUtils>,
 ): Promise<JobDraft[]> {
-  const presets = await db.activityPreset.findMany({ where: { userId }, select: { id: true, name: true } });
+  const presets = await listDisplayPresets(userId);
   if (presets.length === 0) return [];
 
   const arriveFrom = new Date(now.getTime() - GUESS_NOTIFY_MAX_AFTER_ARRIVAL_MINUTES * 60_000);

@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 
 import { isActivityIconKey } from "@/lib/activity-icons";
+import { isFixedActivity } from "@/lib/activity-presets";
 import { requireUserId } from "@/lib/auth-user";
 import {
   ACTIVITY_NAME_MAX_LENGTH,
   deleteActivityPreset,
-  listActivityPresets,
+  hasActivityPresetName,
+  isFixedActivityPreset,
   updateActivityPreset,
 } from "@/services/activity/presets";
 
@@ -36,8 +38,14 @@ export async function PATCH(
       );
     }
 
-    const existing = await listActivityPresets(userId);
-    if (existing.some((preset) => preset.name === name && preset.id !== presetId)) {
+    if (await isFixedActivityPreset(userId, presetId)) {
+      return NextResponse.json(
+        { error: "fixed_preset", message: "この項目の名前は変えられません。" },
+        { status: 403 },
+      );
+    }
+    // 固定の名前と、画面に出ていない履歴の名前にもぶつけない（一意制約）。
+    if (isFixedActivity(name) || (await hasActivityPresetName(userId, name, presetId))) {
       return NextResponse.json(
         { error: "duplicated", message: "同じ名前の項目がすでにあります。" },
         { status: 409 },
@@ -73,6 +81,12 @@ export async function DELETE(
   }
 
   const { presetId } = await params;
+  if (await isFixedActivityPreset(userId, presetId)) {
+    return NextResponse.json(
+      { error: "fixed_preset", message: "この項目は削除できません。" },
+      { status: 403 },
+    );
+  }
   const deleted = await deleteActivityPreset(userId, presetId);
 
   if (!deleted) {

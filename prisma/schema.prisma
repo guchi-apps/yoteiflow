@@ -343,6 +343,9 @@ model ActivityPreset {
   // カレンダー等に出すアイコンのキー（src/lib/activity-icons.ts）。未設定は名前から既定を引く。
   icon String?
 
+  // 最後にこの名前で記録を始めた日時。固定4項目以外は新しい順に5件を出す（issue #2030）
+  lastUsedAt DateTime?
+
   // 保存先カレンダーはここには持たない。項目によらず1つ（UiSetting.activityCalendarId）。
 
   createdAt DateTime @default(now())

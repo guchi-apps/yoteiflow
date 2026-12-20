@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { recordActivityUse } from "@/services/activity/presets";
 import { getActivityCalendarId } from "@/services/activity/settings";
 import { linkRecordToEvent, linkRecordToTravel } from "@/services/calendar/activity-event-links";
 import { clearTodayEventsCache } from "@/services/activity/today-cache";
@@ -153,6 +154,8 @@ export async function startActivity(
     // 切り替えでは前の記録の紐づけ先を引き継がない（issue #1839）
     update: { title: input.title, calendarId, startedAt, ...link },
   });
+
+  await recordActivityUse(userId, running.title);
 
   void notifyMorrowActivity(userId, {
     type: "activity.started",

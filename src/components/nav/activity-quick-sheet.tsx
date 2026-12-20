@@ -6,6 +6,7 @@ import { useOffline } from "next/offline";
 import { useEffect, useState, useTransition } from "react";
 import { Square } from "lucide-react";
 
+import { ActivityPresetGrid } from "@/components/activity/preset-grid";
 import { formatElapsed } from "@/components/calendar/activity-format";
 import { readErrorMessage } from "@/components/calendar/response-error";
 import { useNowIso } from "@/components/calendar/use-clock";
@@ -174,37 +175,20 @@ export function ActivityQuickSheet({
 
         {presets === null ? (
           <p className="type-body-small text-on-surface-variant">読み込んでいます…</p>
-        ) : presets.length === 0 ? (
-          <p className="type-body-small text-on-surface-variant">
-            項目がありません。記録の画面から追加してください。
-          </p>
         ) : (
           <>
             {running && <p className="type-title-small text-on-surface-variant">切り替える</p>}
 
-            {/* 押す対象は指の幅で確保する。歩きながら・作業を切り替えながら押すため。 */}
-            <div className="grid grid-cols-2 gap-2">
-              {presets.map((preset) => {
-                // 記録中の項目そのものを押しても、同じ内容で始め直すだけになる。
-                const current = running?.title === preset.name;
-
-                return (
-                  <Button
-                    key={preset.id}
-                    variant={current ? "secondary" : "outline"}
-                    className="type-title-small h-12 justify-center rounded-lg px-3"
-                    disabled={disabled || current}
-                    onClick={() => start(preset)}
-                  >
-                    <span className="truncate">{preset.name}</span>
-                  </Button>
-                );
-              })}
-            </div>
+            <ActivityPresetGrid
+              presets={presets}
+              currentTitle={running?.title}
+              disabled={disabled}
+              onSelect={start}
+            />
           </>
         )}
 
-        {/* 項目の追加・その他を1回だけ記録することはこの画面では行わない（記録の画面にある）。 */}
+        {/* その他を記録することはこの画面では行わない（記録の画面にある）。 */}
         <Button variant="ghost" size="sm" asChild className="self-start">
           <Link href="/activity" onClick={() => onOpenChange(false)}>
             記録の画面へ

@@ -14,6 +14,7 @@ import {
 } from "@/components/activity/activity-time";
 import { ActivityGuessCard, useActivityGuess } from "@/components/activity/activity-guess-card";
 import { DepartureTrainCard } from "@/components/activity/departure-train-card";
+import { ActivityPresetGrid } from "@/components/activity/preset-grid";
 import { RunningLinkField } from "@/components/activity/running-link";
 import { formatElapsed } from "@/components/calendar/activity-format";
 import { DateTimeInput } from "@/components/calendar/date-time-input";
@@ -492,39 +493,16 @@ export function ActivityScreen({
               </div>
             )}
 
-            {presets.length === 0 ? (
-              <p className="type-body-medium text-on-surface-variant">
-                項目がありません。「項目を編集」からよく記録するものを追加してください。
-              </p>
-            ) : (
-              // 押す対象は指の幅で確保する。記録は歩きながら・作業を切り替えながら押すことが
-              // 多く、狙って押さなければならない大きさだと、その場で押すのをやめてしまう。
-              // 1段に並ぶ数は右の列の幅で増やす（issue #636）。768px未満では従来どおり2〜3列。
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:@lg/start:grid-cols-4">
-                {presets.map((preset) => {
-                  // 記録中の項目そのものを押しても、同じ内容で開始し直すだけになる。
-                  const current = running?.title === preset.name;
-
-                  return (
-                    <Button
-                      key={preset.id}
-                      variant={current ? "secondary" : "outline"}
-                      className="type-title-small h-16 justify-center rounded-lg px-3"
-                      disabled={startDisabled || current}
-                      onClick={() => start({ presetId: preset.id })}
-                    >
-                      <PresetIcon preset={preset} />
-                      <span className="truncate">{preset.name}</span>
-                    </Button>
-                  );
-                })}
-              </div>
-            )}
+            <ActivityPresetGrid
+              presets={presets}
+              currentTitle={running?.title}
+              disabled={startDisabled}
+              onSelect={(preset) => start({ presetId: preset.id })}
+            />
           </div>
 
           {/*
-            選択肢に無いことを1回だけ記録する欄。
-            設定画面へ項目を足しに行かせると、いま始めたい記録がその間ずっと止まる。
+            選択肢に無いことを記録する欄。ここで始めた名前は、次から上の履歴に並ぶ（issue #2030）。
           */}
           <div className="flex items-end gap-2 @4xl/main:col-start-2">
             {/* ラベル付きの入力欄は枠（fieldShell）が幅を持つため、伸ばすのは外側の箱にする。
@@ -533,7 +511,7 @@ export function ActivityScreen({
             <div className="min-w-0 flex-1 border-b border-outline focus-within:border-primary">
               <Input
                 id="activity-title"
-                label="その他（1回だけ記録する）"
+                label="その他（自由に入力）"
                 variant="flat"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}

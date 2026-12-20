@@ -20,7 +20,7 @@ export const DEFAULT_SLEEP_TARGET_MINUTES = 420;
  */
 export const SLEEP_RANGE_DAYS = [14, 30] as const;
 
-/** 睡眠として数える項目名の既定。活動記録の初期項目（DEFAULT_ACTIVITY_NAMES）の先頭と同じ。 */
+/** 睡眠として数える項目名の既定。活動記録の固定項目（FIXED_ACTIVITY_NAMES）の先頭と同じ。 */
 export const DEFAULT_SLEEP_TITLE = "睡眠";
 
 /** 1行の長さ（分）。24時間。 */
