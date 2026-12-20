@@ -7,6 +7,7 @@ import {
   type GuessRecord,
   type GuessTravel,
 } from "@/lib/activity-guess";
+import { listDisplayPresets } from "@/services/activity/presets";
 import { getActivityCalendarId } from "@/services/activity/settings";
 import { getRunningActivity } from "@/services/activity/running";
 import { loadEventsOnly } from "@/services/calendar/load";
@@ -28,8 +29,8 @@ export async function loadActivityGuess(userId: string, now: Date = new Date()):
 
   const [running, presets, uiSetting, travels] = await Promise.all([
     getRunningActivity(userId),
-    // 項目の初期値の投入は listActivityPresets の役目。ここは読むだけにする。
-    db.activityPreset.findMany({ where: { userId }, select: { id: true, name: true } }),
+    // 画面に出ている項目だけを候補にする。固定項目の投入は listActivityPresets の役目で、ここは読むだけ。
+    listDisplayPresets(userId),
     db.uiSetting.findUnique({ where: { userId }, select: { timeZone: true } }),
     listGuessTravels(userId, { from: since, to: new Date(now.getTime() + 60_000) }),
   ]);

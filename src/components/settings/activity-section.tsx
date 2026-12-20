@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isFixedActivity } from "@/lib/activity-presets";
 import {
   ACTIVITY_ICON_KEYS,
   ACTIVITY_ICONS,
@@ -37,8 +38,8 @@ const DEFAULT_CALENDAR_VALUE = "__default__";
 /**
  * 活動記録の項目と保存先（docs/spec.md §27）。
  *
- * 記録は押した順ではなく、ここに並んだ順で記録画面に出る。よく使うものを
- * 上へ持ってこられるよう、名前とあわせて並び順もここで変えられるようにする。
+ * 項目は固定4件と、記録した名前の新しい5件（issue #2030）。ここでは固定以外の
+ * 名前の変更・削除と、すべての項目のアイコンを直せる。
  *
  * 保存先カレンダーは項目ごとではなく全ての項目で1つ。項目ごとに選べる形だと、
  * 項目の数だけ同じ欄が並ぶわりにほとんどが既定のままで、保存先を変えるときは
@@ -56,8 +57,13 @@ export function ActivitySection({
   const router = useRouter();
 
   const [items, setItems] = useState(presets);
+  // 削除すると次の履歴が繰り上がる。取り直した一覧へ合わせる。
+  const [knownPresets, setKnownPresets] = useState(presets);
+  if (knownPresets !== presets) {
+    setKnownPresets(presets);
+    setItems(presets);
+  }
   const [calendarId, setCalendarId] = useState(activityCalendarId);
-  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [iconTarget, setIconTarget] = useState<ActivityPresetItem | null>(null);
@@ -94,24 +100,6 @@ export function ActivitySection({
     }
   };
 
-  const add = async () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-
-    const added = await send(
-      "/api/activities/presets",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmed }),
-      },
-      "項目を追加できませんでした。",
-      (body) => setItems((prev) => [...prev, body.preset as ActivityPresetItem]),
-    );
-
-    if (added) setName("");
-  };
-
   const rename = async (preset: ActivityPresetItem, next: string) => {
     const trimmed = next.trim();
     if (!trimmed || trimmed === preset.name) return;
@@ -128,7 +116,7 @@ export function ActivitySection({
     );
   };
 
-  /** アイコンを選ぶ（null で解除）。解除しても初期項目は名前の既定に戻る。 */
+  /** アイコンを選ぶ（null で解除）。解除しても固定の項目は名前の既定に戻る。 */
   const changeIcon = async (preset: ActivityPresetItem, icon: string | null) => {
     setIconTarget(null);
     await send(
@@ -180,36 +168,6 @@ export function ActivitySection({
     );
   };
 
-  /**
-   * 並びを1つ入れ替える。上下ボタンにしているのは、指でつまんで動かす操作だと
-   * ページのスクロールと取り違えやすいため。
-   */
-  const move = async (index: number, delta: number) => {
-    const next = [...items];
-    const target = next[index + delta];
-    if (!target) return;
-
-    next[index + delta] = next[index];
-    next[index] = target;
-
-    // 応答を待ってから動かすと、押したのに動かない時間ができる。先に反映し、失敗したら戻す。
-    const previous = items;
-    setItems(next);
-
-    const ok = await send(
-      "/api/activities/presets",
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: next.map((item) => item.id) }),
-      },
-      "並び順を保存できませんでした。",
-      () => {},
-    );
-
-    if (!ok) setItems(previous);
-  };
-
   const replace = (preset: ActivityPresetItem) =>
     setItems((prev) => prev.map((item) => (item.id === preset.id ? preset : item)));
 
@@ -253,7 +211,7 @@ export function ActivitySection({
         </div>
 
         <ul className="flex flex-col divide-y divide-rule border-t border-rule pt-1">
-          {items.map((preset, index) => (
+          {items.map((preset) => (
             <li key={preset.id} className="flex min-w-0 items-center gap-2 py-2">
               <Button
                 variant="outline"
@@ -265,82 +223,41 @@ export function ActivitySection({
                 <PresetIconView preset={preset} />
               </Button>
 
-              {/* 名前は打ち終えて欄から離れた時点で保存する。1文字ごとに送ると、
-                  打っている途中の名前が保存されてしまう。 */}
-              <Input
-                variant="flat"
-                aria-label={`${preset.name} の名前`}
-                className="h-10 min-w-0 flex-1"
-                defaultValue={preset.name}
-                disabled={busy}
-                onBlur={(event) => rename(preset, event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") event.currentTarget.blur();
-                }}
-              />
-
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`${preset.name} を上へ`}
-                disabled={busy || index === 0}
-                onClick={() => move(index, -1)}
-              >
-                <ChevronUp className="size-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`${preset.name} を下へ`}
-                disabled={busy || index === items.length - 1}
-                onClick={() => move(index, 1)}
-              >
-                <ChevronDown className="size-4" />
-              </Button>
-              <Button
-                variant="destructive"
-                size="icon-sm"
-                aria-label={`${preset.name} を削除`}
-                disabled={busy}
-                onClick={() => remove(preset)}
-              >
-                <Trash2 className="size-4" />
-              </Button>
+              {isFixedActivity(preset.name) ? (
+                <span className="type-body-large min-w-0 flex-1 truncate">{preset.name}</span>
+              ) : (
+                <>
+                  {/* 名前は打ち終えて欄から離れた時点で保存する。1文字ごとに送ると、
+                      打っている途中の名前が保存されてしまう。 */}
+                  <Input
+                    variant="flat"
+                    aria-label={`${preset.name} の名前`}
+                    className="h-10 min-w-0 flex-1"
+                    defaultValue={preset.name}
+                    disabled={busy}
+                    onBlur={(event) => rename(preset, event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                    }}
+                  />
+                  <Button
+                    variant="destructive"
+                    size="icon-sm"
+                    aria-label={`${preset.name} を削除`}
+                    disabled={busy}
+                    onClick={() => remove(preset)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </>
+              )}
             </li>
           ))}
-
-          {items.length === 0 && (
-            <li className="type-body-medium py-2 text-on-surface-variant">
-              項目がありません。よく記録するものを追加してください。
-            </li>
-          )}
         </ul>
 
-        <div className="flex flex-col gap-2 border-t border-rule pt-4">
-          <Label htmlFor="activity-preset-name">新しく追加</Label>
-
-          <div className="flex min-w-0 items-center gap-2">
-            <Input
-              variant="flat"
-              id="activity-preset-name"
-              className="h-10 min-w-0 flex-1"
-              placeholder="睡眠・移動・仕事など"
-              value={name}
-              disabled={busy}
-              onChange={(event) => setName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  add();
-                }
-              }}
-            />
-            <Button size="sm" disabled={busy || !name.trim()} onClick={add}>
-              <Plus className="size-4" />
-              追加
-            </Button>
-          </div>
-        </div>
+        <p className="type-body-small border-t border-rule pt-4 text-on-surface-variant">
+          固定の4項目のほかは、記録画面の「その他」で始めた名前が新しい順に5件並びます。
+        </p>
       </CardContent>
 
       <Dialog open={iconTarget !== null} onOpenChange={(open) => !open && setIconTarget(null)}>
@@ -381,7 +298,7 @@ export function ActivitySection({
             className="self-start"
             onClick={() => iconTarget && changeIcon(iconTarget, null)}
           >
-            アイコンを外す（初期項目は既定に戻る）
+            アイコンを外す（固定の項目は既定に戻る）
           </Button>
         </DialogContent>
       </Dialog>
