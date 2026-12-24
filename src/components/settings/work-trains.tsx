@@ -192,9 +192,11 @@ export function LegTrains({
       {imported && (
         <div ref={importRef} className="flex flex-col gap-2 rounded-xl border-2 border-primary bg-secondary-container/40 p-3">
           <p className="type-label-large text-primary">Yahoo!乗換案内から取り込んだ電車</p>
-          <p className="type-title-small tabular-nums">
-            {toTime(imported.departMinutes)} 発 → {toTime((imported.departMinutes + imported.durationMinutes) % 1440)} 着・
-            {imported.durationMinutes}分
+          <p className="type-title-small flex flex-wrap gap-x-3 tabular-nums">
+            <span>
+              {toTime(imported.departMinutes)} 発 → {toTime((imported.departMinutes + imported.durationMinutes) % 1440)} 着
+            </span>
+            <span>{imported.durationMinutes}分</span>
           </p>
           {imported.note && (
             <p className="type-body-small line-clamp-6 whitespace-pre-line rounded-md bg-surface-container py-2 pr-2 pl-4 text-on-surface-variant">

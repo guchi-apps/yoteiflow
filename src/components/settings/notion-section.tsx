@@ -777,7 +777,7 @@ export function NotionSection({ state }: { state: NotionSectionState }) {
 
             <div className="flex flex-col gap-2">
               <HelpNote title="勤務記録DBを選択">
-                勤務場所、出張・年休の申請状況、会社の休業日を記録します。タイトル・日付・勤務場所が必要です。そのほかの項目は、列の名前が一致したときだけ使います。
+                勤務場所、出張・年休の申請状況、会社の休業日を記録します。タイトル・日付・勤務場所が必要です。メモは列の名前が一致しなければ、空いているテキストの列を使います。そのほかの項目は、列の名前が一致したときだけ使います。
               </HelpNote>
               {state.workDataSourceId && (
                 <div className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3">
