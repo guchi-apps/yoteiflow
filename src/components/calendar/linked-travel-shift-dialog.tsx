@@ -406,7 +406,7 @@ function TransitFollowCard({
       {follow.reasons.length > 0 && (
         <span className="type-body-small">
           {event.title !== "" && `「${event.title}」の`}
-          {follow.reasons.join("・")}
+          {follow.reasons.join("、")}
         </span>
       )}
       {follow.missing.map((message) => (
@@ -460,7 +460,7 @@ function TransitFollowCard({
               この条件で探す: {transitConditionSummary(search)}
             </span>
           ) : search && !search.ok ? (
-            <span className="type-body-small text-error">{search.missing.join("・")}が足りないため探せません。移動を開いて入力してください。</span>
+            <span className="type-body-small text-error">{search.missing.join("と")}が足りないため探せません。移動を開いて入力してください。</span>
           ) : margin === null ? (
             <span className="type-body-small text-error">余裕分は0〜{MAX_TRAVEL_SEARCH_MARGIN_MINUTES}分で入力してください。</span>
           ) : null}

@@ -49,7 +49,7 @@ test("行の文字は状態で変わる。受信日は設定のタイムゾー�
   const [mail] = parseLinkedMails({ ok: true, mails: [{ ...ok, receivedAt: "2026-12-03T20:00:00.000Z" }] })!;
   assert.deepEqual(linkedMailRow(mail, "Asia/Tokyo"), {
     title: ok.subject,
-    caption: "エクスプレス予約 ・ 12/4 受信",
+    caption: "エクスプレス予約\u300012/4 受信",
   });
   assert.equal(linkedMailRow({ ...mail, status: "not_found" }, "Asia/Tokyo").title, "件名を取得できません");
   assert.equal(linkedMailRow({ ...mail, subject: null }, "Asia/Tokyo").title, "（件名なし）");

@@ -194,7 +194,7 @@ function WorkMonthScreen({
         setSyncNote(
           describeSync(body) ??
             (changed > 0
-              ? `勤務予定・移動を反映しました（作成${body?.created ?? 0}・更新${body?.updated ?? 0}・削除${body?.deleted ?? 0}）。`
+              ? `勤務予定・移動を反映しました（作成${body?.created ?? 0}件、更新${body?.updated ?? 0}件、削除${body?.deleted ?? 0}件）。`
               : "変更はありませんでした。"),
         );
       }
@@ -1022,9 +1022,9 @@ function recordLabel(record: WorkRecordItem): string {
       : HOLIDAY_TITLE;
   }
   if (record.annualLeave) {
-    const suffix = isPartialLeave(record.annualLeave) && record.place ? `・${record.place}` : "";
+    const suffix = isPartialLeave(record.annualLeave) && record.place ? `\u3000${record.place}` : "";
     return `年休（${record.annualLeave}）${suffix}`;
   }
-  if (record.businessTrip) return `出張・${record.title}`;
+  if (record.businessTrip) return `出張\u3000${record.title}`;
   return record.place ?? record.title;
 }

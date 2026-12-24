@@ -1,5 +1,7 @@
 "use client";
 
+import { Timer } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 import type { RunningActivityItem } from "@/types/activity";
 
@@ -68,7 +70,7 @@ export function RunningActivityBlock({
       className={cn(
         "absolute flex flex-col items-center gap-0.5 overflow-hidden rounded-item",
         // 色は記録済みの活動（ActivityLaneBlock）と同じ保存先カレンダーの色にする（issue #1279）。
-        "border border-dashed border-l-[3px] py-0.5 text-on-surface",
+        "border border-dashed py-0.5 text-on-surface",
       )}
       style={{
         top,
@@ -77,13 +79,13 @@ export function RunningActivityBlock({
         width,
         backgroundColor: colors.background,
         borderColor: colors.border,
-        borderLeftColor: colors.accent,
       }}
       title={`${running.title}（記録中 ${timeText}${elapsed}）`}
     >
       {/* 動いていることを形でも示す。色だけだと、止め忘れているのか保存済みなのかが分からない。 */}
-      <span aria-hidden style={{ backgroundColor: colors.accent }} className="size-1.5 shrink-0 animate-pulse rounded-full" />
-      {/* アイコンは点滅の点の隣へ足すだけ。点は「記録中」の合図なので消さない（issue #907）。 */}
+      <Timer aria-hidden className="size-2.5 shrink-0" style={{ color: colors.accent }} />
+      <span className="sr-only">記録中</span>
+      {/* 項目のアイコンは記録中の印の隣へ足す（issue #907）。 */}
       {width >= 14 && <ActivityMark title={running.title} className="hidden" />}
       <span
         className="min-h-0 overflow-hidden text-[9px] leading-none font-semibold"

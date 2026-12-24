@@ -78,7 +78,7 @@ export function mailInfoCaption(mail: TaskMailInfo, timeZone: string): string {
       parts.push(`${new Intl.DateTimeFormat("ja-JP", { timeZone, month: "numeric", day: "numeric" }).format(date)} 受信`);
     }
   }
-  return parts.join(" ・ ");
+  return parts.join("\u3000");
 }
 
 /** AIDEのアーカイブ口の応答を、画面へ返す結果に直す。 */

@@ -41,7 +41,7 @@ export async function updateNotificationSettings(
   if (patch.eventLeadMinutes !== undefined) {
     if (!(EVENT_LEAD_MINUTES as readonly number[]).includes(patch.eventLeadMinutes)) {
       throw new NotificationSettingsError(
-        `予定の通知は ${EVENT_LEAD_MINUTES.join(" / ")} 分前から選んでください。`,
+        `予定の通知は ${EVENT_LEAD_MINUTES.join("、")} 分前から選んでください。`,
       );
     }
   }

@@ -103,7 +103,7 @@ struct ShareImportView: View {
                         Image(systemName: selected ? "largecircle.fill.circle" : "circle")
                             .foregroundStyle(selected ? Color.accentColor : Color.secondary)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text([candidate.name.isEmpty ? "経路\(index + 1)" : candidate.name, candidate.distanceText].compactMap { $0 }.joined(separator: " / "))
+                            Text([candidate.name.isEmpty ? "経路\(index + 1)" : candidate.name, candidate.distanceText].compactMap { $0 }.joined(separator: "　"))
                                 .font(.body.weight(.medium))
                             Text(candidate.representativeText.map { "代表時間 \($0)" } ?? "代表時間は未取得")
                                 .font(.subheadline)

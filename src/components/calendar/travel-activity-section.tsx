@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Link2, Play, Square, Unlink } from "lucide-react";
+import { Check, ChevronDown, Link2, Play, Square, Unlink, Timer } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -314,7 +314,7 @@ export function RunningRow({
     <div className="flex items-center gap-3">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-center gap-1.5">
-          <span className="size-2 shrink-0 animate-pulse rounded-full bg-error" aria-hidden />
+          <Timer aria-hidden className="size-4 shrink-0" />
           <span className="truncate">「{running.title}」を記録中</span>
         </span>
         <span className="type-title-large tabular-nums">

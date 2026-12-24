@@ -182,8 +182,8 @@ export function AnnualLeaveScreen({
               planned={plannedInDays}
               label={
                 over
-                  ? `合計${formatDays(total)}日に対して、取得済み${formatLeaveAmount(summary.taken)}・予定${formatLeaveAmount(summary.planned)}で${formatLeaveAmount(remaining)}の超過`
-                  : `合計${formatDays(total)}日のうち、取得済み${formatLeaveAmount(summary.taken)}・予定${formatLeaveAmount(summary.planned)}・残り${formatLeaveAmount(remaining)}`
+                  ? `合計${formatDays(total)}日に対して、取得済み${formatLeaveAmount(summary.taken)}、予定${formatLeaveAmount(summary.planned)}で${formatLeaveAmount(remaining)}の超過`
+                  : `合計${formatDays(total)}日のうち、取得済み${formatLeaveAmount(summary.taken)}、予定${formatLeaveAmount(summary.planned)}、残り${formatLeaveAmount(remaining)}`
               }
             />
 
@@ -545,7 +545,7 @@ function RecordGroup({
           </span>
           <span className="type-body-medium min-w-0 flex-1 truncate font-medium text-tertiary">
             年休（{record.annualLeave}）
-            {record.place && `・${record.place}`}
+            {record.place && <span className="ml-3">{record.place}</span>}
           </span>
           <span className="type-body-small shrink-0 tabular-nums text-on-surface-variant">
             {formatLeaveAmount(recordAmountInRange(record, range))}

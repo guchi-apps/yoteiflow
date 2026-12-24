@@ -99,7 +99,7 @@ export function TravelDetailDialog({
   linkedEventTitle?: string | null;
   /** 紐づく予定の日時。取れないとき（表示範囲外など）は前後を断定しない（issue #1137）。 */
   linkedEventRange?: { start: string; end: string; allDay: boolean } | null;
-  /** 紐づく予定のカレンダー色。色帯に使う。取れないときは null。 */
+  /** 紐づく予定のカレンダー色。行の背景に使う。取れないときは null。 */
   linkedEventColor?: string | null;
   /** 紐づく予定の表示画面へ移る（issue #1595）。予定が手元に無いとき（表示範囲外）は渡さず、行は押せない。 */
   onOpenLinkedEvent?: () => void;
@@ -249,7 +249,7 @@ export function TravelDetailDialog({
 
           {travel.notification?.enabled && (
             <DetailRow icon={<Bell className="size-4" />}>
-              通知：出発の{travel.notification.leadMinutes.map(eventLeadLabel).join("・")}
+              通知：出発の{travel.notification.leadMinutes.map(eventLeadLabel).join("、")}
             </DetailRow>
           )}
 
@@ -368,9 +368,9 @@ export function TravelDetailDialog({
                 <Link2 className="size-4 shrink-0 text-on-surface-variant" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-bold break-words">{target ? target.title : "移動（表示範囲外）"}</span>
-                  <span className="type-body-small text-on-surface-variant">
-                    {label}
-                    {target && ` ・ ${formatTravelTime(target, timeZone)}`}
+                  <span className="type-body-small flex flex-wrap gap-x-3 text-on-surface-variant">
+                    <span>{label}</span>
+                    {target && <span>{formatTravelTime(target, timeZone)}</span>}
                   </span>
                 </span>
                 {target && onOpenTravel && <ChevronRight className="size-4 shrink-0 opacity-70" />}
@@ -381,16 +381,18 @@ export function TravelDetailDialog({
           {travel.linkedEventId ? (
             <div className="flex items-stretch gap-1">
               <RowEl
-                className="flex min-w-0 flex-1 text-left items-center gap-3 border-l-[3px] py-2 pr-2 pl-3"
-                style={{ borderLeftColor: tintedEventColors(linkedEventColor).accent }}
+                className="flex min-w-0 flex-1 text-left items-center gap-3 rounded-md py-2 pr-2 pl-3"
+                style={{ backgroundColor: tintedEventColors(linkedEventColor).background }}
                 {...(onOpenLinkedEvent ? { type: "button" as const, onClick: onOpenLinkedEvent } : {})}
               >
                 <Link2 className="size-4 shrink-0 text-on-surface-variant" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-bold break-words">{linkedEventTitle ?? "予定（表示範囲外）"}</span>
-                  <span className="type-body-small text-on-surface-variant">
-                    {TRAVEL_RELATION_LABELS[travelRelation(travel, linkedEventRange)]}
-                    {linkedEventRange && ` ・ ${formatTravelTime({ ...travel, start: linkedEventRange.start, end: linkedEventRange.end }, timeZone, linkedEventRange.allDay)}`}
+                  <span className="type-body-small flex flex-wrap gap-x-3 text-on-surface-variant">
+                    <span>{TRAVEL_RELATION_LABELS[travelRelation(travel, linkedEventRange)]}</span>
+                    {linkedEventRange && (
+                      <span>{formatTravelTime({ ...travel, start: linkedEventRange.start, end: linkedEventRange.end }, timeZone, linkedEventRange.allDay)}</span>
+                    )}
                   </span>
                 </span>
                 {onOpenLinkedEvent && <ChevronRight className="size-4 shrink-0 opacity-70" />}
@@ -420,22 +422,19 @@ export function TravelDetailDialog({
                     key={task.id}
                     type="button"
                     onClick={() => openTask(task)}
-                    className="flex items-center gap-3 border-l-[3px] border-secondary-container py-2 pr-2 pl-3 text-left text-sm text-on-surface"
+                    className="flex items-center gap-3 rounded-md bg-secondary-container/40 py-2 pr-2 pl-3 text-left text-sm text-on-surface"
                   >
                     <TaskStageMark
                       stage={links[0].stage}
                       drifted={links.some((link) => link.drifted)}
                       className="h-4 w-5 shrink-0"
                     />
-                    <span
-                      className={cn(
-                        "min-w-0 flex-1 truncate",
-                        task.done && "text-on-surface-variant line-through",
-                      )}
-                    >
-                      {task.title}
-                      <span className="opacity-75">
-                        （{links.map((link) => taskLinkTargetLabel(link)).join("・")}）
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className={cn("truncate", task.done && "text-on-surface-variant line-through")}>
+                        {task.title}
+                      </span>
+                      <span className="type-body-small text-on-surface-variant">
+                        {links.map((link) => taskLinkTargetLabel(link)).join("と")}
                       </span>
                     </span>
                     <ChevronRight className="size-4 shrink-0 opacity-70" />
@@ -450,14 +449,12 @@ export function TravelDetailDialog({
           {/* 操作は既定で閉じたアコーディオンの中にカードで置く（予定の表示画面と同じ・issue #1573）。 */}
           <Accordion
             title="移動の操作"
-            description={`${travel.linkedEventId ? "付け替え・タスク" : "紐づけ・タスク"}${commute ? "・通勤経路" : ""}`}
             flat
           >
             <ActionCard
               icon={<Link2 className="size-4" />}
               iconClassName="bg-surface-container-high text-primary"
               title={travel.linkedEventId ? "予定を付け替える" : "予定と紐づける"}
-              description={travel.linkedEventId ? "別の予定と結ぶ・紐づけを外す" : "予定と結ぶ"}
               disabled={readOnly}
               onClick={startLinkEvent}
             />
@@ -465,7 +462,6 @@ export function TravelDetailDialog({
               icon={<TaskStageMark stage="BEFORE_START" className="h-4 w-5" />}
               iconClassName="bg-secondary-container text-on-secondary-container"
               title="タスクを登録"
-              description="出発・到着に合わせてやることを置く"
               disabled={readOnly}
               onClick={linkTask}
             />
@@ -539,7 +535,7 @@ function ActionCard({
   icon: ReactNode;
   iconClassName: string;
   title: string;
-  description: string;
+  description?: string;
   onClick: () => void;
   disabled?: boolean;
   immediate?: boolean;
@@ -556,7 +552,7 @@ function ActionCard({
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="font-bold">{title}</span>
-        <span className="type-body-small text-on-surface-variant">{description}</span>
+        {description && <span className="type-body-small text-on-surface-variant">{description}</span>}
       </span>
       {!immediate && <ChevronRight className="size-4 shrink-0 text-on-surface-variant" />}
     </button>

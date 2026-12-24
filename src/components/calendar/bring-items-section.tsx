@@ -271,7 +271,8 @@ export function BringItemsSection({
               <span className="flex min-w-0 flex-col">
                 <span className="clip-nowrap">{travel.title}</span>
                 <span className="text-xs text-on-surface-variant">
-                  {travel.relationLabel}・出発 {formatLinkedDate(travel.start, timeZone)}
+                  {travel.relationLabel}
+                  <span className="ml-3">出発 {formatLinkedDate(travel.start, timeZone)}</span>
                 </span>
               </span>
             </Button>

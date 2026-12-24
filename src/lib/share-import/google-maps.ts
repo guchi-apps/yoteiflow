@@ -251,7 +251,7 @@ function buildDetail(
       item.rangeText ? `（参考）予測幅: ${item.rangeText}` : null,
     ]
       .filter(Boolean)
-      .join(" / ");
+      .join("\u3000");
   if (candidate) lines.push(describe(candidate));
   else if (candidates.length > 0) lines.push(...candidates.map(({ candidate: item }) => `候補 ${describe(item)}`));
   if (candidate || candidates.length > 0) {

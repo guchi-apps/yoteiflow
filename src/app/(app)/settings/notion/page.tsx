@@ -29,7 +29,7 @@ export default async function NotionSettingsPage() {
   return (
     <SettingsShell
       title="Notion"
-      description="タスクの一次情報源です。Notion側で用意したタスクDBをYoteiFlowから選択します。"
+      description="Notionで使うデータベースを選びます。"
     >
       <NotionSection state={state} />
     </SettingsShell>

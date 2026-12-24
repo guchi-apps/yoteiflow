@@ -6,7 +6,7 @@ import { Square } from "lucide-react";
 
 import { Wordmark } from "@/components/brand/wordmark";
 import { formatElapsed } from "@/components/calendar/activity-format";
-import { DrawerNavContent, RunningDot, useWorkTodoCount } from "@/components/nav/app-drawer";
+import { DrawerNavContent, RunningMark, useWorkTodoCount } from "@/components/nav/app-drawer";
 import type { NavKey } from "@/components/nav/nav-items";
 import { useRunningActivityStop } from "@/components/nav/use-running-activity-stop";
 import { Button } from "@/components/ui/button";
@@ -72,7 +72,7 @@ function SidebarRunningCard({ running }: { running: RunningActivitySummary | nul
     <div className="mx-3 flex flex-col gap-2 rounded-2xl bg-primary-container p-3 text-on-primary-container elevation-1">
       <Link href="/activity" className="flex min-w-0 flex-col gap-0.5 leading-tight">
         <span className="flex min-w-0 items-center gap-2">
-          <RunningDot />
+          <RunningMark />
           <span className="type-body-medium clip-nowrap">{error ?? current.title}</span>
         </span>
         {nowIso && !error && (

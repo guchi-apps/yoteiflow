@@ -33,14 +33,14 @@ final class TransitProgressTests: XCTestCase {
 
         let before = guide([a, b], at: 900)
         XCTAssertEqual(before?.title, "青葉市 発")
-        XCTAssertEqual(before?.detail, "西部本線・3番線")
+        XCTAssertEqual(before?.detail, "西部本線　3番線")
         XCTAssertEqual(before?.footer, "南柳原で乗換 T2200発 → 桜台 T3000着")
 
         let riding = guide([a, b], at: 1500)
         XCTAssertEqual(riding?.title, "南柳原で乗換")
         XCTAssertEqual(riding?.time, Date(timeIntervalSince1970: 2000))
-        XCTAssertEqual(riding?.detail, "T2200発 中央モノレール・1番線")
-        XCTAssertEqual(riding?.shortDetail, "T2200発・1番線")
+        XCTAssertEqual(riding?.detail, "T2200発 中央モノレール　1番線")
+        XCTAssertEqual(riding?.shortDetail, "T2200発　1番線")
         XCTAssertEqual(riding?.footer, "桜台 T3000着")
 
         XCTAssertEqual(guide([a, b], at: 2100)?.title, "南柳原 発")

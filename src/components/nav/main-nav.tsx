@@ -1,5 +1,6 @@
 "use client";
 
+import { Timer } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import { useOffline } from "next/offline";
@@ -35,15 +36,17 @@ const LABEL_CLASS =
  * 記録中かどうかは、記録の画面を開かなくても分かる必要がある。止め忘れたまま
  * 別の画面で作業していると、その間ずっと同じ項目を記録し続けてしまうため。
  */
-function RunningDot({ className }: { className?: string }) {
+function RunningMark({ className }: { className?: string }) {
   return (
     <span
-      aria-hidden
       className={cn(
-        "absolute -top-0.5 -right-0.5 size-2 animate-pulse rounded-full bg-primary",
+        "absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary-container text-primary",
         className,
       )}
-    />
+    >
+      <Timer aria-hidden className="size-3" />
+      <span className="sr-only">記録中</span>
+    </span>
   );
 }
 
@@ -209,10 +212,8 @@ export function BottomNav({
                   <Icon className="size-7" />
                   {activityRunning && (
                     // 印は円の縁に置く。記録中でも選択中でも埋もれないよう、円の色と入れ替える。
-                    <RunningDot
-                      className={cn(
-                        "size-3 bg-primary ring-2 ring-surface-container",
-                      )}
+                    <RunningMark
+                      className="bg-primary text-on-primary ring-2 ring-surface-container"
                     />
                   )}
                 </span>

@@ -16,7 +16,7 @@ import {
   Navigation,
   Pencil,
   Phone,
-  Sparkles,
+  SprayCan,
   Sun,
   Tv,
   Users,
@@ -50,7 +50,8 @@ export const ACTIVITY_ICONS = {
   users: Users,
   phone: Phone,
   house: House,
-  sparkles: Sparkles,
+  // 保存値の互換のためキーは残す（Sparklesは使わない）。
+  sparkles: SprayCan,
   heart: Heart,
   pencil: Pencil,
 } as const satisfies Record<string, LucideIcon>;

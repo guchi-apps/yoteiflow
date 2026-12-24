@@ -46,7 +46,7 @@ export function ActivityLaneBlock({
       onClick={onOpen}
       // 幅が足りず項目名を出さないときは、枠の中に読み上げられる文字が残らない。
       aria-label={`${timeText} ${event.title}`}
-      className="absolute flex flex-col items-center gap-0.5 overflow-hidden rounded-item border border-l-[3px] py-0.5 text-on-surface"
+      className="absolute flex flex-col items-center gap-0.5 overflow-hidden rounded-item border py-0.5 text-on-surface"
       style={{
         top,
         height,
@@ -54,11 +54,10 @@ export function ActivityLaneBlock({
         width,
         backgroundColor: colors.background,
         borderColor: colors.border,
-        borderLeftColor: colors.accent,
       }}
       title={`${timeText} ${event.title}`}
     >
-      <ActivityMark className="size-1.5" title={showTitle ? event.title : undefined} />
+      <ActivityMark className="size-1.5" color={colors.accent} title={showTitle ? event.title : undefined} />
       {showTitle && (
         <span
           className="min-h-0 overflow-hidden text-[9px] leading-none font-semibold"

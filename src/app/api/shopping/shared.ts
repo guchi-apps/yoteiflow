@@ -49,7 +49,7 @@ export function validateShoppingBody(
     return NextResponse.json(
       {
         error: "invalid_priority",
-        message: `優先度は${SHOPPING_PRIORITIES.join("・")}のいずれかにしてください。`,
+        message: `優先度は${SHOPPING_PRIORITIES.join("、")}のいずれかにしてください。`,
       },
       { status: 400 },
     );

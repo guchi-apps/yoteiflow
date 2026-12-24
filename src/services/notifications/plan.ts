@@ -261,7 +261,7 @@ function planEvents(
         title: toDraftTitle(
           leadMinutes === 0 ? event.title : `${eventLeadAnnouncement(leadMinutes)} ${event.title}`,
         ),
-        body: event.location ? `${timeRange} ・ ${event.location}` : timeRange,
+        body: event.location ? `${timeRange}\u3000${event.location}` : timeRange,
         url: `/calendar?date=${event.allDay ? event.start.slice(0, 10) : utils.itemDateKey(event.start)}`,
       });
     }
@@ -412,7 +412,7 @@ function planTaskDigests(
     const names = due.slice(0, DIGEST_TITLE_LIMIT).map((task) => task.title);
     const rest = due.length - names.length;
 
-    const lines = [rest > 0 ? `${names.join(" / ")} ほか${rest}件` : names.join(" / ")];
+    const lines = [rest > 0 ? `${names.join("、")} ほか${rest}件` : names.join("、")];
     if (overdue.length > 0) lines.push(`期限切れが${overdue.length}件あります。`);
 
     drafts.push({

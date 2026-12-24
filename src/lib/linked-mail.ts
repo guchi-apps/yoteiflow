@@ -92,5 +92,5 @@ export function linkedMailRow(mail: LinkedMail, timeZone: string): { title: stri
     );
     parts.push(`${date} 受信`);
   }
-  return { title: mail.subject ?? "（件名なし）", caption: parts.join(" ・ ") };
+  return { title: mail.subject ?? "（件名なし）", caption: parts.join("\u3000") };
 }

@@ -298,7 +298,7 @@ export function TravelForm({
         setAdoptLive({ start: event.start, end: event.end, location: event.location });
         setAdopt({
           kind: "changed",
-          message: `Yahoo!で調べたあとに予定が変わりました（${reasons.join("・")}）。選んだ経路が今の予定に合うか確かめてください。`,
+          message: `Yahoo!で調べたあとに予定が変わりました（${reasons.join("、")}）。選んだ経路が今の予定に合うか確かめてください。`,
         });
       })
       .catch((cause: unknown) => {
@@ -661,7 +661,7 @@ export function TravelForm({
 
   /** 選んだ経路の行をメモへ置き換える（切り替えても前の経路の行が残らない） */
   const setRouteNote = (candidate: ShareRouteCandidate) => {
-    const line = `選んだ経路: ${[candidate.name, candidate.distanceText, candidate.representativeText && `代表時間 ${candidate.representativeText}`].filter(Boolean).join(" / ")}`;
+    const line = `選んだ経路: ${[candidate.name, candidate.distanceText, candidate.representativeText && `代表時間 ${candidate.representativeText}`].filter(Boolean).join("\u3000")}`;
     setNote((current) =>
       [...current.split("\n").filter((row) => !row.startsWith("選んだ経路: ")), line].join("\n").trim(),
     );
@@ -1261,7 +1261,7 @@ export function TravelForm({
                 </p>
               ) : (
                 <p className="type-body-small text-on-surface-variant" role="status">
-                  Yahoo!乗換案内で探すには、{transitDepart?.condition.ok === false ? transitDepart.condition.missing.join("・").replace("出発日時", "日時") : ""}を入力してください。
+                  Yahoo!乗換案内で探すには、{transitDepart?.condition.ok === false ? transitDepart.condition.missing.join("と").replace("出発日時", "日時") : ""}を入力してください。
                 </p>
               )}
               {nativeTransit && (
@@ -1375,9 +1375,6 @@ export function TravelForm({
             }}
             onClear={() => changeGoogleRouteUrl("")}
           />
-          {googleRouteStatus.kind === "idle" && (
-            <p className="text-xs text-muted-foreground">Googleマップの経路URLを貼り付けると、出発地・目的地・交通手段を入力欄へ反映し、所要時間はGoogleマップの予測を再取得して反映します。</p>
-          )}
           {googleRouteStatus.kind === "analyzing" && (
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status" aria-live="polite">
               <LoaderCircle className="size-4 animate-spin" />
@@ -1394,8 +1391,8 @@ export function TravelForm({
             <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="経路候補">
               <p className="text-xs text-muted-foreground">
                 {selectedRoute === null
-                  ? "使う経路を1つ選んでください。選んだ経路の代表時間で出発・到着時刻を求めます（予測幅は参考です）。"
-                  : "経路を変えると、代表時間から時刻を求め直します。"}
+                  ? "使う経路を1つ選んでください。"
+                  : "経路を変えると時刻を求め直します。"}
               </p>
               {routeCandidates.map((candidate, index) => {
                 const selected = selectedRoute === index;
@@ -1415,7 +1412,7 @@ export function TravelForm({
                     <span aria-hidden className={`mt-1 size-3.5 shrink-0 rounded-full border-2 ${selected ? "border-primary bg-primary" : "border-outline"}`} />
                     <span className="flex min-w-0 flex-col">
                       <span className="font-medium">
-                        {[candidate.name || `候補${index + 1}`, candidate.distanceText].filter(Boolean).join(" / ")}
+                        {[candidate.name || `候補${index + 1}`, candidate.distanceText].filter(Boolean).join("\u3000")}
                       </span>
                       <span>
                         {candidate.representativeText ? `代表時間 ${candidate.representativeText}` : "代表時間は未取得（時刻は手入力）"}

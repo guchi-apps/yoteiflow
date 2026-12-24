@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { LocateFixed, Minus, Plus, Scan } from "lucide-react";
+import { LocateFixed, Minus, Plus, Scan, LoaderCircle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { metersToPixels, project, unproject, TILE_SIZE, type LatLng } from "@/lib/coordinates";
@@ -458,7 +458,7 @@ export function TileMap({
             onPointerDown={(event) => event.stopPropagation()}
             onClick={onLocate}
           >
-            <LocateFixed className={cn("size-5", locating && "animate-pulse")} />
+            {locating ? <LoaderCircle className="size-5 animate-spin" /> : <LocateFixed className="size-5" />}
           </button>
         )}
         <div className="flex flex-col overflow-hidden rounded-md border border-outline-variant shadow-sm">

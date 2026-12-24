@@ -292,7 +292,7 @@ export function TaskLinkDialog({
                     {task.links.length > 0
                       ? task.links
                           .map((item) => `${taskLinkTargetLabel(item)}: ${item.eventTitle}`)
-                          .join(" / ")
+                          .join("、")
                       : task.due
                         ? formatLinkedDate(task.due, timeZone)
                         : "期限なし"}
