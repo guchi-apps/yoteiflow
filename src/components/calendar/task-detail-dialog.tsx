@@ -406,7 +406,7 @@ export function TaskDetailDialog({
           {links.map((link) => (
             <div
               key={link.id}
-              className="flex min-w-0 flex-col gap-2 border-l-[3px] border-secondary-container py-1 pl-3"
+              className="flex min-w-0 flex-col gap-2 rounded-md bg-secondary-container/40 p-3"
             >
               <span className="text-xs text-muted-foreground">
                 {taskLinkTargetLabel(link)}を予定に合わせる

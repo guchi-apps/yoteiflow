@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useOffline } from "next/offline";
-import { AlignLeft, CalendarDays, Flag, Plus, ShoppingCart, Sparkles, Tag, Trash2 } from "lucide-react";
+import { AlignLeft, CalendarDays, Flag, Plus, ShoppingCart, Tag, Trash2 } from "lucide-react";
 
 import { DateTimeInput } from "@/components/calendar/date-time-input";
 import { FormRow } from "@/components/calendar/event-form-row";
@@ -331,8 +331,7 @@ export function ShoppingItemDialog({
               </span>
             )}
             {!picking && aiPicked && (
-              <span className="type-label-small flex items-center gap-1 text-on-surface-variant">
-                <Sparkles className="size-3" aria-hidden />
+              <span className="type-label-small text-on-surface-variant">
                 AIが選びました
               </span>
             )}

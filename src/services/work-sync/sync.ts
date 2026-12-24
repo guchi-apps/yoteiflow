@@ -591,7 +591,7 @@ export async function validateOverrideForRecord(
     const routes = plan.missingRoutes.map((route) =>
       route.origin === null ? "移動の出発地（設定の「移動」）" : `${route.origin} → ${route.destination}`,
     );
-    return `${routes.join("・")} の既定の移動時間が未設定です。勤務画面の「勤務先の登録」で入れるか、往路・復路の反映をオフにしてください。`;
+    return `${routes.join("、")} の既定の移動時間が未設定です。勤務画面の「勤務先の登録」で入れるか、往路・復路の反映をオフにしてください。`;
   }
   const parts: string[] = [];
   for (const route of plan.missingRoutes) {
@@ -604,6 +604,6 @@ export async function validateOverrideForRecord(
     }
   }
   return parts.length > 0
-    ? `${parts.join("・")}。所要時間を入力するか、その移動の反映をオフにしてください。`
+    ? `${parts.join("、")}。所要時間を入力するか、その移動の反映をオフにしてください。`
     : null;
 }

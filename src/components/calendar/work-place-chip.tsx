@@ -166,7 +166,7 @@ export function workPlaceLabel(record: WorkRecordItem): string {
   }
   if (record.annualLeave) {
     if (!isPartialLeave(record.annualLeave)) return "年休";
-    return record.place ? `${record.annualLeave}・${record.place}` : record.annualLeave;
+    return record.place ? `${record.annualLeave}\u3000${record.place}` : record.annualLeave;
   }
   const label = record.businessTrip ? record.title : (record.place ?? record.title);
   return label.trim();

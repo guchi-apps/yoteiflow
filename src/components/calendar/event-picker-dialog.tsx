@@ -576,7 +576,7 @@ export function EventPickerDialog({
                           type="button"
                           title={event.title}
                           onClick={() => choose(event)}
-                          className="clip-nowrap rounded-(--radius-item) border-l-[3px] border-primary bg-primary/10 px-1 text-left text-[10px] leading-4"
+                          className="clip-nowrap rounded-(--radius-item) bg-primary/10 px-1 text-left text-[10px] leading-4"
                         >
                           {event.title}
                         </button>

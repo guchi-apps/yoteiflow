@@ -3,7 +3,7 @@
 import { useOffline } from "next/offline";
 import { useRef, useState } from "react";
 
-import { MapPin, MapPlus, Plus, Sparkles } from "lucide-react";
+import { MapPin, MapPlus, Plus } from "lucide-react";
 
 import { OFFLINE_WRITE_MESSAGE } from "@/components/offline/offline-notice";
 import { Button } from "@/components/ui/button";
@@ -315,7 +315,6 @@ export function LocationInput({
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={ask}
                 >
-                  <Sparkles className="size-4" />
                   {suggesting ? "AIに聞いています…" : "AIに聞く"}
                 </Button>
               </div>
@@ -334,7 +333,7 @@ export function LocationInput({
                       name={suggestion.name}
                       address={suggestion.address}
                       tags={[]}
-                      icon={<Sparkles className="size-4 shrink-0 text-muted-foreground" />}
+                      icon={<MapPin className="size-4 shrink-0 text-muted-foreground" />}
                       onSelect={() => choose(suggestion.name, suggestion.address, true)}
                     />
                   </li>
@@ -388,7 +387,7 @@ function CandidateButton({
         <span className="truncate text-sm">{name}</span>
         {(address || tags.length > 0) && (
           <span className="truncate text-xs text-muted-foreground">
-            {[address, tags.join("・")].filter(Boolean).join(" / ")}
+            {[address, tags.join("、")].filter(Boolean).join("\u3000")}
           </span>
         )}
       </span>

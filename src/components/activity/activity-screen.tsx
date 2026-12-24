@@ -606,7 +606,10 @@ function RunningCard({
       <CardContent className="flex flex-col gap-3">
         <div className="flex min-w-0 items-center gap-2">
           {/* 動いていることを形でも示す。色だけでは、止め忘れているかどうかが分からない。 */}
-          <span aria-hidden className="size-2.5 shrink-0 animate-pulse rounded-full bg-primary" />
+          <span className="flex shrink-0 items-center gap-1 type-label-medium">
+            <Timer aria-hidden className="size-4" />
+            記録中
+          </span>
           {preset && <PresetIcon preset={preset} />}
           <span className="type-title-medium clip-nowrap flex-1">{running.title}</span>
         </div>

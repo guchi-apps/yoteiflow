@@ -228,7 +228,7 @@ function PlaceSummary({
       </div>
       <span className="type-body-small break-words text-on-surface-variant">
         {placeStations(place).length > 0
-          ? `${place.address ?? "住所なし"} ・ ${stationsLabel(placeStations(place))}`
+          ? `${place.address ?? "住所なし"}\u3000${stationsLabel(placeStations(place))}`
           : (place.address ?? "住所なし")}
       </span>
       <div className="mt-2 flex flex-wrap gap-2">

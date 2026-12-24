@@ -125,7 +125,7 @@ export function suggestTransitSearch(input: {
   const events = input.events.filter((event) => event.id !== target.id && !event.allDay && !event.skipped);
   const overlapping = events.filter((event) => ms(event.start) < end && ms(event.end) > start);
   if (overlapping.length > 0) {
-    notes.push(`同じ時間に重なる予定（${overlapping.map((event) => `「${event.title}」`).join("・")}）があります。地点を確かめてください。`);
+    notes.push(`同じ時間に重なる予定（${overlapping.map((event) => `「${event.title}」`).join("、")}）があります。地点を確かめてください。`);
   }
   const overlapIds = new Set(overlapping.map((event) => event.id));
   const travels = input.travels.filter((travel) => travel.id !== input.excludeTravelId);

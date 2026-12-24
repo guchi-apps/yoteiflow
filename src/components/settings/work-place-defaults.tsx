@@ -469,7 +469,7 @@ export function PlaceDefaultFields({
                 <Input
                   id={`${kind}-${mode}-${entry.key}`}
                   variant="flat"
-                  aria-label={`${label}の所要時間（${modeName}・分）`}
+                  aria-label={`${label}の所要時間（${modeName}、分）`}
                   inputMode="numeric"
                   placeholder="分"
                   disabled={!home}

@@ -21,7 +21,10 @@ export function ActivityMark({
   className,
   title,
   iconClassName = "size-2.5",
+  color,
 }: {
+  /** 印の色。省くと文字色。 */
+  color?: string;
   /** 円のときの大きさ。 */
   className?: string;
   /** 項目名。渡したときだけアイコンを引く。 */
@@ -39,6 +42,7 @@ export function ActivityMark({
       <Icon
         aria-hidden
         strokeWidth={2.2}
+        style={{ color }}
         className={cn("shrink-0 opacity-85", iconClassName)}
       />
     );
@@ -47,6 +51,7 @@ export function ActivityMark({
   return (
     <span
       aria-hidden
+      style={{ color }}
       className={cn("shrink-0 rounded-full border-[1.5px] border-current opacity-85", className)}
     />
   );

@@ -819,7 +819,7 @@ function ReminderChip({
 }
 
 /**
- * 予定は占有した時間の「幅」。地の色に近い淡い面と、左端の色帯で表す（issue #573）。
+ * 予定は占有した時間の「幅」。カレンダー色の面と枠で表す（issue #573）。
  *
  * 以前はカレンダー色でベタ塗りしていたが、予定が3件並ぶとマスの大半が飽和した色になり、
  * 日付の数字・勤務場所のチップが予定の色に負けていた。色は左の3pxへ集約する。
@@ -843,7 +843,7 @@ function EventChip({
   // 仮の予定・中止/不参加の両方が付いていることもあるため、まとめて添える（issue #688）。
   const statusPrefix = [event.tentative && "仮", outcome && EVENT_OUTCOME_KIND_LABELS[outcome.kind]]
     .filter(Boolean)
-    .join("・");
+    .join("、");
 
   return (
     <button
@@ -854,12 +854,11 @@ function EventChip({
         // 起こらなかった予定も塗りは落とさない（docs/spec.md §37）。以前は opacity を55%まで
         // 下げていたが、面が淡くなった以上（issue #573）そこへ掛けると面も文字も消える。
         // 「起こらなかった」は文字色・打ち消し線・印の3つで示し、面はそのままにする。塗りを
-        // 抜くと、終日エリアで活動記録（面を外して帯と印だけ）と同じ描き分けになるため。
+        // 抜くと、終日エリアで活動記録（面を外して枠と印だけ）と同じ描き分けになるため。
         // 文字色は三項で選ぶ（Tailwindは同じ役割のユーティリティをクラス名の並び順では
         // 解決しないため、両方を並べるとどちらが勝つか決まらない）。
         outcome ? "text-on-surface-variant" : "text-on-surface",
         // 週をまたぐ側は角を落とし、境界の線も引かない。切れずに続いていることを示す。
-        // 続きの側は左の色帯も持てないため、カレンダー色は面だけが伝える。
         continuesBefore && "rounded-l-none border-l-0",
         continuesAfter && "rounded-r-none border-r-0",
         // 仮の予定（issue #688）は枠線を破線にする（タスクの予定日枠と同じ表現）。
@@ -868,12 +867,6 @@ function EventChip({
       style={{
         backgroundColor: colors.background,
         borderColor: colors.border,
-        // 色の主張は左端の帯へ集約する。続きの側は境界の線を引かないため立てない。
-        // 左の余白を2pxへ詰めるのは、帯の3pxと合わせて右側（余白4px＋枠線1px）と同じ
-        // 5pxにするため。詰めないと中身が右へ2pxずれる。
-        ...(continuesBefore
-          ? null
-          : { borderLeftWidth: "3px", borderLeftColor: colors.accent, paddingLeft: "2px" }),
       }}
       title={statusPrefix ? `${statusPrefix}: ${event.title}` : event.title}
     >
@@ -944,7 +937,7 @@ function TaskChip({
       )}
       title={
         links.length > 0
-          ? `${links.map(taskLinkTargetedLabel).join(" / ")}: ${task.title}`
+          ? `${links.map(taskLinkTargetedLabel).join("、")}: ${task.title}`
           : planned
             ? `予定日: ${task.title}`
             : task.title
@@ -971,7 +964,7 @@ function TaskChip({
 }
 
 /**
- * 移動は予定とまったく同じ塗り・枠・色帯にし、交通手段の印と行き先だけを出す（docs/spec.md §29）。
+ * 移動は予定とまったく同じ塗り・枠にし、交通手段の印と行き先だけを出す（docs/spec.md §29）。
  *
  * 以前は月表示だけ塗らず輪郭だけにしていた。移動は予定に1件ずつ付くため、ベタ塗りの帯にすると
  * その日に何があるかを読む前にマスが埋まる、という理由だった。予定の塗りが地の色近くまで落ちた
@@ -1011,9 +1004,6 @@ function TravelChip({
       style={{
         backgroundColor: colors.background,
         borderColor: colors.border,
-        ...(continuesBefore
-          ? null
-          : { borderLeftWidth: "3px", borderLeftColor: colors.accent, paddingLeft: "2px" }),
       }}
       title={`${travel.title}（${TRAVEL_MODE_LABELS[travel.mode]} ${utils.formatTime(travel.start)}発）`}
     >

@@ -82,7 +82,7 @@ enum TransitProgress: Equatable {
     }
 
     private static func joined(_ parts: [String?]) -> String? {
-        let text = parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "・")
+        let text = parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "　")
         return text.isEmpty ? nil : text
     }
 }

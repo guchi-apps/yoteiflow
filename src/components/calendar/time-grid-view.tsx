@@ -842,7 +842,7 @@ function DayColumn({
   );
 
   /**
-   * 移動と紐づく予定の色帯をつなぐ線（issue #1554・docs/spec.md §38）。
+   * 移動と紐づく予定をつなぐ線（issue #1554・docs/spec.md §38）。
    *
    * 日をまたがずにこの列へ描いた項目だけを渡す。日をまたぐ項目は列ごとに切り詰めて描くため、
    * つないだ先が実際の端ではなくなる。掴んでいる項目も外し、離した先で引き直す。
@@ -882,7 +882,7 @@ function DayColumn({
       };
     }),
   );
-  /** 列の色帯の位置（帯3pxの中に2pxの線を収める）。 */
+  /** つなぎ線を引く列の左端の位置。 */
   const bandLeft = ({ column, columns }: { column: number; columns: number }) =>
     `calc(${contentLeft}px + (100% - ${contentLeft}px) * ${column} / ${columns} + 0.5px)`;
 
@@ -971,15 +971,16 @@ function DayColumn({
       )}
 
       {/*
-        移動と紐づく予定をつなぐ線。予定の色帯と同じ色を薄めずに使い、幅2px・不透明度60%で
-        「予定そのもの」ではなく「つなぎ」だと分かる細さにする。押下は背面の空き時間へ抜ける。
-        仮の予定は破線、中止・不参加の予定はさらに薄くする（帯の見え方に揃える）。
+        移動と紐づく予定をつなぐ線。無彩色の幅2px・不透明度60%で「予定そのもの」ではなく
+        「つなぎ」だと分かる細さにする。押下は背面の空き時間へ抜ける。
+        仮の予定は破線、中止・不参加の予定はさらに薄くする。
       */}
       {connectors.map((connector) => {
         const entry = connectorEvents.get(connector.eventId);
         if (!entry) return null;
         const { event } = entry;
-        const color = tintedEventColors(event.color).accent;
+        // 色の付いた左の線は使わないため、無彩色の線にする（issue #2049）。
+        const color = "var(--md-outline)";
         const opacity = event.outcome ? 0.3 : 0.6;
         const vertical = (key: string, left: string, top: number, bottom: number) => (
           <div
@@ -1000,7 +1001,7 @@ function DayColumn({
           return vertical(connector.key, bandLeft(connector.upper), connector.top, connector.bottom);
         }
 
-        // 左端の位置がずれるときは、上の項目の色帯から下りて中間で横へ折り、下の項目の色帯へ届かせる。
+        // 左端の位置がずれるときは、上の項目の左端から下りて中間で横へ折り、下の項目の左端へ届かせる。
         const upperFraction = connector.upper.column / connector.upper.columns;
         const lowerFraction = connector.lower.column / connector.lower.columns;
         const from = upperFraction < lowerFraction ? connector.upper : connector.lower;
@@ -1099,7 +1100,7 @@ function DayColumn({
             utils.itemDateKey(event.start) === dateKey);
 
         // 活動記録は左端のレーンへ分けてあるため、ここへ来るのは普通の予定だけ（issue #327）。
-        // 塗りは地の色に近い淡い面にし、カレンダー色は左端の3pxの帯へ集約する（issue #573）。
+        // 塗りは地の色に混ぜた面にし、カレンダー色は面と枠で示す（issue #2049）。
         const colors = tintedEventColors(event.color);
         // 中止・不参加の記録（docs/spec.md §37）。古い応答には項目自体が無いため null で受ける。
         const outcome = event.outcome ?? null;
@@ -1154,7 +1155,7 @@ function DayColumn({
               className={cn(
                 // ボタンは中身を上下中央へ寄せるため、flexにして上揃えへ戻す。
                 // 高さのある予定で、タイトルが枠の真ん中から始まって見えるのを防ぐ。
-                "flex size-full flex-col overflow-hidden rounded-item border py-0.5 pr-1.5 text-left text-[10px] leading-tight",
+                "flex size-full flex-col overflow-hidden rounded-item border px-1.5 py-0.5 text-left text-[10px] leading-tight",
                 eventPreview && "ring-2 ring-foreground/50",
                 // 起こらなかった予定も塗りは落とさない（docs/spec.md §37）。以前の opacity 55%
                 // は、面が淡くなった以上（issue #573）掛けると面も文字も消える。「起こらなかった」
@@ -1167,10 +1168,6 @@ function DayColumn({
               style={{
                 backgroundColor: colors.background,
                 borderColor: colors.border,
-                // 左の余白（4px）と帯（3px）で、右側の余白6px＋枠線1pxと同じ7pxにそろえる。
-                borderLeftWidth: "3px",
-                borderLeftColor: colors.accent,
-                paddingLeft: "4px",
               }}
               title={`${utils.formatTime(event.start)}–${utils.formatTime(event.end)} ${event.tentative ? "[仮] " : ""}${outcome ? `[${EVENT_OUTCOME_KIND_LABELS[outcome.kind]}] ` : ""}${event.title}`}
             >
@@ -1261,7 +1258,7 @@ function DayColumn({
             style={{ left: contentLeft, top: labelTop }}
             title={`${utils.formatTime(date)} ${
               links.length > 0
-                ? `${links.map(taskLinkTargetedLabel).join(" / ")}: `
+                ? `${links.map(taskLinkTargetedLabel).join("、")}: `
                 : planned
                   ? "予定日: "
                   : ""
@@ -1304,10 +1301,7 @@ function DayColumn({
                   削られるのが項目名の側になり、「終了後」だけが残って何のタスクか読めなくなる。 */}
               {task.title}
               {links.length > 0 && (
-                <span className="opacity-70">
-                  {" "}
-                  · {links.map(taskLinkStageLabel).join(" / ")}
-                </span>
+                <span className="ml-1.5 opacity-70">{links.map(taskLinkStageLabel).join("、")}</span>
               )}
             </span>
           </button>
@@ -1903,7 +1897,7 @@ function AllDayEventChip({
   // 仮の予定・中止/不参加の両方が付いていることもあるため、まとめて添える（issue #688）。
   const statusPrefix = [event.tentative && "仮", outcome && EVENT_OUTCOME_KIND_LABELS[outcome.kind]]
     .filter(Boolean)
-    .join("・");
+    .join("、");
 
   return (
     <button
@@ -1913,7 +1907,7 @@ function AllDayEventChip({
       className={cn(
         "clip-nowrap flex w-full items-center gap-1 rounded-item border px-1.5 text-left text-[10px] leading-5 font-medium",
         // 起こらなかった予定も塗りは落とさない（docs/spec.md §37）。面を外すと、この終日エリアで
-        // 活動記録（面を外して帯と印だけ）とまったく同じ描き分けになる。
+        // 活動記録（面を外して枠と印だけ）とまったく同じ描き分けになる。
         outcome ? "text-on-surface-variant" : "text-on-surface",
         // 期間の境界で切れた続きの側は角を落とし、境界の線も引かない。切れずに続いていることを示す。
         continuesBefore && "rounded-l-none border-l-0",
@@ -1926,18 +1920,10 @@ function AllDayEventChip({
         // 活動記録だけ面ごと外す。予定が淡い面を持つようになったため（上のコメント）。
         backgroundColor: quiet ? "var(--md-surface-container-lowest)" : colors.background,
         borderColor: quiet ? quiet.border : colors.border,
-        // 続きの側は境界の線を引かないため、色帯も立てない。
-        ...(continuesBefore
-          ? null
-          : {
-              borderLeftWidth: "3px",
-              borderLeftColor: quiet ? quiet.accent : colors.accent,
-              paddingLeft: "4px",
-            }),
       }}
       title={statusPrefix ? `${statusPrefix}: ${event.title}` : event.title}
     >
-      {quiet && !continuesBefore && <ActivityMark className="size-1.5" title={event.title} />}
+      {quiet && !continuesBefore && <ActivityMark className="size-1.5" color={quiet.accent} title={event.title} />}
       {outcome && !continuesBefore && <EventOutcomeMark className="size-2.5" />}
       <span className={cn("clip-nowrap", outcome && "line-through")}>{event.title}</span>
       {event.tentative && <span className="sr-only">（仮の予定）</span>}
@@ -1981,7 +1967,7 @@ function AllDayTaskChip({
       )}
       title={
         links.length > 0
-          ? `${links.map(taskLinkTargetedLabel).join(" / ")}: ${task.title}`
+          ? `${links.map(taskLinkTargetedLabel).join("、")}: ${task.title}`
           : planned
             ? `予定日: ${task.title}`
             : task.title
@@ -2002,7 +1988,7 @@ function AllDayTaskChip({
       <span className="clip-nowrap">
         {task.title}
         {links.length > 0 && (
-          <span className="opacity-70"> · {links.map(taskLinkStageLabel).join(" / ")}</span>
+          <span className="ml-1.5 opacity-70">{links.map(taskLinkStageLabel).join("、")}</span>
         )}
       </span>
     </button>

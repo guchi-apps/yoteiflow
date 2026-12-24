@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Timer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { isoToLocalInput } from "@/components/calendar/datetime-fields";
@@ -108,7 +108,7 @@ export function ActivityGuessCard({
   onDismiss: () => void;
 }) {
   const iconKey = resolveActivityIcon(guess.title, preset?.icon ?? null);
-  const Icon = iconKey ? ACTIVITY_ICONS[iconKey] : Sparkles;
+  const Icon = iconKey ? ACTIVITY_ICONS[iconKey] : Timer;
   const time = isoToLocalInput(guess.startAt, timeZone).slice(11, 16).replace(/^0/, "");
 
   return (

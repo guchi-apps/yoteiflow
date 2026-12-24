@@ -88,7 +88,7 @@ export function formatStations(stations: readonly PlaceStation[]): string {
 
 /** 画面の一覧に添える短い表記（「青葉駅・青葉市駅」）。 */
 export function stationsLabel(stations: readonly PlaceStation[]): string {
-  return stations.map((station) => station.name).join("・");
+  return stations.map((station) => station.name).join("、");
 }
 
 /**

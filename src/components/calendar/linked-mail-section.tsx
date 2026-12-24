@@ -77,8 +77,8 @@ export function LinkedMailSection({
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
-                "flex min-w-0 items-center gap-3 border-l-[3px] py-2 pr-2 pl-3 text-left text-sm",
-                missing ? "border-outline-variant text-on-surface-variant" : "border-primary text-on-surface",
+                "flex min-w-0 items-center gap-3 rounded-md py-2 pr-2 pl-3 text-left text-sm",
+                missing ? "bg-surface-container text-on-surface-variant" : "bg-secondary-container/40 text-on-surface",
               )}
             >
               <Mail className="size-4 shrink-0 text-on-surface-variant" />

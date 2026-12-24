@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BellRing, ChevronRight, History, MapPin, Menu, Moon, Settings } from "lucide-react";
+import { BellRing, ChevronRight, History, MapPin, Menu, Moon, Settings, Timer } from "lucide-react";
 
 import { Wordmark } from "@/components/brand/wordmark";
 import { NAV_ITEMS, type NavKey } from "@/components/nav/nav-items";
@@ -59,7 +59,7 @@ export function AppMenuButton({
             止め忘れたまま別の画面で作業していると、その間ずっと同じ項目を記録し続けるため。
             記録の項目がドロワーの中へ入ったぶん、印はその入口にあたるこのボタンへ出す。
           */}
-          {activityRunning && <RunningDot className="absolute top-0.5 right-0.5" />}
+          {activityRunning && <RunningMark className="absolute top-0.5 right-0.5" />}
         </Button>
       </DialogTrigger>
 
@@ -231,12 +231,12 @@ function DrawerGroup({ children }: { children: React.ReactNode }) {
 }
 
 /** 記録中であることを示す印（下部ナビの記録の円に出しているものと同じ）。 */
-export function RunningDot({ className }: { className?: string }) {
+export function RunningMark({ className }: { className?: string }) {
   return (
-    <span
-      aria-hidden
-      className={cn("size-2 shrink-0 animate-pulse rounded-full bg-primary", className)}
-    />
+    <span className={cn("flex shrink-0 text-primary", className)}>
+      <Timer aria-hidden className="size-3.5" />
+      <span className="sr-only">記録中</span>
+    </span>
   );
 }
 
@@ -275,7 +275,12 @@ function DrawerItem({
     >
       <Icon className={cn("size-5 shrink-0", active ? undefined : "text-on-surface-variant")} />
       <span className="type-body-medium flex-1">{label}</span>
-      {running && <RunningDot />}
+      {running && (
+        <span className="type-label-medium flex shrink-0 items-center gap-1 text-primary">
+          <Timer aria-hidden className="size-4" />
+          記録中
+        </span>
+      )}
       {badge != null && (
         <span className="type-label-medium rounded-full bg-error-container px-2 py-0.5 tabular-nums text-on-error-container">
           {badge}

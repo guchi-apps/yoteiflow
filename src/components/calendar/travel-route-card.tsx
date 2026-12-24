@@ -134,7 +134,7 @@ export function TravelRouteCard({
                   <span />
                 )}
               </li>
-              {leg && <Leg leg={leg} alternate={legIndex % 2 === 1} />}
+              {leg && <Leg leg={leg} />}
             </Fragment>
           );
         })}
@@ -224,7 +224,7 @@ function TransferDetail({ transfer }: { transfer: YahooRouteTransfer }) {
           transfer.waitMinutes > 0 ? `待ち ${formatMinutes(transfer.waitMinutes)}` : null,
         ]
           .filter(Boolean)
-          .join("・")
+          .join("\u3000")
       : "徒歩を含む";
   return (
     <span className="block text-xs text-on-surface-variant">
@@ -234,8 +234,8 @@ function TransferDetail({ transfer }: { transfer: YahooRouteTransfer }) {
   );
 }
 
-/** 駅と駅のあいだ。線の色は区間の切れ目を見せるためのもので、路線は名前で示す。徒歩は点線。 */
-function Leg({ leg, alternate }: { leg: YahooRouteLegView; alternate: boolean }) {
+/** 駅と駅のあいだ。路線は名前で示す。徒歩は点線。 */
+function Leg({ leg }: { leg: YahooRouteLegView }) {
   return (
     <li className={COLUMNS}>
       <span className="self-center text-right text-xs text-on-surface-variant tabular-nums">
@@ -247,7 +247,7 @@ function Leg({ leg, alternate }: { leg: YahooRouteLegView; alternate: boolean })
           "justify-self-center",
           leg.walk
             ? "border-l-[3px] border-dotted border-outline"
-            : cn("w-1.5 rounded-full", alternate ? "bg-primary" : "bg-travel"),
+            : "w-1.5 rounded-full bg-outline-variant",
         )}
       />
       <span className="col-span-2 flex min-h-8 min-w-0 flex-col justify-center py-1.5 break-words">
@@ -257,7 +257,7 @@ function Leg({ leg, alternate }: { leg: YahooRouteLegView; alternate: boolean })
           </span>
         ))}
         {leg.platforms.length > 0 && (
-          <span className="text-xs text-on-surface-variant">{leg.platforms.join("・")}</span>
+          <span className="text-xs text-on-surface-variant">{leg.platforms.join("\u3000")}</span>
         )}
         {leg.extras.length > 0 && (
           <span className="text-xs text-on-surface-variant">
