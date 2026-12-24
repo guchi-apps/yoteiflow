@@ -93,11 +93,11 @@ export function SleepScreen({
               {summary.averageMinutes === null ? "—" : formatSleepMinutes(summary.averageMinutes)}
             </span>
             <span className="type-body-small text-on-surface-variant">
-              1晩あたり ·{" "}
+              <span className="mr-3">1晩あたり</span>
               {/* 平均は記録のある夜だけで割る。分母を出さないと、何夜から出した数字なのかが読めない。 */}
               {summary.recordedCount === 0
                 ? `直近${days}日に記録なし`
-                : `記録のある${summary.recordedCount}夜 / ${summary.settledCount}夜`}
+                : `記録があるのは${summary.settledCount}夜中${summary.recordedCount}夜`}
             </span>
           </div>
 
@@ -112,12 +112,12 @@ export function SleepScreen({
               value={
                 summary.recordedCount === 0
                   ? "—"
-                  : `${summary.belowTargetCount} / ${summary.recordedCount}夜`
+                  : `${summary.recordedCount}夜中${summary.belowTargetCount}夜`
               }
               negative={summary.belowTargetCount > 0}
             />
             <Stat
-              label="就寝・起床"
+              label="就寝と起床"
               value={
                 summary.medianBedOffset === null || summary.medianWakeOffset === null
                   ? "—"

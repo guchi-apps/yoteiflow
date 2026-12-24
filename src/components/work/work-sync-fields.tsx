@@ -359,14 +359,14 @@ export function useWorkSyncFields({
                         )}
                       </span>
                       <span className="text-on-surface-variant">
-                        {train.label}・{train.durationMinutes}分
+                        {train.label}<span className="ml-3">{train.durationMinutes}分</span>
                       </span>
                     </button>
                   );
                 })}
               </div>
               {trains.find((train) => train.id === trainId)?.note && (
-                <p className="type-body-small whitespace-pre-line border-l-4 border-outline-variant pl-2 text-on-surface-variant">
+                <p className="type-body-small whitespace-pre-line rounded-md bg-surface-container py-2 pr-2 pl-4 text-on-surface-variant">
                   {trains.find((train) => train.id === trainId)?.note}
                 </p>
               )}
@@ -507,7 +507,7 @@ export function useWorkSyncFields({
           <div className="type-body-small flex flex-col gap-1 text-on-surface-variant">
             <p>
               勤務先に合わせた既定を表示しています。変更済みの{" "}
-              {kept.map((field) => FIELD_LABELS[field]).join("・")} は変えていません。
+              {kept.map((field) => FIELD_LABELS[field]).join("、")} は変えていません。
             </p>
             <Button type="button" variant="ghost" size="sm" className="self-start" onClick={reset}>
               すべて既定に戻す

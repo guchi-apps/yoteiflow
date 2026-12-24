@@ -61,7 +61,7 @@ const DATE_MODES: [DueMode | "link", string][] = [
   // 時刻の有無は日付ピッカーの中で選ぶ（issue #1527。旧: 日時指定・日付のみの2チップ）。
   // 値に時刻があれば datetime、無ければ date として扱う。
   ["datetime", "日付を指定"],
-  ["link", "予定・移動と紐付け"],
+  ["link", "予定・移動と紐づけ"],
   ["none", "未設定"],
 ];
 

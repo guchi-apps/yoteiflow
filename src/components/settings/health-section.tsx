@@ -179,7 +179,8 @@ function SleepFocusStatusView({ status }: { status: SleepFocusStatus }) {
       <p className="font-medium">連動の状態</p>
       {last && status.last ? (
         <p className={last.ok ? undefined : "text-error"}>
-          {new Date(status.last.at).toLocaleString("ja-JP")} ・ {last.text}
+          {new Date(status.last.at).toLocaleString("ja-JP")}
+          <span className="ml-3">{last.text}</span>
         </p>
       ) : (
         <p className="text-on-surface-variant">

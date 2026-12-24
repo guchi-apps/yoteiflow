@@ -217,7 +217,7 @@ export default async function SettingsPage() {
             label="移動"
             value={
               uiSetting?.travelDefaultOrigin
-                ? `${uiSetting.travelDefaultOrigin}から / ${TRAVEL_MODE_LABELS[uiSetting.travelDefaultMode]}`
+                ? `${uiSetting.travelDefaultOrigin}から\u3000${TRAVEL_MODE_LABELS[uiSetting.travelDefaultMode]}`
                 : `既定の交通手段: ${TRAVEL_MODE_LABELS[uiSetting?.travelDefaultMode ?? "PUBLIC_TRANSIT"]}`
             }
           />
@@ -245,7 +245,7 @@ function notificationSummary(
   ].filter(Boolean);
 
   const devices = `${deviceCount}台`;
-  return targets.length === 0 ? `${devices} / 知らせない` : `${devices} / ${targets.join("・")}`;
+  return targets.length === 0 ? `${devices}\u3000知らせない` : `${devices}\u3000${targets.join("と")}`;
 }
 
 /** 見出し付きの区分。1つの区分が空になることは無いため、空のときの扱いは持たない。 */

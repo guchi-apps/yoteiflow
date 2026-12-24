@@ -121,7 +121,7 @@ final class ShareViewController: UIViewController {
             // 複数候補のときは選んだ経路の代表時間で求めた日時を載せ、選択経路をメモへ残す（issue #1168）
             var note = item.detail ?? item.sourceUrl ?? ""
             if let chosen = model.selectedCandidate {
-                let label = [chosen.name, chosen.distanceText, chosen.representativeText.map { "代表時間 \($0)" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " / ")
+                let label = [chosen.name, chosen.distanceText, chosen.representativeText.map { "代表時間 \($0)" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "　")
                 note += "\n選んだ経路: " + label
             }
             body["travel"] = [

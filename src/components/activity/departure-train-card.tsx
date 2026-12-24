@@ -193,7 +193,7 @@ export function DepartureTrainCard({
           <TrainRow
             depart={clock(candidate.depart)}
             detail={`${candidate.label}（${clock(candidate.arrive)}着${
-              delay > 0 ? `・${delay}分遅くなります` : ""
+              delay > 0 ? `、${delay}分遅くなります` : ""
             }）`}
           />
         </>
@@ -254,8 +254,8 @@ function TrainRow({ depart, detail, old }: { depart: string; detail: string; old
   return (
     <div
       className={cn(
-        "flex items-baseline gap-3 border-l-4 pl-2.5",
-        old ? "border-outline-variant text-on-surface-variant" : "border-primary",
+        "flex items-baseline gap-3 rounded-md px-2.5 py-1",
+        old ? "text-on-surface-variant" : "bg-secondary-container/60 text-on-secondary-container",
       )}
     >
       <span className={cn("type-title-large tabular-nums", old && "line-through")}>{depart}</span>

@@ -197,7 +197,7 @@ export function LegTrains({
             {imported.durationMinutes}分
           </p>
           {imported.note && (
-            <p className="type-body-small line-clamp-6 whitespace-pre-line border-l-4 border-outline-variant pl-2 text-on-surface-variant">
+            <p className="type-body-small line-clamp-6 whitespace-pre-line rounded-md bg-surface-container py-2 pr-2 pl-4 text-on-surface-variant">
               {imported.note}
             </p>
           )}
@@ -252,7 +252,7 @@ export function LegTrains({
                   )}
                 </p>
                 <p className="type-body-small truncate text-on-surface-variant">
-                  {train.label}・{train.durationMinutes}分
+                  {train.label}<span className="ml-3">{train.durationMinutes}分</span>
                 </p>
               </div>
               <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => remove(train.id)}>
@@ -278,7 +278,7 @@ export function LegTrains({
       </div>
       <p className="type-body-small text-on-surface-variant">
         {canSearch
-          ? `${originPlace?.name ?? origin} → ${destinationPlace?.name ?? destination}・次の平日の${toTime(searchMinutes)}${basis === "arrive" ? "着" : "発"}で検索します。`
+          ? `${originPlace?.name ?? origin} → ${destinationPlace?.name ?? destination}を次の平日の${toTime(searchMinutes)}${basis === "arrive" ? "着" : "発"}で検索します。`
           : "出発地・行き先の地点が決まらないため検索できません。"}
         {native
           ? "経路を選んで共有 ▸ YoteiFlow を押すと、ここに取り込まれます。"

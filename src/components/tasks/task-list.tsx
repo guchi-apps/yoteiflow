@@ -636,7 +636,7 @@ function TaskRow({
           {task.due && (
             <span className={cn(!overdueOnPlanned && overdue && "text-destructive")}>
               {formatTaskDate(task.due, task.hasTime, utils, todayKey)}
-              {!overdueOnPlanned && overdueLabel && `・${overdueLabel}`}
+              {!overdueOnPlanned && overdueLabel && <span className="ml-2">{overdueLabel}</span>}
             </span>
           )}
           {/*
@@ -645,7 +645,7 @@ function TaskRow({
           {task.planned && (
             <span className={cn(overdueOnPlanned && overdue ? "text-destructive" : "opacity-80")}>
               予定 {formatTaskDate(task.planned, task.plannedHasTime, utils, todayKey)}
-              {overdueOnPlanned && overdueLabel && `・${overdueLabel}`}
+              {overdueOnPlanned && overdueLabel && <span className="ml-2">{overdueLabel}</span>}
             </span>
           )}
           {/*

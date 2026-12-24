@@ -12,7 +12,7 @@ import { TravelMark } from "./travel-mark";
  *
  * 塗り・枠線・角丸は通常の予定とまったく同じにする（issue #502）。背景は書き出し先カレンダーの
  * 色（`travel.color`）を予定と同じ`tintedEventColors()`で解決して使う（issue #492）。
- * 面は地の色に近い淡い色で、カレンダー色は左端の3pxの帯へ集約する（issue #573）。
+ * 面は地の色に混ぜた色で、カレンダー色は面と枠で示す（issue #2049）。
  *
  * 以前は、背景を予定と同じ色に揃えた代わりに左端の縦線・進行方向の斜め縞を固定の専用色（青緑）で
  * 重ね、形で予定と見分けられるようにしていた。ただし同じ「移動」カレンダーへ普通の予定として
@@ -66,7 +66,7 @@ export function TravelBlock({
       onClick={onOpen}
       className={cn(
         "absolute flex flex-col overflow-hidden rounded-item border text-on-surface",
-        "py-0.5 pr-1.5 text-left text-[10px] leading-tight",
+        "px-1.5 py-0.5 text-left text-[10px] leading-tight",
         dragging && "ring-2 ring-foreground/50",
       )}
       style={{
@@ -76,10 +76,6 @@ export function TravelBlock({
         height,
         backgroundColor: colors.background,
         borderColor: colors.border,
-        // 左の余白（4px）と帯（3px）で、右側の余白6px＋枠線1pxと同じ7pxにそろえる。
-        borderLeftWidth: "3px",
-        borderLeftColor: colors.accent,
-        paddingLeft: "4px",
       }}
       title={`${timeText} ${travel.title}（${modeLabel} ${minutes}分）`}
     >

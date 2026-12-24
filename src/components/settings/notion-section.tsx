@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConnectionStatusBadge } from "@/components/settings/connection-status-badge";
+import { HelpNote } from "@/components/ui/help-note";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -533,11 +534,9 @@ export function NotionSection({ state }: { state: NotionSectionState }) {
                     (requirement) => !requirement.required && !state.propertyMap?.[requirement.field],
                   ) && (
                     <div className="flex flex-col items-start gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        対応付けできていない項目があります。Notionでプロパティを足したときは、
-                        しばらくすると自動で反映されます。DBに無い項目は、下のボタンで足せます
-                        （同じ名前のプロパティが既にあるときは作りません）。
-                      </p>
+                      <HelpNote title="未対応の項目">
+                        Notionで足したプロパティはしばらくすると自動で反映されます。DBに無い項目は下のボタンで足せます（同じ名前があるときは作りません）。
+                      </HelpNote>
                       <Button
                         variant="outline"
                         size="sm"
@@ -568,10 +567,9 @@ export function NotionSection({ state }: { state: NotionSectionState }) {
             )}
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">タスクDBを選択</span>
-              <p className="text-xs text-muted-foreground">
-                Notion側にプロパティを足したときは、同じDBをもう一度選ぶと対応が更新されます。
-              </p>
+              <HelpNote title="タスクDBを選択">
+                Notionでプロパティを足したときは、同じDBをもう一度選ぶと反映されます。
+              </HelpNote>
 
               {state.dataSourcesFailed && (
                 <p className="type-body-medium rounded-lg bg-error-container/70 px-3 py-2 text-on-error-container">
@@ -606,10 +604,9 @@ export function NotionSection({ state }: { state: NotionSectionState }) {
             <Separator />
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">日付リマインドDBを選択</span>
-              <p className="text-xs text-muted-foreground">
-                記念日や更新日など、完了して消化するものではない日付を管理します。タイトルと日付が必要です。
-              </p>
+              <HelpNote title="日付リマインドDBを選択">
+                記念日や更新日のように、完了しない日付を管理します。タイトルと日付が必要です。
+              </HelpNote>
               {state.reminderDataSourceId && (
                 <div className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3">
                   <div className="flex items-center gap-2 text-sm">
@@ -645,12 +642,9 @@ export function NotionSection({ state }: { state: NotionSectionState }) {
             <Separator />
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">場所DBを選択</span>
-              <p className="text-xs text-muted-foreground">
-                よく行く場所を管理します。予定・移動の「場所」欄に入力候補として出ます。
-                名前が必要で、住所・タグ・座標・最寄り駅は任意です。座標は地図から登録したときの
-                地点が、最寄り駅は電車の移動でYahoo!乗換案内を開く駅名が入ります。
-              </p>
+              <HelpNote title="場所DBを選択">
+                予定・移動の「場所」欄の入力候補になります。名前が必要で、住所・タグ・座標・最寄り駅は任意です。
+              </HelpNote>
               {state.placeDataSourceId && (
                 <div className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3">
                   <div className="flex items-center gap-2 text-sm">
@@ -668,10 +662,9 @@ export function NotionSection({ state }: { state: NotionSectionState }) {
                   </dl>
                   {!state.placePropertyMap?.coordinates && (
                     <div className="flex flex-col items-start gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        座標のプロパティがありません。足すと、地図から登録した場所を次に開くとき
-                        その地点から始められます。無いままでも登録はできます。
-                      </p>
+                      <HelpNote title="座標の列がありません">
+                        足すと、地図から登録した場所を次に開くときにその地点から始まります。
+                      </HelpNote>
                       <Button
                         variant="outline"
                         size="sm"
@@ -685,10 +678,9 @@ export function NotionSection({ state }: { state: NotionSectionState }) {
                   )}
                   {!state.placePropertyMap?.station && (
                     <div className="flex flex-col items-start gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        最寄り駅のプロパティがありません。足すと、電車の移動でYahoo!乗換案内を
-                        その駅から探せます。無いままでも登録はできます（地点か住所で探します）。
-                      </p>
+                      <HelpNote title="最寄り駅の列がありません">
+                        足すと、電車の移動でYahoo!乗換案内をその駅から探せます。
+                      </HelpNote>
                       <Button
                         variant="outline"
                         size="sm"
@@ -702,10 +694,9 @@ export function NotionSection({ state }: { state: NotionSectionState }) {
                   )}
                   {!state.placePropertyMap?.stationMinutes && (
                     <div className="flex flex-col items-start gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        最寄り駅までの時間（数値）のプロパティがありません。足すと、予定から電車の移動を
-                        追加するとき、駅からの徒歩ぶん検索時刻をずらせます。無いままでも登録はできます。
-                      </p>
+                      <HelpNote title="最寄り駅までの時間の列がありません">
+                        足すと、予定から電車の移動を追加するときに、駅からの徒歩ぶん検索時刻をずらせます。
+                      </HelpNote>
                       <Button
                         variant="outline"
                         size="sm"
@@ -742,12 +733,9 @@ export function NotionSection({ state }: { state: NotionSectionState }) {
             <Separator />
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">ゴミの日DBを選択</span>
-              <p className="text-xs text-muted-foreground">
-                myroomが書き出すゴミの収集日をカレンダーに表示します。YoteiFlowからは読むだけで、
-                編集・削除はできません（myroomが毎日書き直すため）。タイトルと日付が必要です。
-                日付に時刻が入っていれば、終日ではなくその時刻の位置に表示します。
-              </p>
+              <HelpNote title="ゴミの日DBを選択">
+                myroomが毎日書き出すゴミの収集日を表示します。読み取り専用です。タイトルと日付が必要で、日付に時刻があればその時刻の位置に表示します。
+              </HelpNote>
               {state.garbageDataSourceId && (
                 <div className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3">
                   <div className="flex items-center gap-2 text-sm">
@@ -788,12 +776,9 @@ export function NotionSection({ state }: { state: NotionSectionState }) {
             <Separator />
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">勤務記録DBを選択</span>
-              <p className="text-xs text-muted-foreground">
-                その日どこで働いたかと、出張・年休の申請の済み未済、会社の休業日を記録します。
-                タイトル・日付・勤務場所が必要です。年休（セレクト）と出張・会社休業日・事前申請・
-                事後登録（チェックボックス）、時間帯（テキスト）は名前が一致したときだけ対応付けます。
-              </p>
+              <HelpNote title="勤務記録DBを選択">
+                勤務場所、出張・年休の申請状況、会社の休業日を記録します。タイトル・日付・勤務場所が必要です。そのほかの項目は、列の名前が一致したときだけ使います。
+              </HelpNote>
               {state.workDataSourceId && (
                 <div className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3">
                   <div className="flex items-center gap-2 text-sm">
@@ -818,12 +803,9 @@ export function NotionSection({ state }: { state: NotionSectionState }) {
                     state.workPropertyMap?.segments
                   ) && (
                     <div className="flex flex-col items-start gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        出張・年休・会社休業日・時間帯のプロパティが揃っていません。足すと、出張の
-                        事前申請・事後登録と年休の事前申請の済み・未済を勤務の画面で追え、
-                        会社の休業日の登録や、1日を時間帯ごとに分けた記録（朝は在宅、昼から出張など）も
-                        できるようになります。無いままでも勤務場所は登録できます。
-                      </p>
+                      <HelpNote title="足りない列があります">
+                        足すと、出張と年休の申請状況、会社の休業日、時間帯ごとの勤務を記録できます。無くても勤務場所は登録できます。
+                      </HelpNote>
                       <Button
                         variant="outline"
                         size="sm"
@@ -862,14 +844,9 @@ export function NotionSection({ state }: { state: NotionSectionState }) {
             <Separator />
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">買い物リストDBを選択</span>
-              <p className="text-xs text-muted-foreground">
-                買うものを記録します。項目（タイトル）だけが必須で、メモ・購入済みは型から、
-                カテゴリ・優先度・購入予定日は名前が一致したときだけ対応付けます（カテゴリと優先度は
-                どちらもセレクト、購入予定日は「登録日」のような別の日付と取り違えうるため、
-                型だけでは割り当てません）。shopping-listアプリと同じDBを選べば、
-                どちらから足したものも両方に出ます。
-              </p>
+              <HelpNote title="買い物リストDBを選択">
+                タイトルだけが必須です。カテゴリ・優先度・購入予定日は列の名前が一致したときだけ使います。shopping-listアプリと同じDBを選ぶと、両方に同じ項目が出ます。
+              </HelpNote>
               {state.shoppingDataSourceId && (
                 <div className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3">
                   <div className="flex items-center gap-2 text-sm">

@@ -2,8 +2,8 @@
 // パレットには淡い色（バナナ・シトロン等）も濃い色（トマト・ブルーベリー等）も含まれる。
 //
 // カレンダーの面に置く項目の塗り方は3段に分かれる。
-//   予定・移動           `tintedEventColors`   淡い面＋左端の色帯（issue #573）
-//   活動記録（レーン）   `subduedEventColors`  さらに淡い面＋色帯（issue #241）
+//   予定・移動           `tintedEventColors`   淡い面＋カレンダー色の枠（issue #2049）
+//   活動記録（レーン）   `subduedEventColors`  さらに淡い面＋枠（issue #241）
 //   保存先を選ぶチップ   `eventColors`         ベタ塗り。面そのものが色見本のため
 
 const FALLBACK = "#5484ed";
@@ -71,7 +71,7 @@ export function eventColors(color: string | null): EventColors {
 export type SubduedEventColors = {
   background: string;
   border: string;
-  /** 左端に立てる色帯。塗りを落としても、どのカレンダーの予定かが分かるように残す。 */
+  /** 印に乗せるカレンダー色。塗りを落としても、どのカレンダーの予定かが分かるように残す。 */
   accent: string;
 };
 
@@ -80,7 +80,7 @@ export type SubduedEventColors = {
  *
  * 記録は「後から見返す事実」で、これから動くために見る予定とは読む理由が違う。
  * 睡眠のように長い記録をベタ塗りで描くと、その時間帯に入っている予定が読めなくなるため、
- * 塗りを落とし、カレンダー色は左の縦帯として残す。
+ * 塗りを落とし、カレンダー色は枠と印で残す。
  *
  * 塗りを完全に外さないのは、長い記録で上下の枠線しか見えなくなり、どの時間帯を
  * 占めているのかが面として追えなくなるため。文字色は背景の明るさから選び直さず
@@ -91,32 +91,22 @@ export function subduedEventColors(color: string | null): SubduedEventColors {
 
   return {
     background: `color-mix(in srgb, ${base} 20%, transparent)`,
-    border: `color-mix(in srgb, ${base} 46%, transparent)`,
-    // 淡いカレンダー色（バナナ等）だと枠線と同じ濃さでは背景に沈むため、縦帯だけ濃く取る。
-    accent: `color-mix(in srgb, ${base} 80%, transparent)`,
+    border: `color-mix(in srgb, ${base} 80%, transparent)`,
+    accent: base,
   };
 }
 
 export type TintedEventColors = {
-  /** 地の色に混ぜた淡い面。透明にしないのは下記のとおり。 */
+  /** 地の色に混ぜた面。透明にしないのは下記のとおり。 */
   background: string;
   border: string;
-  /** 左端に立てる色帯。カレンダー色の主張はここだけが担うため、薄めない。 */
-  accent: string;
 };
 
 /**
- * 予定・移動の色（issue #573）。
+ * 予定・移動の色（issue #573・#2049）。
  *
- * 以前はカレンダー色でベタ塗りしていたが、予定が3件並ぶとマスの大半が飽和した色になり、
- * 日付の数字・勤務場所のチップが予定の色に負けていた。塗りを地の色近くまで落とし、
- * カレンダー色は左端の3pxの帯へ集約する。
- *
- * 塗りを完全に外さないのは、時間グリッドでは面の高さが「その予定が占めた時間」を表すため。
- * 活動記録を淡くしたとき（issue #241）と同じ理由で、枠線だけにすると重なりが線の交差にしか
- * 見えず、空いている時間を探す画面として読めなくなる。加えて、週・期間をまたぐ予定の続きの側は
- * 左の帯を引かない（`continuesBefore` で `border-l-0`）ため、面まで外すとその帯から
- * カレンダー色の手掛かりが何も残らない。
+ * ベタ塗りにすると予定が3件並んだだけでマスの大半が飽和した色になるため、塗りは地の色へ混ぜる。
+ * 左端の色帯は使わない（UIの基準・guchi-apps/docs#361）ので、カレンダー色は面と枠の濃さで示す。
  *
  * `transparent` ではなく `--md-surface-container-lowest` へ混ぜるのは、時間グリッドの時刻の罫線と
  * 終日エリアの日の区切り線が帯の中を通って見えるため。
@@ -128,8 +118,7 @@ export function tintedEventColors(color: string | null): TintedEventColors {
   const base = color ?? FALLBACK;
 
   return {
-    background: `color-mix(in srgb, ${base} 14%, var(--md-surface-container-lowest))`,
-    border: `color-mix(in srgb, ${base} 38%, transparent)`,
-    accent: base,
+    background: `color-mix(in srgb, ${base} 26%, var(--md-surface-container-lowest))`,
+    border: `color-mix(in srgb, ${base} 70%, transparent)`,
   };
 }

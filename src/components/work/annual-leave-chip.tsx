@@ -124,7 +124,7 @@ export function AnnualLeaveChip({
                 total={view.total}
                 taken={view.takenInDays}
                 planned={view.plannedInDays}
-                label={`合計${formatDays(view.total)}日のうち、取得済み${formatLeaveAmount(view.summary.taken)}・予定${formatLeaveAmount(view.summary.planned)}`}
+                label={`合計${formatDays(view.total)}日のうち、取得済み${formatLeaveAmount(view.summary.taken)}、予定${formatLeaveAmount(view.summary.planned)}`}
               />
               <div className="type-body-small flex flex-wrap gap-x-4 gap-y-1 text-on-surface-variant">
                 <span>

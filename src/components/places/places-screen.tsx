@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card";
 import { formatCoordinates } from "@/lib/coordinates";
 import { filterPlaces } from "@/lib/place-filter";
 import { placeStations, stationsLabel } from "@/lib/station-name";
+import { HelpNote } from "@/components/ui/help-note";
 import { cn } from "@/lib/utils";
 import type { PlaceItem } from "@/services/notion/places";
 import type { TagOption } from "@/services/notion/tag-options";
@@ -206,7 +207,7 @@ export function PlacesScreen({
 
         {places.length > 0 && selectedTags.length > 0 && (
           <p className="type-body-small text-on-surface-variant">
-            {selectedTags.length}つのタグで絞り込み中 ・ 該当{filtered.length}件 / 全{places.length}件
+            全{places.length}件中{filtered.length}件（タグ{selectedTags.length}つで絞り込み中）
           </p>
         )}
 
@@ -274,7 +275,7 @@ export function PlacesScreen({
                         どの駅から探されるのかを一覧から読めるようにする。 */}
                     <span className="type-body-small truncate text-on-surface-variant">
                       {placeStations(place).length > 0
-                        ? `${place.address ?? "住所なし"} ・ ${stationsLabel(placeStations(place))}`
+                        ? `${place.address ?? "住所なし"}\u3000${stationsLabel(placeStations(place))}`
                         : (place.address ?? "住所なし")}
                     </span>
                   </div>
@@ -315,10 +316,9 @@ export function PlacesScreen({
           </div>
         )}
 
-        <p className="type-body-small text-on-surface-variant">
-          場所の一次情報源はNotionの場所DBです。ここでの変更はNotionへそのまま書き込まれ、
-          削除はNotionのゴミ箱へ移します。タグの色・並び順・名前は右上の「タグ」から変えられます。
-        </p>
+        <HelpNote title="保存先について">
+          場所はNotionに保存します。ここでの変更はそのままNotionへ反映され、削除した場所はNotionのゴミ箱へ移ります。
+        </HelpNote>
       </SettingsShell>
     </>
   );

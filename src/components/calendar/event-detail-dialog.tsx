@@ -591,7 +591,7 @@ export function EventDetailDialog({
           */}
           {event.notification?.enabled && (
             <DetailRow icon={<Bell className="size-4" />}>
-              通知：{event.notification.leadMinutes.map(eventLeadLabel).join("・")}
+              通知：{event.notification.leadMinutes.map(eventLeadLabel).join("、")}
             </DetailRow>
           )}
 
@@ -632,13 +632,13 @@ export function EventDetailDialog({
                   <button
                     type="button"
                     onClick={() => openTravel(travel)}
-                    className="flex min-w-0 flex-1 items-center gap-3 border-l-[3px] py-2 pr-2 pl-3 text-left text-sm text-on-surface"
-                    style={{ borderLeftColor: colors.accent }}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-2 pr-2 pl-3 text-left text-sm text-on-surface"
+                    style={{ backgroundColor: colors.background }}
                   >
                     <TravelMark mode={travel.mode} className="size-5 shrink-0 text-on-surface-variant" />
-                    <span className="min-w-0 flex-1 truncate">
-                      {travel.title}
-                      <span className="opacity-75">（{travelSummary(travel)}）</span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate">{travel.title}</span>
+                      <span className="type-body-small text-on-surface-variant">{travelSummary(travel)}</span>
                     </span>
                     <ChevronRight className="size-4 shrink-0 opacity-70" />
                   </button>
@@ -675,22 +675,19 @@ export function EventDetailDialog({
                     key={task.id}
                     type="button"
                     onClick={() => openTask(task)}
-                    className="flex items-center gap-3 border-l-[3px] border-secondary-container py-2 pr-2 pl-3 text-left text-sm text-on-surface"
+                    className="flex items-center gap-3 rounded-md bg-secondary-container/40 py-2 pr-2 pl-3 text-left text-sm text-on-surface"
                   >
                     <TaskStageMark
                       stage={links[0].stage}
                       drifted={links.some((link) => link.drifted)}
                       className="h-4 w-5 shrink-0"
                     />
-                    <span
-                      className={cn(
-                        "min-w-0 flex-1 truncate",
-                        task.done && "text-on-surface-variant line-through",
-                      )}
-                    >
-                      {task.title}
-                      <span className="opacity-75">
-                        （{links.map((link) => taskLinkTargetLabel(link)).join("・")}）
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className={cn("truncate", task.done && "text-on-surface-variant line-through")}>
+                        {task.title}
+                      </span>
+                      <span className="type-body-small text-on-surface-variant">
+                        {links.map((link) => taskLinkTargetLabel(link)).join("と")}
                       </span>
                     </span>
                     <ChevronRight className="size-4 shrink-0 opacity-70" />
@@ -732,7 +729,6 @@ export function EventDetailDialog({
           {(canAddTravel || !isActivity) && (
             <Accordion
               title="予定の操作"
-              description={canAddTravel ? "移動・タスク・状態" : "タスク・状態"}
               flat
               forceOpen={forceOps}
             >
@@ -745,7 +741,6 @@ export function EventDetailDialog({
                   icon={<ArrowRight className="size-4" />}
                   iconClassName="bg-travel-container text-on-travel-container"
                   title="移動を登録"
-                  description="既存の移動を結ぶ・新しく作る"
                   disabled={readOnly}
                   onClick={startLinkTravel}
                 />
@@ -760,7 +755,6 @@ export function EventDetailDialog({
                   icon={<TaskStageMark stage="AFTER_END" className="h-4 w-5" />}
                   iconClassName="bg-secondary-container text-on-secondary-container"
                   title="タスクを登録"
-                  description="この予定に合わせてやることを置く"
                   disabled={readOnly}
                   onClick={linkTask}
                 />
@@ -862,7 +856,7 @@ function ActionCard({
   icon: ReactNode;
   iconClassName: string;
   title: string;
-  description: string;
+  description?: string;
   onClick: () => void;
   disabled?: boolean;
 }) {
@@ -878,7 +872,7 @@ function ActionCard({
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="font-bold">{title}</span>
-        <span className="type-body-small text-on-surface-variant">{description}</span>
+        {description && <span className="type-body-small text-on-surface-variant">{description}</span>}
       </span>
       <ChevronRight className="size-4 shrink-0 text-on-surface-variant" />
     </button>

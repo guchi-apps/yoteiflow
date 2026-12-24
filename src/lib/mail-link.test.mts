@@ -51,7 +51,7 @@ test("完了にしたときだけ、未アーカイブの元メールを確か�
 });
 
 test("元のメール行の説明は差出人と受信日（設定のタイムゾーン）", () => {
-  assert.equal(mailInfoCaption({ ...mail, receivedAt: "2026-11-27T16:00:00.000Z" }, "Asia/Tokyo"), "差出人 ・ 11/28 受信");
+  assert.equal(mailInfoCaption({ ...mail, receivedAt: "2026-11-27T16:00:00.000Z" }, "Asia/Tokyo"), "差出人\u300011/28 受信");
   assert.equal(mailInfoCaption({ ...mail, from: null }, "Asia/Tokyo"), "");
 });
 

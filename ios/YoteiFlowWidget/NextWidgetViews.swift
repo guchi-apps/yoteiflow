@@ -135,7 +135,7 @@ struct NextWidgetView: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) {
                     tomorrowLabel(payload)
-                    Text(parts.joined(separator: " ｜ ")).font(.caption2).lineLimit(1)
+                    Text(parts.joined(separator: "　　")).font(.caption2).lineLimit(1)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     tomorrowLabel(payload)
@@ -156,7 +156,7 @@ struct NextWidgetView: View {
 
     private func tomorrowParts(_ payload: NextPayload) -> [String] {
         var parts: [String] = []
-        if !payload.garbage.isEmpty { parts.append("🗑 " + payload.garbage.joined(separator: "・")) }
+        if !payload.garbage.isEmpty { parts.append("🗑 " + payload.garbage.joined(separator: "、")) }
         if let work = payload.work, !work.isEmpty { parts.append(work) }
         return parts
     }

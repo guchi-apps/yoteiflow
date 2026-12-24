@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Square } from "lucide-react";
+import { Square, Timer } from "lucide-react";
 
 import { formatElapsed } from "@/components/calendar/activity-format";
 import { useRunningActivityStop } from "@/components/nav/use-running-activity-stop";
@@ -30,7 +30,8 @@ export function RunningActivityBar({ running }: { running: RunningActivitySummar
     <div className="mx-2 mb-2 flex shrink-0 items-center gap-2 rounded-2xl bg-primary-container px-2 py-2 pl-3.5 text-on-primary-container elevation-1 md:hidden">
       {/* 詳しい操作（開始時刻の修正・取り消し）は記録画面に閉じる。ここは止めるまでの最短経路。 */}
       <Link href="/activity" className="flex min-w-0 flex-1 items-center gap-2.5">
-        <span aria-hidden className="size-2 shrink-0 animate-pulse rounded-full bg-primary" />
+        <Timer aria-hidden className="size-4 shrink-0" />
+        <span className="sr-only">記録中</span>
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="type-body-medium clip-nowrap">{error ?? current.title}</span>
           {nowIso && !error && (
