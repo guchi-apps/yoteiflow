@@ -476,7 +476,7 @@ export function TaskDetailDialog({
                 <span className="break-words">{mail.subject || "（件名なし）"}</span>
                 <span className="flex flex-wrap items-center gap-x-1.5 type-body-small text-on-surface-variant">
                   元のメール
-                  {mailInfoCaption(mail, timeZone) && <span>・ {mailInfoCaption(mail, timeZone)}</span>}
+                  {mailInfoCaption(mail, timeZone) && <span>{mailInfoCaption(mail, timeZone)}</span>}
                   {mail.archivedAt && (
                     <span className="rounded-sm bg-surface-container px-1.5 type-label-small">アーカイブ済み</span>
                   )}
