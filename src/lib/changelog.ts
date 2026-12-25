@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.74.4",
+    date: "2026-12-26",
+    changes: [
+      "画面の表記を整えました。メールの補足情報や、通勤経路に登録する電車の発着時刻・所要時間で、区切りの記号をやめて余白で見やすく分けました。",
+    ],
+  },
+  {
     version: "4.74.3",
     date: "2026-12-24",
     changes: [
