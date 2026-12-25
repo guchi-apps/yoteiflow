@@ -75,7 +75,7 @@ export type WidgetTaskItem = {
   bucket: WidgetTaskBucket;
   /** 「3日超過」「今日 17:00」「9/8」。日付の言葉はサーバー側で作る（台本に日付の解釈を持たせない）。 */
   dueLabel: string;
-  /** 優先度。行左端の帯に使う。タスク画面と同じ示し方に揃える。 */
+  /** 優先度（高・中・低）。iOSアプリのウィジェットは表示に使っていない。 */
   priority: string | null;
 };
 
