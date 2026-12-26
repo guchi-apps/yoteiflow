@@ -231,13 +231,3 @@ struct ScheduleWidgetView: View {
         item.allDay ? "終日" : ISODate.clock(item.start, timeZone: payload.timeZone)
     }
 }
-
-/// 優先度の帯。高・中・低以外（未設定）は透明で、同じ幅の場所だけ空ける
-private func priorityColor(_ priority: String?) -> Color {
-    switch priority {
-    case "高": .red
-    case "中": .orange
-    case "低": .gray
-    default: .clear
-    }
-}
