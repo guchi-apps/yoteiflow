@@ -25,6 +25,7 @@ function task(overrides: Partial<TaskItem>): TaskItem {
     done: false,
     skipped: false,
     canSkip: false,
+    canPlan: true,
     progress: null,
     canProgress: false,
     priority: null,

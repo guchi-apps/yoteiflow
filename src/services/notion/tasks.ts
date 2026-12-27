@@ -91,6 +91,7 @@ export function normalizeTask(page: NotionTaskPage, propertyMap: PropertyMap): T
     done: readDone(get("done")) || skipped,
     skipped,
     canSkip: Boolean(propertyMap.outcome),
+    canPlan: Boolean(propertyMap.planned),
     // 進捗（issue #873）。完了とは独立に持つ。プロパティが無いDBでは null / false。
     progress: readChoice(get("progress")),
     canProgress: Boolean(propertyMap.progress),

@@ -320,6 +320,7 @@ export function taskFromCreate(clientId: string, input: TaskWriteInput): TaskIte
     done: false,
     skipped: false,
     canSkip: false,
+    canPlan: false,
     progress: null,
     canProgress: false,
     priority: null,

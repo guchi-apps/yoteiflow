@@ -137,6 +137,51 @@ export function DateTimePickerField({
   );
 }
 
+/**
+ * 表示画面の日付の行から、欄を挟まずにモーダルを直接開くための入口（issue #2072）。
+ * 「完了」でだけ値を返し、`onClear` を渡したときは「未設定にする」も出す。
+ */
+export function DateValueDialog({
+  title,
+  value,
+  allowNoTime = false,
+  defaultTime = "09:00",
+  dateOnly = false,
+  clearLabel,
+  onClear,
+  onCancel,
+  onDone,
+}: {
+  title: string;
+  /** `YYYY-MM-DD` または `YYYY-MM-DDTHH:mm`。未設定の欄は、最初に選んでおく日を渡す。 */
+  value: string;
+  allowNoTime?: boolean;
+  defaultTime?: string;
+  dateOnly?: boolean;
+  clearLabel?: string;
+  onClear?: () => void;
+  onCancel: () => void;
+  onDone: (value: string) => void;
+}) {
+  return (
+    <PickerDialog
+      title={title}
+      initial={parsePickerValue(value)}
+      allowNoTime={allowNoTime}
+      defaultTime={defaultTime}
+      dateOnly={dateOnly}
+      initialPanel="calendar"
+      timeOnly={false}
+      clearLabel={clearLabel}
+      onClear={onClear}
+      onCancel={onCancel}
+      onDone={(next) =>
+        onDone(dateOnly ? next.date : joinPickerValue(next, { allowNoTime, defaultTime }))
+      }
+    />
+  );
+}
+
 /** 端末の今日（`YYYY-MM-DD`）。 */
 function localToday(): string {
   const now = new Date();
@@ -151,9 +196,13 @@ function PickerDialog({
   dateOnly,
   initialPanel,
   timeOnly,
+  clearLabel,
+  onClear,
   onCancel,
   onDone,
 }: {
+  clearLabel?: string;
+  onClear?: () => void;
   timeOnly: boolean;
   initialPanel: "calendar" | "time";
   title: string;
@@ -233,6 +282,11 @@ function PickerDialog({
                 完了
               </Button>
             </div>
+            {onClear && clearLabel && (
+              <Button type="button" variant="ghost" className="w-full" onClick={onClear}>
+                {clearLabel}
+              </Button>
+            )}
           </>
         ) : (
           <>
