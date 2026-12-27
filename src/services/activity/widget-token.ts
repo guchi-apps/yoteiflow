@@ -94,7 +94,7 @@ function hashToken(token: string): string {
  * 発行済みのトークンを返し、無ければ発行する（iOSアプリのウィジェット用）。
  *
  * `issueWidgetToken()` は作り直しのたびに前のトークンを失効させる。アプリは起動のたびにこれを
- * 呼ぶため、そちらを使うと設定画面で配ったScriptableの台本が黙って動かなくなる。
+ * 呼ぶため、そちらを使うと他の端末のウィジェットが黙って動かなくなる。
  */
 export async function getOrIssueWidgetToken(userId: string): Promise<string> {
   const existing = await getWidgetToken(userId);

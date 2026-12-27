@@ -50,7 +50,12 @@ import {
  * 一次情報源はNotionの買い物リストDBで、DaySpanのDBには何も保存しない。別アプリ
  * （shopping-list）と同じDBを指せるため、どちらから足したものも両方に出る。
  */
-type ShoppingData = { items: ShoppingItem[]; categoryOptions: TagOption[]; wishlistReady: boolean };
+type ShoppingData = {
+  items: ShoppingItem[];
+  categoryOptions: TagOption[];
+  wishlistReady: boolean;
+  plannedDateReady: boolean;
+};
 type ShoppingView = "shopping" | "wishlist";
 
 const EMPTY_ITEMS: ShoppingItem[] = [];
@@ -74,6 +79,8 @@ export function ShoppingScreen({
   const items = data?.items ?? EMPTY_ITEMS;
   const fetchedOptions = data?.categoryOptions ?? EMPTY_OPTIONS;
   const wishlistReady = data?.wishlistReady ?? false;
+  // 取得前・この項目が無い保存済みの応答では欄を出す。未対応のDBへの保存はAPIが断る。
+  const plannedDateReady = data?.plannedDateReady ?? true;
   const loadError = resource.error;
   const pending = resource.loading;
   const { sort, showBought, setSort, setShowBought } = useShoppingViewPrefs();
@@ -407,6 +414,7 @@ export function ShoppingScreen({
         <ShoppingItemDialog
           draft={dialog}
           categoryOptions={categoryOptions}
+          plannedDateReady={plannedDateReady}
           timeZone={timeZone}
           onClose={() => setDialog(null)}
           onSaved={() => {
@@ -423,6 +431,7 @@ export function ShoppingScreen({
         <ShoppingItemDetailDialog
           item={viewingItem}
           readOnly={offline}
+          plannedDateReady={plannedDateReady}
           timeZone={timeZone}
           onClose={() => setViewingItem(null)}
           onEdit={(item) => {

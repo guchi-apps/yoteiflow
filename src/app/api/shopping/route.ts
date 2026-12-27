@@ -13,7 +13,7 @@ import {
 } from "@/services/notion/shopping-items";
 import { loadTagOptions } from "@/services/notion/tag-options";
 
-import { validateShoppingBody } from "./shared";
+import { rejectUnsupportedPlannedDate, validateShoppingBody } from "./shared";
 
 /**
  * 買い物リストの一覧とカテゴリの選択肢（docs/spec.md §36）。
@@ -40,6 +40,7 @@ export async function GET() {
       categoryOptions: categoryOptions ?? [],
       // 既存DBへは自動でプロパティを足さない。未対応なら画面側で入口を出さず、設定から明示的に足す。
       wishlistReady: Boolean(shoppingPropertyMap(connection).wishlisted),
+      plannedDateReady: Boolean(shoppingPropertyMap(connection).plannedDate),
     });
   } catch (error) {
     return externalApiError("notion", "買い物リストの取得", error);
@@ -57,7 +58,8 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json()) as ShoppingWriteInput;
-  const invalid = validateShoppingBody(body, { requireName: true });
+  const invalid =
+    validateShoppingBody(body, { requireName: true }) ?? rejectUnsupportedPlannedDate(body, connection);
   if (invalid) return invalid;
 
   try {

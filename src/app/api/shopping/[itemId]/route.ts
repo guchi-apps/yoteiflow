@@ -11,7 +11,7 @@ import {
   type ShoppingWriteInput,
 } from "@/services/notion/shopping-items";
 
-import { notEditable, validateShoppingBody } from "../shared";
+import { notEditable, rejectUnsupportedPlannedDate, validateShoppingBody } from "../shared";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ itemId: string }> }) {
   const userId = await requireUserId();
@@ -24,7 +24,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ it
 
   const { itemId } = await params;
   const body = (await request.json()) as ShoppingWriteInput;
-  const invalid = validateShoppingBody(body, { requireName: false });
+  const invalid =
+    validateShoppingBody(body, { requireName: false }) ?? rejectUnsupportedPlannedDate(body, connection);
   if (invalid) return invalid;
 
   try {

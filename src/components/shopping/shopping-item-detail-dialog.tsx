@@ -43,6 +43,7 @@ import { type ShoppingItem } from "@/types/shopping";
 export function ShoppingItemDetailDialog({
   item: initialItem,
   readOnly = false,
+  plannedDateReady,
   timeZone,
   onClose,
   onEdit,
@@ -52,6 +53,8 @@ export function ShoppingItemDetailDialog({
   item: ShoppingItem;
   /** オフライン中も表示はできるが、Notionへ書き込む操作は止める。 */
   readOnly?: boolean;
+  /** 購入予定日を保存できるDBか。できないDBでは行ごと出さない。 */
+  plannedDateReady: boolean;
   timeZone: string;
   onClose: () => void;
   onEdit: (item: ShoppingItem) => void;
@@ -249,7 +252,7 @@ export function ShoppingItemDetailDialog({
                     <DetailText value={item.category} />
                   </FormRow>
                 )}
-                {!item.wishlisted && (
+                {!item.wishlisted && plannedDateReady && (
                   <FormRow icon={<CalendarDays />}>
                     <PlannedDateEditor
                       value={item.plannedDate}
