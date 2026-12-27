@@ -96,6 +96,8 @@ import { toReminderDraft } from "./reminder-form";
 import { TaskDetailDialog } from "./task-detail-dialog";
 import { TaskLinkDialog } from "./task-link-dialog";
 import { toTaskDraft, type TaskDraft } from "./task-form";
+import { readErrorMessage } from "./response-error";
+import type { TaskWriteInput } from "@/services/notion/tasks";
 import { TimeGridView } from "./time-grid-view";
 import {
   applyOptimisticEvents,
@@ -2125,6 +2127,23 @@ function CalendarBody({
     data.invalidate(taskRanges(task));
   };
 
+  /** 表示画面からの期限・予定日の変更（issue #2072）。移動元と移動先の両方を取り直す。 */
+  const handleChangeTaskDate = async (task: TaskItem, patch: Pick<TaskWriteInput, "due" | "planned">) => {
+    if (offline) throw new Error(OFFLINE_WRITE_MESSAGE);
+
+    const response = await fetch(`/api/tasks/${encodeURIComponent(task.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+
+    if (!response.ok) {
+      throw new Error(await readErrorMessage(response, "日付を変更できませんでした。"));
+    }
+
+    data.invalidate([...taskRanges(task), ...taskRanges({ ...task, ...patch })]);
+  };
+
   // FABを記録中バーの上へ逃がすため、常駐シェルが持つ記録中の値を見る（issue #1395）。
   const shellRunning = useShellRunning();
 
@@ -2427,9 +2446,10 @@ function CalendarBody({
           timeZone={timeZone}
           readOnly={offline}
           onClose={onCloseDialogs}
-          onEdit={() => onEditTask(viewingTask)}
+          onEdit={onEditTask}
           onDeleted={handleSaved}
           onToggleDone={handleToggleTaskDone}
+          onChangeDate={handleChangeTaskDate}
           onChanged={handleChanged}
         />
       )}

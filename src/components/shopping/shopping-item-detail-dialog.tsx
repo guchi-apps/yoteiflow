@@ -6,8 +6,7 @@ import {
   AlignLeft,
   ArrowRight,
   CalendarDays,
-  ChevronDown,
-  ChevronUp,
+  ChevronRight,
   ExternalLink,
   Flag,
   Heart,
@@ -17,13 +16,12 @@ import {
   Trash2,
 } from "lucide-react";
 
-import { DateTimeInput } from "@/components/calendar/date-time-input";
+import { DateValueDialog } from "@/components/calendar/date-time-picker";
 import { createCalendarDateUtils } from "@/components/calendar/item-layout";
 import { readErrorMessage } from "@/components/calendar/response-error";
 import { OFFLINE_WRITE_MESSAGE } from "@/components/offline/offline-notice";
 import { FormRow } from "@/components/calendar/event-form-row";
 import { TaskPriorityIcon } from "@/components/calendar/task-priority-badges";
-import { ChoiceChip } from "@/components/shopping/choice-chip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -66,6 +64,7 @@ export function ShoppingItemDetailDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [pickingDate, setPickingDate] = useState(false);
   const offline = useOffline();
   const writesDisabled = readOnly || offline;
 
@@ -116,8 +115,11 @@ export function ShoppingItemDetailDialog({
     }
   };
 
-  const changePlannedDate = (plannedDate: string | null) =>
-    patch({ plannedDate }, "購入予定日を変更できませんでした。");
+  const changePlannedDate = (plannedDate: string | null) => {
+    setPickingDate(false);
+    if (plannedDate === item.plannedDate) return;
+    void patch({ plannedDate }, "購入予定日を変更できませんでした。");
+  };
   const toggleBought = (bought: boolean) =>
     patch({ bought }, "購入済みを変更できませんでした。");
   const changeClassification = (wishlisted: boolean) =>
@@ -188,6 +190,17 @@ export function ShoppingItemDetailDialog({
           </>
         ) : (
           <>
+            {pickingDate && (
+              <DateValueDialog
+                title="購入予定日"
+                value={item.plannedDate ?? todayKey}
+                dateOnly
+                clearLabel="未定にする"
+                onClear={item.plannedDate ? () => changePlannedDate(null) : undefined}
+                onCancel={() => setPickingDate(false)}
+                onDone={changePlannedDate}
+              />
+            )}
             <Button
               variant="ghost"
               size="icon-sm"
@@ -241,8 +254,8 @@ export function ShoppingItemDetailDialog({
                   {OFFLINE_WRITE_MESSAGE}
                 </p>
               )}
-              {/* 優先度は表示のみ（issue #1695）。購入予定日だけは行を押して開いてから選ぶと
-                  その場で保存する。開くまで選択肢を出さず、触れただけでは変わらない（issue #2064）。 */}
+              {/* 優先度は表示のみ（issue #1695）。購入予定日だけは行を押すとカレンダーが開き、
+                  「完了」で保存する。触れただけでは変わらない（issue #2064・#2072）。 */}
               <div className="flex min-w-0 flex-col">
                 <FormRow icon={<ShoppingCart />} divider={false}>
                   <DetailText value={item.wishlisted ? "欲しいもの" : "買うもの"} />
@@ -254,13 +267,20 @@ export function ShoppingItemDetailDialog({
                 )}
                 {!item.wishlisted && plannedDateReady && (
                   <FormRow icon={<CalendarDays />}>
-                    <PlannedDateEditor
-                      value={item.plannedDate}
-                      todayKey={todayKey}
-                      tomorrowKey={tomorrowKey}
+                    <button
+                      type="button"
                       disabled={busy || writesDisabled}
-                      onChange={changePlannedDate}
-                    />
+                      onClick={() => setPickingDate(true)}
+                      className="flex min-h-10 w-full items-center justify-between gap-2 rounded-md text-left hover:bg-on-surface/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+                    >
+                      <span>
+                        購入予定日:{" "}
+                        {item.plannedDate
+                          ? formatPlannedDate(item.plannedDate, todayKey, tomorrowKey)
+                          : "未定"}
+                      </span>
+                      <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden />
+                    </button>
                   </FormRow>
                 )}
                 {item.priority && (
@@ -325,104 +345,6 @@ export function ShoppingItemDetailDialog({
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-/**
- * 購入予定日の行。押すと選択肢が開き、選ぶとその場で保存して閉じる。
- * 保存に失敗したときは開いたままにして、選び直せるようにする。
- */
-function PlannedDateEditor({
-  value,
-  todayKey,
-  tomorrowKey,
-  disabled,
-  onChange,
-}: {
-  value: string | null;
-  todayKey: string;
-  tomorrowKey: string;
-  disabled: boolean;
-  onChange: (plannedDate: string | null) => Promise<boolean>;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const [pickingDate, setPickingDate] = useState(false);
-  const custom = value !== null && value !== todayKey && value !== tomorrowKey;
-
-  const close = () => {
-    setExpanded(false);
-    setPickingDate(false);
-  };
-  const choose = async (next: string | null) => {
-    if (disabled) return;
-    if (next === value || (await onChange(next))) close();
-  };
-
-  return (
-    <div className="flex min-w-0 flex-col">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        disabled={disabled}
-        onClick={() => {
-          if (expanded) {
-            close();
-            return;
-          }
-          setExpanded(true);
-          // 「今日」「明日」以外の日付が入っているときは、日付の欄も一緒に出す。
-          setPickingDate(custom);
-        }}
-        className="flex min-h-10 w-full items-center justify-between gap-2 text-left disabled:opacity-60"
-      >
-        <span>
-          購入予定日: {value ? formatPlannedDate(value, todayKey, tomorrowKey) : "未定"}
-        </span>
-        <span className="type-label-large flex shrink-0 items-center gap-1 text-primary">
-          {expanded ? "閉じる" : "変更"}
-          {expanded ? (
-            <ChevronUp className="size-4" aria-hidden />
-          ) : (
-            <ChevronDown className="size-4" aria-hidden />
-          )}
-        </span>
-      </button>
-
-      {expanded && (
-        <div className="flex flex-col gap-2 pt-1 pb-2">
-          <div role="radiogroup" aria-label="購入予定日" className="flex flex-wrap gap-1.5">
-            <ChoiceChip selected={!pickingDate && value === null} onClick={() => void choose(null)}>
-              未定
-            </ChoiceChip>
-            <ChoiceChip
-              selected={!pickingDate && value === todayKey}
-              onClick={() => void choose(todayKey)}
-            >
-              今日
-            </ChoiceChip>
-            <ChoiceChip
-              selected={!pickingDate && value === tomorrowKey}
-              onClick={() => void choose(tomorrowKey)}
-            >
-              明日
-            </ChoiceChip>
-            <ChoiceChip selected={pickingDate} onClick={() => setPickingDate(true)}>
-              日付を指定
-            </ChoiceChip>
-          </div>
-          {pickingDate && (
-            <DateTimeInput
-              id="shopping-detail-planned-date"
-              label="日付"
-              value={value ?? ""}
-              onChange={(next) => void choose(next || null)}
-              dateOnly
-              flat
-            />
-          )}
-        </div>
-      )}
-    </div>
   );
 }
 

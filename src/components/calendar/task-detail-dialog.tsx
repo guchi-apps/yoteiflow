@@ -10,6 +10,7 @@ import {
   ChevronDown,
   CalendarClock,
   CalendarDays,
+  ChevronRight,
   ExternalLink,
   Link2,
   Mail,
@@ -40,10 +41,14 @@ import { TagChipList } from "@/components/tags/tag-chip";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { mailInfoCaption, shouldAskMailArchive } from "@/lib/mail-link";
 import { cn } from "@/lib/utils";
+import type { TaskWriteInput } from "@/services/notion/tasks";
 import type { TagOption } from "@/services/notion/tag-options";
 import type { TaskEventLinkItem, TaskEventStage, TaskItem } from "@/types/calendar";
 
+import { DateValueDialog } from "./date-time-picker";
+import { isoToLocalInput, localInputToIso } from "./datetime-fields";
 import { DeleteItemDialog } from "./delete-item-dialog";
+import { createCalendarDateUtils } from "./item-layout";
 import { MailArchiveDialog, requestTaskMailArchive } from "./mail-archive-dialog";
 import {
   formatLinkedDate,
@@ -67,6 +72,7 @@ export function TaskDetailDialog({
   onEdit,
   onDeleted,
   onToggleDone,
+  onChangeDate,
   onChanged,
 }: {
   task: TaskItem;
@@ -78,7 +84,8 @@ export function TaskDetailDialog({
   /** オフライン中でも編集・完了切り替えを受ける（端末にためて同期する画面だけ。issue #1242）。 */
   offlineEditable?: boolean;
   onClose: () => void;
-  onEdit: () => void;
+  /** 編集画面へ移る。この画面で変えた内容を反映したタスクを渡す。 */
+  onEdit: (task: TaskItem) => void;
   /** 削除後の処理。変わった期間を渡し、呼び出し側がそこだけ取り直せるようにする。 */
   onDeleted: (touched: TouchedRange[] | null) => void;
   /**
@@ -86,6 +93,8 @@ export function TaskDetailDialog({
    * 送らず端末にためたときは `"queued"` を返す（元メールのアーカイブ確認を出さない。issue #1801）。
    */
   onToggleDone: (task: TaskItem, done: boolean, skipped?: boolean) => Promise<"queued" | void>;
+  /** 期限・予定日だけの保存（issue #2072）。`task` は変更前の内容。 */
+  onChangeDate: (task: TaskItem, patch: Pick<TaskWriteInput, "due" | "planned">) => Promise<void>;
   /** 画面を開いたまま内容が変わったときの通知（紐づけの操作）。変わった期間だけ取り直す。 */
   onChanged: (touched: TouchedRange[] | null) => void;
 }) {
@@ -100,6 +109,16 @@ export function TaskDetailDialog({
   // 別の項目に現れるため。編集画面まで往復させると何が変わったのか追いにくい。
   // 行き先ごとに1件のため、多くても期限と予定日の2件が並ぶ。
   const [links, setLinks] = useState(task.links);
+  // 期限・予定日はこの画面で変えられる（issue #2072）。紐づけの操作でも動くため、ここで持つ。
+  const [dates, setDates] = useState({
+    due: task.due,
+    hasTime: task.hasTime,
+    planned: task.planned,
+    plannedHasTime: task.plannedHasTime,
+  });
+  const [picking, setPicking] = useState<"due" | "planned" | null>(null);
+  // この画面で変えた内容を反映したタスク。編集・削除・完了へは古い値を渡さない。
+  const current: TaskItem = { ...task, ...dates, links, done, skipped };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 削除は押した直後には実行せず、確認を挟む。
@@ -122,7 +141,7 @@ export function TaskDetailDialog({
 
   const edit = () => {
     setOpen(false);
-    setTimeout(onEdit, 150);
+    setTimeout(() => onEdit(current), 150);
   };
 
   const deleted = (touched: TouchedRange[] | null) => {
@@ -149,8 +168,13 @@ export function TaskDetailDialog({
       const result = (await response.json()) as { date?: string };
       const date = result.date ?? link.resolvedAt;
 
-      setLinks((current) =>
-        current.map((item) =>
+      const changed =
+        link.target === "DUE"
+          ? { due: date, hasTime: date.includes("T") }
+          : { planned: date, plannedHasTime: date.includes("T") };
+      setDates((values) => ({ ...values, ...changed }));
+      setLinks((items) =>
+        items.map((item) =>
           item.id === link.id
             ? {
                 ...item,
@@ -166,7 +190,7 @@ export function TaskDetailDialog({
 
       // 行き先の日付が動いたため、移動元と移動先の両方を取り直す。閉じずに続けて操作できるよう、
       // 画面はそのままにする。
-      onChanged([...taskRanges(task), { start: date, end: date }]);
+      onChanged([...taskRanges(current), { start: date, end: date }]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "予定に合わせられませんでした。");
     } finally {
@@ -185,10 +209,34 @@ export function TaskDetailDialog({
         setError(await readErrorMessage(response, "紐づけを解除できませんでした。"));
         return;
       }
-      setLinks((current) => current.filter((item) => item.id !== link.id));
-      onChanged(taskRanges(task));
+      setLinks((items) => items.filter((item) => item.id !== link.id));
+      onChanged(taskRanges(current));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "紐づけを解除できませんでした。");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** `value` はピッカーの値（`YYYY-MM-DD` か `YYYY-MM-DDTHH:mm`）。null は未設定にする。 */
+  const changeDate = async (field: "due" | "planned", value: string | null) => {
+    setPicking(null);
+    const next = value?.includes("T") ? localInputToIso(value, timeZone) : value;
+    const previous = dates;
+    const hasTime = Boolean(next?.includes("T"));
+    setDates({
+      ...dates,
+      ...(field === "due"
+        ? { due: next, hasTime }
+        : { planned: next, plannedHasTime: hasTime }),
+    });
+    setBusy(true);
+    setError(null);
+    try {
+      await onChangeDate(current, { [field]: next });
+    } catch (cause) {
+      setDates(previous);
+      setError(cause instanceof Error ? cause.message : "日付を変更できませんでした。");
     } finally {
       setBusy(false);
     }
@@ -197,13 +245,24 @@ export function TaskDetailDialog({
   const dueLink = links.find((link) => link.target === "DUE") ?? null;
   const plannedLink = links.find((link) => link.target === "PLANNED") ?? null;
 
+  // 予定に合わせて入る日付は直させない（直すには紐づけを解除する。docs/spec.md §31）。
+  const writable = !readOnly || offlineEditable;
+  const dueEditable = writable && !dueLink;
+  const plannedEditable = writable && !plannedLink && Boolean(task.canPlan);
+
+  /** いまの値をピッカーの形にする。未設定なら設定タイムゾーンの今日を選んでおく。 */
+  const pickerValue = (date: string | null, hasTime: boolean) => {
+    if (!date) return createCalendarDateUtils(timeZone).todayKey();
+    return hasTime ? isoToLocalInput(date, timeZone) : date;
+  };
+
   const toggleSkipped = async (value: boolean) => {
     setDone(value);
     setSkipped(value);
     setBusy(true);
     setError(null);
     try {
-      await onToggleDone(task, value, true);
+      await onToggleDone(current, value, true);
     } catch (cause) {
       setDone(!value);
       setSkipped(!value);
@@ -220,7 +279,7 @@ export function TaskDetailDialog({
     setBusy(true);
     setError(null);
     try {
-      const result = await onToggleDone(task, value);
+      const result = await onToggleDone(current, value);
       // 完了にできたら、元メールがまだ受信トレイにあるか確かめる（オフライン・ためた操作では出さない）
       if (shouldAskMailArchive({ mail }, value, result === "queued" || isOfflineNow(offline))) setAskingArchive(true);
     } catch (cause) {
@@ -258,9 +317,29 @@ export function TaskDetailDialog({
             onClose={() => setAskingArchive(false)}
           />
         )}
+        {picking && (
+          <DateValueDialog
+            title={picking === "due" ? "期限" : "予定日"}
+            value={
+              picking === "due"
+                ? pickerValue(dates.due, dates.hasTime)
+                : pickerValue(dates.planned, dates.plannedHasTime)
+            }
+            allowNoTime
+            defaultTime={picking === "due" ? "18:00" : "09:00"}
+            clearLabel="未設定にする"
+            onClear={
+              (picking === "due" ? dates.due : dates.planned)
+                ? () => void changeDate(picking, null)
+                : undefined
+            }
+            onCancel={() => setPicking(null)}
+            onDone={(value) => void changeDate(picking, value)}
+          />
+        )}
         {confirmingDelete && (
           <DeleteItemDialog
-            item={{ kind: "task", task }}
+            item={{ kind: "task", task: current }}
             onCancel={() => setConfirmingDelete(false)}
             onDeleted={deleted}
           />
@@ -368,24 +447,24 @@ export function TaskDetailDialog({
 
           {readOnly && <p className="text-xs text-on-surface-variant">{OFFLINE_WRITE_MESSAGE}</p>}
 
-          {task.due && (
-            <DetailField
+          {(dates.due || dueEditable) && (
+            <DateRow
               icon={<CalendarClock className="size-4" />}
-              value={
-                dueLink
-                  ? `期限: ${formatTaskDate(task.due, task.hasTime, timeZone)}（予定に合わせて入る）`
-                  : `期限: ${formatTaskDate(task.due, task.hasTime, timeZone)}`
-              }
+              value={`期限: ${dates.due ? formatTaskDate(dates.due, dates.hasTime, timeZone) : "未設定"}${
+                dueLink ? "（予定に合わせて入る）" : ""
+              }`}
+              disabled={busy}
+              onPick={dueEditable ? () => setPicking("due") : undefined}
             />
           )}
-          {task.planned && (
-            <DetailField
+          {(dates.planned || plannedEditable) && (
+            <DateRow
               icon={<CalendarDays className="size-4" />}
-              value={
-                plannedLink
-                  ? `予定日: ${formatTaskDate(task.planned, task.plannedHasTime, timeZone)}（予定に合わせて入る）`
-                  : `予定日: ${formatTaskDate(task.planned, task.plannedHasTime, timeZone)}`
-              }
+              value={`予定日: ${
+                dates.planned ? formatTaskDate(dates.planned, dates.plannedHasTime, timeZone) : "未設定"
+              }${plannedLink ? "（予定に合わせて入る）" : ""}`}
+              disabled={busy}
+              onPick={plannedEditable ? () => setPicking("planned") : undefined}
             />
           )}
 
@@ -588,6 +667,36 @@ function DetailField({
             )))}
       </div>
     </div>
+  );
+}
+
+/** 期限・予定日の行。変更できるときは行全体を押すとカレンダーが開く（issue #2072）。 */
+function DateRow({
+  icon,
+  value,
+  disabled,
+  onPick,
+}: {
+  icon: ReactNode;
+  value: string;
+  disabled: boolean;
+  onPick?: () => void;
+}) {
+  if (!onPick) return <DetailField icon={icon} value={value} />;
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onPick}
+      className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-md text-left hover:bg-on-surface/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+    >
+      <span className="text-muted-foreground" aria-hidden>
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">{value}</span>
+      <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden />
+    </button>
   );
 }
 
