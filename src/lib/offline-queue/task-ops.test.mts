@@ -186,3 +186,12 @@ test("作成の送信中に積んだ仮タスクの編集・完了も、仮タ�
   assert.equal(task.title, "B");
   assert.equal(task.done, true);
 });
+
+test("仮タスクの予定日の変更可否は、取得済みのタスクに合わせる（issue #2076）", () => {
+  const fetched = (canPlan: boolean) => ({ id: "t", done: false, canPlan }) as never;
+  assert.equal(applyTaskWrites([fetched(true)], [create("x", { title: "新規" })])[0].canPlan, true);
+  assert.equal(applyTaskWrites([fetched(false)], [create("x", { title: "新規" })])[0].canPlan, false);
+  // 1件も取得できていないときは、予定日を入れて作ったものだけ変えられる
+  assert.equal(applyTaskWrites([], [create("x", { title: "新規" })])[0].canPlan, false);
+  assert.equal(applyTaskWrites([], [create("x", { title: "新規", planned: "2026-02-01" })])[0].canPlan, true);
+});

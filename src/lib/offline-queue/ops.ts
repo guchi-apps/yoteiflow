@@ -307,8 +307,11 @@ export function applyPatchToTask(task: TaskItem, patch: TaskWriteInput): TaskIte
   return next;
 }
 
-/** まだ届いていない作成を、一覧に出す仮のタスクにする。 */
-export function taskFromCreate(clientId: string, input: TaskWriteInput): TaskItem {
+/**
+ * まだ届いていない作成を、一覧に出す仮のタスクにする。`canPlan` はタスクDBに予定日の欄があるか
+ * （issue #2076）。
+ */
+export function taskFromCreate(clientId: string, input: TaskWriteInput, canPlan: boolean): TaskItem {
   const base: TaskItem = {
     kind: "task",
     id: pendingTaskId(clientId),
@@ -320,7 +323,7 @@ export function taskFromCreate(clientId: string, input: TaskWriteInput): TaskIte
     done: false,
     skipped: false,
     canSkip: false,
-    canPlan: false,
+    canPlan,
     progress: null,
     canProgress: false,
     priority: null,
@@ -349,7 +352,13 @@ export function applyTaskWrites(tasks: TaskItem[], ops: WriteOp[]): TaskItem[] {
           const patch = patches.get(task.id);
           return patch ? applyPatchToTask(task, patch) : task;
         });
-  const created = ops.flatMap((op) => (op.kind === "taskCreate" ? [taskFromCreate(op.clientId, op.input)] : []));
+  // 予定日の欄の有無はDBごとに同じなので、取得済みのタスクから引く。1件も無いときは、
+  // 作成の入力に予定日があるかで判断する。
+  const canPlan = (input: TaskWriteInput) =>
+    tasks.length > 0 ? tasks.some((task) => task.canPlan) : Boolean(input.planned);
+  const created = ops.flatMap((op) =>
+    op.kind === "taskCreate" ? [taskFromCreate(op.clientId, op.input, canPlan(op.input))] : [],
+  );
   if (created.length === 0) return edited;
   // 作成の送信中に別に積んだ仮タスクへの編集・完了も、仮タスクの表示へ重ねる。
   const createdEdited = applyTaskOps(created, ops).map((task) => {
