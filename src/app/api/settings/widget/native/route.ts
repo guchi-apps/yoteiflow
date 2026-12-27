@@ -11,7 +11,7 @@ import { getOrIssueWidgetToken } from "@/services/activity/widget-token";
  * `/api/widget/*` と同じ読み取り専用のトークンを使う。
  *
  * 作り直しはしない（`getOrIssueWidgetToken()`）。起動のたびに呼ばれるため、作り直すと
- * Scriptableの台本に埋め込んだトークンが失効する。応答はトークンを含むので保存させない。
+ * 他の端末が持つトークンが失効する。応答はトークンを含むので保存させない。
  */
 export async function POST() {
   const userId = await requireUserId();

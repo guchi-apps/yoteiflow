@@ -61,7 +61,7 @@ test("仮タスクへの編集・完了は作成の入力へ畳まれる", () =>
 test("仮タスクは一覧の先頭に出て、編集は表示中のタスクへ重なる", () => {
   const task = {
     kind: "task", id: "t", title: "旧", due: null, hasTime: false, planned: null, plannedHasTime: false,
-    done: false, skipped: false, canSkip: false, progress: null, canProgress: false, priority: null,
+    done: false, skipped: false, canSkip: false, canPlan: false, progress: null, canProgress: false, priority: null,
     tags: [], memo: null, recurrence: null, links: [], url: null,
   } as never;
   const result = applyTaskWrites([task], [create("x", { title: "新規", due: "2026-02-01T10:00" }), edit("e", "t", { title: "新" })]);

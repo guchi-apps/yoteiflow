@@ -50,7 +50,7 @@ export {
 export type { InternalTaskAction, InternalTaskDateField, InternalTaskStatus };
 
 
-export type InternalTask = Omit<TaskItem, "kind" | "done" | "skipped" | "canSkip" | "canProgress" | "links" | "externalLinks"> & {
+export type InternalTask = Omit<TaskItem, "kind" | "done" | "skipped" | "canSkip" | "canPlan" | "canProgress" | "links" | "externalLinks"> & {
   /** 外部リンク（issue #1508）。TaskItem.links（予定への紐づけ）とは別 */
   links: ExternalLink[];
   status: InternalTaskStatus;

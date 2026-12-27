@@ -40,6 +40,8 @@ import { isOfflineNow } from "@/components/offline/offline-state";
 import { shouldAskMailArchive } from "@/lib/mail-link";
 import { ItemDialog, type ItemDrafts } from "@/components/calendar/item-dialog";
 import { toTaskDraft } from "@/components/calendar/task-form";
+import { readErrorMessage } from "@/components/calendar/response-error";
+import type { TaskWriteInput } from "@/services/notion/tasks";
 import { taskLinkTargetedLabel } from "@/components/calendar/task-link-label";
 import { TaskStageMark } from "@/components/calendar/task-stage-mark";
 import { TagChip, TagChipList } from "@/components/tags/tag-chip";
@@ -246,6 +248,30 @@ export function TaskList({
     const result = await patchTaskDone(task, done, skipped);
     reload();
     return result;
+  };
+
+  /** 表示画面からの期限・予定日の変更（issue #2072）。ためる条件は入力画面の保存と同じ。 */
+  const changeDateFromDetail = async (task: TaskItem, patch: Pick<TaskWriteInput, "due" | "planned">) => {
+    if (shouldQueueWrite(offline) || isPendingTaskId(task.id)) {
+      submitWrite({
+        kind: "taskEdit",
+        taskId: task.id,
+        patch,
+        baseEditedAt: task.lastEditedTime ?? null,
+        editedAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    const response = await fetch(`/api/tasks/${encodeURIComponent(task.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (!response.ok) {
+      throw new Error(await readErrorMessage(response, "日付を変更できませんでした。"));
+    }
+    reload();
   };
 
   const editTask = (task: TaskItem) => {
@@ -479,12 +505,13 @@ export function TaskList({
           readOnly={offline || isPendingTaskId(viewingTask.id)}
           offlineEditable
           onClose={() => setViewingTask(null)}
-          onEdit={() => editTask(viewingTask)}
+          onEdit={editTask}
           onDeleted={() => {
             setViewingTask(null);
             reload();
           }}
           onToggleDone={toggleDoneFromDetail}
+          onChangeDate={changeDateFromDetail}
           // 紐づけの操作は表示画面のまま効く（docs/spec.md §31）。この画面は取得範囲を
           // 持たないため、変わった期間は見ずにページごと読み直す。
           onChanged={() => reload()}

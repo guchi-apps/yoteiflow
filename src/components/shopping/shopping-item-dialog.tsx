@@ -37,6 +37,7 @@ export type ShoppingDraft =
 export function ShoppingItemDialog({
   draft,
   categoryOptions,
+  plannedDateReady,
   timeZone,
   onClose,
   onSaved,
@@ -44,6 +45,8 @@ export function ShoppingItemDialog({
   draft: ShoppingDraft;
   /** 登録済みのカテゴリ。ここに無い名前も、この画面から足せる。 */
   categoryOptions: TagOption[];
+  /** 購入予定日を保存できるDBか。できないDBでは欄を出さず、値も送らない。 */
+  plannedDateReady: boolean;
   /**
    * 「今日」「明日」を決めるためのタイムゾーン（`UiSetting.timeZone`）。
    * 端末の時計に任せると、サーバー（UTC）とブラウザ（JST）で日付が食い違う。
@@ -194,7 +197,7 @@ export function ShoppingItemDialog({
       category,
       priority,
       // 欲しいものには買う日を持たせない。買うものへ変えたあとに日付を決める。
-      plannedDate: wishlisted ? null : plannedDate,
+      ...(plannedDateReady ? { plannedDate: wishlisted ? null : plannedDate } : {}),
       wishlisted,
       // 購入済みは買うものだけの状態。欲しいものへ変えたときに残ると、買うものへ戻した直後に
       // 一覧から隠れてしまうため、分類変更と同時に未購入へ戻す。
@@ -406,7 +409,7 @@ export function ShoppingItemDialog({
         </div>
         </FormRow>
 
-        {!wishlisted && (
+        {!wishlisted && plannedDateReady && (
           <>
         {/* 購入予定日（docs/spec.md §36）。「今日買う」「明日買う」がいちばん多い指定なので、
             そこはチップ1つで済ませる。それ以外の日は「日付を指定」を押したときだけ日付の欄を出す

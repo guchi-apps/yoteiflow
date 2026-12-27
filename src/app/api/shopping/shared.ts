@@ -1,7 +1,8 @@
+import type { NotionConnection } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { isRealDateKey } from "@/lib/calendar-range";
-import type { ShoppingWriteInput } from "@/services/notion/shopping-items";
+import { shoppingPropertyMap, type ShoppingWriteInput } from "@/services/notion/shopping-items";
 import { SHOPPING_PRIORITIES } from "@/types/shopping";
 
 /**
@@ -70,6 +71,24 @@ export function validateShoppingBody(
   }
 
   return null;
+}
+
+/**
+ * 購入予定日の欄が無いDBへの日付の指定は断る。黙って落とすと200が返り、保存できたように見える。
+ * null（消す・持たせない）は、欄が無くても結果が同じため通す。
+ */
+export function rejectUnsupportedPlannedDate(
+  body: ShoppingWriteInput,
+  connection: NotionConnection,
+): NextResponse | null {
+  if (body.plannedDate == null || shoppingPropertyMap(connection).plannedDate) return null;
+  return NextResponse.json(
+    {
+      error: "planned_date_unsupported",
+      message: "このデータベースには購入予定日がありません。設定のNotion画面から追加してください。",
+    },
+    { status: 400 },
+  );
 }
 
 /** 買い物リストDB以外のページへの書き込みは、経路によらず断る。 */

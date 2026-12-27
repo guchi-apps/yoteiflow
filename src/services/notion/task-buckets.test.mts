@@ -15,6 +15,7 @@ function makeTask(overrides: Partial<TaskItem> & { id: string }): TaskItem {
     done: false,
     skipped: false,
     canSkip: true,
+    canPlan: true,
     progress: null,
     canProgress: false,
     priority: null,
