@@ -96,6 +96,8 @@ type TaskSection = {
 
 type TaskListData = {
   tasks: TaskItem[];
+  /** タスクDBに予定日の欄があるか。以前の保存済みの応答には無い。 */
+  canPlan?: boolean;
   /** 登録済みのタグ・種類。色の表示と入力の候補に使う。 */
   tagCatalog: TagCatalog;
   placeCatalog: PlaceCatalog;
@@ -125,7 +127,11 @@ export function TaskList({
   // まだ届いていない完了・未完了の操作を重ねて描く（issue #1135）。
   const queuedWrites = usePendingWrites();
   const fetchedTasks = data?.tasks ?? EMPTY_TASKS;
-  const tasks = useMemo(() => applyTaskWrites(fetchedTasks, queuedWrites), [fetchedTasks, queuedWrites]);
+  const dbCanPlan = data?.canPlan;
+  const tasks = useMemo(
+    () => applyTaskWrites(fetchedTasks, queuedWrites, dbCanPlan),
+    [fetchedTasks, queuedWrites, dbCanPlan],
+  );
   const tagCatalog = data?.tagCatalog ?? EMPTY_TAG_CATALOG;
   const placeCatalog = data?.placeCatalog ?? EMPTY_PLACE_CATALOG;
   const calendars = data?.calendars ?? EMPTY_CALENDARS;
