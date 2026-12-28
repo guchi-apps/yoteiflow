@@ -7,7 +7,7 @@ import { getNotionConnection } from "@/services/calendar/write-context";
 import { createNotionClient } from "@/services/notion/client";
 import { loadPlaceCatalog } from "@/services/notion/places";
 import { loadTagCatalog } from "@/services/notion/tag-options";
-import { listAllTasks } from "@/services/notion/tasks";
+import { listAllTasks, refreshTaskPropertyMapIfStale } from "@/services/notion/tasks";
 import { attachBringInfo, listBringItems } from "@/services/task-links/bring-items";
 import { attachTaskLinks, listTaskLinks } from "@/services/task-links/links";
 import { attachMailInfo, listTaskMailLinks } from "@/services/tasks/mail-link";
@@ -28,8 +28,11 @@ export async function GET() {
   if (!connection) return NextResponse.json({ error: "not_connected" }, { status: 404 });
 
   try {
+    // 対応付けの取り直しをここで済ませ、一覧と `canPlan` が同じ対応付けを指すようにする。
+    const notion = createNotionClient(connection);
+    const current = await refreshTaskPropertyMapIfStale(notion, connection);
     const [tasks, tagCatalog, placeCatalog, calendars, links, bringItems, mailLinks] = await Promise.all([
-      listAllTasks(createNotionClient(connection), connection),
+      listAllTasks(notion, current),
       loadTagCatalog(connection),
       loadPlaceCatalog(connection),
       loadWritableCalendars(userId),
@@ -38,6 +41,8 @@ export async function GET() {
       listTaskMailLinks(userId),
     ]);
     return NextResponse.json({
+      // タスクDBに予定日の欄があるか。タスクが0件でも仮タスクの表示に使う（issue #2080）。
+      canPlan: Boolean((current.propertyMap as { planned?: string } | null)?.planned),
       tasks: attachMailInfo(attachBringInfo(attachTaskLinks(tasks, links), bringItems), mailLinks),
       tagCatalog,
       placeCatalog,
