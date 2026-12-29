@@ -2,10 +2,10 @@
 // アプリ内「更新履歴」画面（src/lib/changelog.ts）へ、リリース時のエントリを自動追記する。
 //
 // package.json の "version" lifecycle スクリプトから呼ばれる。
-// release-develop-to-main.yml（issue-deckから移植したリリース自動化）が
+// release-flow-version.yml（本体はissue-deckの再利用ワークフロー）が
 // `npm version <新バージョン> --no-git-tag-version` を実行する際、
 // コード差分から生成した利用者向けの更新履歴を環境変数 RELEASE_CHANGELOG で渡してくる。
-// バンプコミットは `git add -A` で作られるため、ここで書き換えたファイルは自動的に含まれる。
+// 版上げコミットは `git add -A` で作られるため、ここで書き換えたファイルは自動的に含まれる。
 //
 // RELEASE_CHANGELOG が未設定・空のとき（ローカルで `npm version` を叩いた場合など）は
 // 何もしない。ワークフロー側はこのリポジトリの書き込み先を一切知らない。
