@@ -339,8 +339,9 @@ export function taskFromCreate(clientId: string, input: TaskWriteInput, canPlan:
 /**
  * 表示中のタスクへ、まだ届いていない完了・編集・作成を重ねる（issue #1242）。
  * 作成は先頭へ置く（同期待ちだと分かりやすく、並べ替えは画面側が行う）。
+ * `dbCanPlan` はサーバーが返したタスクDBの予定日の欄の有無（issue #2080）。
  */
-export function applyTaskWrites(tasks: TaskItem[], ops: WriteOp[]): TaskItem[] {
+export function applyTaskWrites(tasks: TaskItem[], ops: WriteOp[], dbCanPlan?: boolean): TaskItem[] {
   const patches = new Map<string, TaskWriteInput>();
   for (const op of ops) {
     if (op.kind === "taskEdit") patches.set(op.taskId, { ...patches.get(op.taskId), ...op.patch });
@@ -352,10 +353,10 @@ export function applyTaskWrites(tasks: TaskItem[], ops: WriteOp[]): TaskItem[] {
           const patch = patches.get(task.id);
           return patch ? applyPatchToTask(task, patch) : task;
         });
-  // 予定日の欄の有無はDBごとに同じなので、取得済みのタスクから引く。1件も無いときは、
-  // 作成の入力に予定日があるかで判断する。
+  // 予定日の欄の有無はDBごとに同じ。サーバーの値が無い（一覧を取れていない・以前の保存済みの応答）
+  // ときは取得済みのタスクから引き、それも無ければ作成の入力に予定日があるかで判断する。
   const canPlan = (input: TaskWriteInput) =>
-    tasks.length > 0 ? tasks.some((task) => task.canPlan) : Boolean(input.planned);
+    dbCanPlan ?? (tasks.length > 0 ? tasks.some((task) => task.canPlan) : Boolean(input.planned));
   const created = ops.flatMap((op) =>
     op.kind === "taskCreate" ? [taskFromCreate(op.clientId, op.input, canPlan(op.input))] : [],
   );

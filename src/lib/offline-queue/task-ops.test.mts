@@ -194,4 +194,7 @@ test("仮タスクの予定日の変更可否は、取得済みのタスクに�
   // 1件も取得できていないときは、予定日を入れて作ったものだけ変えられる
   assert.equal(applyTaskWrites([], [create("x", { title: "新規" })])[0].canPlan, false);
   assert.equal(applyTaskWrites([], [create("x", { title: "新規", planned: "2026-02-01" })])[0].canPlan, true);
+  // サーバーがDBの欄の有無を返していれば、0件でもそれに従う（issue #2080）
+  assert.equal(applyTaskWrites([], [create("x", { title: "新規" })], true)[0].canPlan, true);
+  assert.equal(applyTaskWrites([], [create("x", { title: "新規" })], false)[0].canPlan, false);
 });

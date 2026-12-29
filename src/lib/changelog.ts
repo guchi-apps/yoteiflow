@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.75.3",
+    date: "2026-12-30",
+    changes: [
+      "オフライン中などでタスクの取得結果が0件のときでも、保存前の仮タスクの予定日を変更できない不具合を修正しました。",
+    ],
+  },
+  {
     version: "4.75.2",
     date: "2026-12-29",
     changes: [
