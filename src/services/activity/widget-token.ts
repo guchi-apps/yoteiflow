@@ -4,9 +4,9 @@ import { decryptSecret, encryptSecret } from "@/lib/crypto/secret-cipher";
 import { db } from "@/lib/db";
 
 /**
- * iPhoneウィジェット（Scriptable）用の読み取りトークン（docs/spec.md §28）。
+ * iPhoneウィジェット用の読み取りトークン（docs/spec.md §28・§43）。
  *
- * Scriptableはブラウザのログインセッションを持てず、ウィジェットの更新は利用者が
+ * ウィジェット拡張はブラウザのログインセッションを持てず、ウィジェットの更新は利用者が
  * 操作していない時点でiOSが走らせる。Supabaseのセッションでは認証できないため、
  * このトークン1本で本人を特定する。できるのは読み取りだけで、ウィジェットに出す面
  * （活動記録・今日の予定・タスク・買い物リスト）に限る。書き込みの経路は持たない。
@@ -27,9 +27,8 @@ export type WidgetTokenInfo = {
 /**
  * 発行済みのトークンを復号して返す。無ければ null。
  *
- * ハッシュだけを持つ方式にすると、台本をコピーできるのは発行直後の1回だけになる。
- * トークンは台本の中へ埋め込んで配るため、機種変更や台本の作り直しのたびに発行し直すと
- * 他の端末のウィジェットが黙って動かなくなる。DBにはGoogle・Notionのトークンを同じ方式で
+ * ハッシュだけを持つ方式にすると、アプリへ渡せるのは発行直後の1回だけになる。
+ * アプリが取りに来るたびに発行し直すと他の端末のウィジェットが黙って動かなくなる。DBにはGoogle・Notionのトークンを同じ方式で
  * 暗号化して置いており、それらより弱い読み取り専用のトークンを別方式にする理由が無い。
  */
 export async function getWidgetToken(userId: string): Promise<WidgetTokenInfo | null> {
