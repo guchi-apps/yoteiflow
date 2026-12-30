@@ -287,7 +287,7 @@ DaySpan自身のDBを引けなかったときだけは、取れたぶんとい�
 | --- | --- |
 | 認証エラー | `401` / `503`（上記「認証」参照） |
 | 入力不正 | `400` |
-| 対象ユーザーを1人に決められない | `500`（`target_user_not_resolvable`。`X-Target-Email` が無い・不正、または指定ユーザーが無い） |
+| 対象ユーザーを1人に決められない | `500`（`target_user_not_resolvable`。`X-Target-Email` が無い・不正、指定ユーザーが無い、または利用が許可されていない） |
 | 書き込めるカレンダーが無い（`calendarId` 省略時） | `404`（`no_writable_calendar`） |
 | 指定した `calendarId` が存在しない / 使用オフ | `404`（`calendar_not_found`） / `403`（`calendar_not_writable`） |
 | 指定した `calendarId` の「使用」がオフ | `403`（`calendar_not_writable`） |
