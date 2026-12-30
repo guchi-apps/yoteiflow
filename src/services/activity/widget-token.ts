@@ -18,27 +18,6 @@ const TOKEN_PREFIX = "dswgt_";
 /** 乱数の長さ（バイト）。base64urlで43文字になる。 */
 const TOKEN_BYTES = 32;
 
-/**
- * トークンを発行する。すでにあれば作り直し、前のトークンはその時点で使えなくなる。
- *
- * 発行と作り直しを別の関数にしない。画面から見ればどちらも「新しい台本を作る」操作で、
- * 分けると呼び出し側が現在の有無を先に調べることになる。
- */
-export async function issueWidgetToken(userId: string): Promise<string> {
-  const token = `${TOKEN_PREFIX}${randomBytes(TOKEN_BYTES).toString("base64url")}`;
-  const tokenHash = hashToken(token);
-  const encrypted = encryptSecret(token);
-
-  await db.widgetToken.upsert({
-    where: { userId },
-    create: { userId, tokenHash, token: encrypted },
-    // 作り直しでは最終利用日時も消す。新しいトークンはまだ一度も使われていない。
-    update: { tokenHash, token: encrypted, lastUsedAt: null },
-  });
-
-  return token;
-}
-
 export type WidgetTokenInfo = {
   token: string;
   createdAt: string;
@@ -91,12 +70,34 @@ function hashToken(token: string): string {
 }
 
 /**
+ * トークンを失効させる（端末の紛失・流出への備え）。行を消すだけで、次にアプリが
+ * `getOrIssueWidgetToken()` を呼んだときに新しい値が発行される。
+ */
+export async function revokeWidgetToken(userId: string): Promise<void> {
+  await db.widgetToken.deleteMany({ where: { userId } });
+}
+
+/**
  * 発行済みのトークンを返し、無ければ発行する（iOSアプリのウィジェット用）。
  *
- * `issueWidgetToken()` は作り直しのたびに前のトークンを失効させる。アプリは起動のたびにこれを
- * 呼ぶため、そちらを使うと他の端末のウィジェットが黙って動かなくなる。
+ * 作り直さない。アプリは起動・復帰のたびにこれを呼ぶため、作り直すと他の端末のウィジェットが
+ * 黙って動かなくなる。
  */
 export async function getOrIssueWidgetToken(userId: string): Promise<string> {
   const existing = await getWidgetToken(userId);
-  return existing ? existing.token : issueWidgetToken(userId);
+  if (existing) return existing.token;
+
+  const token = `${TOKEN_PREFIX}${randomBytes(TOKEN_BYTES).toString("base64url")}`;
+  try {
+    await db.widgetToken.create({
+      data: { userId, tokenHash: hashToken(token), token: encryptSecret(token) },
+    });
+  } catch (error) {
+    // 失効の直後は複数の端末が同時に取りに来る。先に作られた（userId の一意制約違反）ときは、その値を返す。
+    if ((error as { code?: string } | null)?.code !== "P2002") throw error;
+    const created = await getWidgetToken(userId);
+    if (!created) throw error;
+    return created.token;
+  }
+  return token;
 }

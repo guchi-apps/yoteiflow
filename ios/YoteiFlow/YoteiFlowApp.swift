@@ -60,6 +60,7 @@ struct ContentView: View {
                 // 食い違うライブアクティビティの片付け・取り残しの表示（#971）。
                 // 突き合わせもトークンを使うため、作り直されていれば先に取り直す（#1949）
                 Task {
+                    await model.refreshWidgetToken()
                     await model.refreshActivityStopToken()
                     await LiveActivityCoordinator.shared.reconcile()
                 }

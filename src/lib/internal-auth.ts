@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 
+import { isUserIdAllowed } from "@/lib/access/user-access";
 import { db } from "@/lib/db";
 import { TARGET_EMAIL_HEADER, parseTargetEmail } from "@/lib/internal-target";
 import { getSharedToken } from "@/lib/shared-token";
@@ -73,9 +74,9 @@ async function requireBearerKey(
 /**
  * サーバー間参照APIが対象とするユーザーのIDを返す。引けなければ null。
  *
- * 対象は呼び出し元（AIDE）がヘッダー `X-Target-Email` で指定する（issue #1012）。ログインの
- * 許可はStatusHubが決めており、このAPIはログインを通らないため「誰の予定か」だけをここで決める。
- * ヘッダーが無い・不正・引けない場合は、別人を返さないよう null にする。
+ * 対象は呼び出し元（AIDE）がヘッダー `X-Target-Email` で指定する（issue #1012）。指定された
+ * 利用者にも、画面と同じStatusHubの利用許可の判定を通す。
+ * ヘッダーが無い・不正・引けない・許可されていない場合は null にする（別人を返さない）。
  */
 export async function resolveInternalUserId(request: Request): Promise<string | null> {
   const target = parseTargetEmail(request.headers.get(TARGET_EMAIL_HEADER));
@@ -87,8 +88,15 @@ export async function resolveInternalUserId(request: Request): Promise<string | 
 
   if (target.kind === "email") {
     const user = await db.user.findUnique({ where: { email: target.email }, select: { id: true } });
-    if (!user) console.error("[dayspan] internal target user: not found");
-    return user?.id ?? null;
+    if (!user) {
+      console.error("[dayspan] internal target user: not found");
+      return null;
+    }
+    if (!(await isUserIdAllowed(user.id))) {
+      console.error("[dayspan] internal target user: not allowed");
+      return null;
+    }
+    return user.id;
   }
 
   console.error("[dayspan] internal target user: missing header");
