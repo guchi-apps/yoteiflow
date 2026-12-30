@@ -715,7 +715,7 @@ Node 24（`.github/workflows/ci.yml` と揃えている）なら `node --test` �
 
 `@claude` コメントを起点に、計画提示〜実装〜develop向けPR作成〜レビュー〜マージまでをGitHub Actions上で
 無人実行する運用を導入している。仕組みの本体は `guchi-apps/issue-deck` にあり、DaySpanはその
-再利用可能ワークフロー（`workflows/v9` タグ）を参照する側として構成している。
+再利用可能ワークフロー（`workflows/vN` タグ）を参照する側として構成している。
 
 設計の詳細・各モードの判定ロジックは issue-deck の `docs/multi-agent-workflow.md`・`docs/multi-agent/` を
 一次情報源とする。ここにはDaySpan側の運用に必要な事項のみを置く。
@@ -877,22 +877,25 @@ worktreeへは何も配られない**（issue-deck の `supply_env_files` も同
 
 ## ワークフローの構成
 
-| ファイル | 方式 | 内容 |
-|---|---|---|
-| `issue-labels.yml` | 参照（`@workflows/v9`） | 進捗（Project Status）の報告 |
-| `claude-issue-dispatch.yml` | 参照（`@workflows/v9`） | `@claude` 起点の計画・実装・PR作成 |
-| `claude-review-develop.yml` | 参照（`@workflows/v9`） | develop向けPRの自動レビュー・リスク判定・Auto-merge |
-| `claude-conflict-resolve.yml` | 参照（`@workflows/v9`） | developとのコンフリクト自動解消 |
-| `claude-ci-fix.yml` | 参照（`@workflows/v9`） | CI失敗の自動修正 |
-| `release-develop-to-main.yml` | コピー | バージョンbump PR・develop→mainのリリースPR作成 |
+issue-deckの再利用可能ワークフローを参照する caller は次のとおり。
 
-**参照しているタグは正ではない。** 上げたらこの表も直すが、実態は
-`.github/workflows/` の `uses:` を見るのが確実。
+| ファイル | 内容 |
+|---|---|
+| `issue-labels.yml` | 進捗（Project Status）の報告 |
+| `claude-issue-dispatch.yml` | `@claude` 起点の計画・実装・PR作成 |
+| `claude-review-develop.yml` | develop向けPRの自動レビュー・リスク判定・Auto-merge |
+| `claude-review-fix.yml` | レビュー指摘の修正 |
+| `claude-pr-repair.yml` | PRの修復 |
+| `claude-conflict-resolve.yml` | developとのコンフリクト自動解消 |
+| `claude-ci-fix.yml` | CI失敗の自動修正 |
+| `release-flow-version.yml` | リリースブランチ（`release/<番号>`）への版上げコミット |
+| `deploy-retry.yml` | デプロイの再実行 |
+| `sync-secrets.yml` | Secretsの同期 |
+| `version-tag-check.yml` | 版とタグの整合確認 |
 
-参照方式は `uses:` のタグを上げるだけでissue-deck側の改善が反映される。**`claude-issue-dispatch.yml` は
-`uses:` のタグと `prompts-ref` を必ず同じ値にする**（片方だけ上げると新しいワークフローで古い
-プロンプトが動く）。コピー方式（`release-develop-to-main.yml` のみ）は移植元コミットをファイル冒頭のコメントに
-記録しており、issue-deck側の改善を取り込む際はそこを更新する。
+参照しているタグは `.github/workflows/` の `uses:` を見る（この表には書かない）。
+参照方式は `uses:` のタグを上げるだけでissue-deck側の改善が反映される。**`prompts-ref` を持つ caller は
+`uses:` のタグと同じ値にする**（片方だけ上げると新しいワークフローで古いプロンプトが動く）。
 
 **ただし `on:`（トリガーと `workflow_dispatch` の入力）はcallerが自分で持つコピーで、タグの対象外。**
 issue-deck側が新しい入力を渡すようになっても、caller側に同じ入力を定義しなければGitHubが
@@ -905,7 +908,8 @@ workflow_call のものを指すため、受け取った `workflow_dispatch` 入
 実装プロンプト）がワークツリーへcheckoutされる。**どちらもこのリポジトリの管理対象ではない。**
 `.gitignore` 済みなので、**編集・`git add`・コミットを一切行わないこと。**
 
-`release-develop-to-main.yml` が生成する利用者向けの更新履歴は、`package.json` の `"version"`
+本番公開は issue-deck の「公開する」が起点で、`release-flow-version.yml` が `release/<番号>` へ
+版上げコミットを積む。利用者向けの更新履歴は、そこで生成した文面を `package.json` の `"version"`
 ライフサイクルスクリプト経由で `scripts/update-changelog.mjs` が `src/lib/changelog.ts` へ追記する。
 文面のルールは changelog-ja スキルに従う。
 
@@ -913,7 +917,6 @@ workflow_call のものを指すため、受け取った `workflow_dispatch` 入
 どこを開く・何を押す・どうなれば成功かを番号付きの複数行で渡すもので、`ChangelogEntry.usage`
 （`changes` とは別の項目）として保存し、更新履歴の画面でそのバージョンの変更点の下に出す。
 画面で使える変化が無いリリースでは空文字で渡るため、そのときは `usage` の項目ごと持たせない。
-共有ワークフロー側の生成は `@workflows/vN` の配布後に有効になる（それまでは常に空文字）。
 
 <!-- BEGIN:nextjs-agent-rules -->
 

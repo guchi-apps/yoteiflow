@@ -29,6 +29,18 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.75.4",
+    date: "2026-12-31",
+    changes: [
+      "設定の「アプリの鍵」から、iPhone・iPadアプリのウィジェットやApple Watchで使う鍵も作り直せるようになりました。端末をなくしたときは、ここで作り直すと古い鍵が使えなくなります。",
+    ],
+    usage: [
+      "設定画面を開き、アカウントの「アプリの鍵」を探します。",
+      "端末をなくした、または第三者に使われたおそれがあるときは、鍵の作り直しを押します。",
+      "手元のiPhone・iPadアプリを開くと、新しい鍵が自動で取り直され、ウィジェットなどが使えるようになります。",
+    ],
+  },
+  {
     version: "4.75.3",
     date: "2026-12-30",
     changes: [
