@@ -18,7 +18,7 @@ import {
 import { refreshNativeActivityToken } from "@/lib/native-live-activity";
 
 /**
- * iOSアプリの操作用トークン（停止ボタン・コントロール・睡眠連動・共有の取り込み）の作り直し（issue #1949）。
+ * iOSアプリの鍵（操作用とウィジェット用のトークン）の作り直し（issue #1949）。
  *
  * 紛失した端末の対処は手元の別の端末・PCから行うため、iOSアプリの外でも出す。
  */
@@ -58,9 +58,9 @@ export function ActivityTokenSection() {
     <Card>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <span className="type-body-large font-medium">アプリの操作用の鍵</span>
+          <span className="type-body-large font-medium">アプリの鍵</span>
           <p className="type-body-small text-on-surface-variant">
-            iPhone・iPadアプリがロック画面の停止ボタン、コントロール、睡眠モード連動、共有からの取り込みに使う鍵です。端末をなくしたときや、第三者に使われたおそれがあるときに作り直してください。
+            iPhone・iPadアプリがウィジェット、Apple Watch、ロック画面の停止ボタン、コントロール、睡眠モード連動、共有からの取り込みに使う鍵です。端末をなくしたときや、第三者に使われたおそれがあるときに作り直してください。
           </p>
         </div>
 

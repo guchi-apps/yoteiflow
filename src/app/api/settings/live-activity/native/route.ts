@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireUserId } from "@/lib/auth-user";
+import { revokeWidgetToken } from "@/services/activity/widget-token";
 import {
   getOrIssueActivityStopToken,
   revokeActivityStopToken,
@@ -24,8 +25,8 @@ export async function POST() {
 }
 
 /**
- * トークンを失効させる（設定 ▸ アカウントの「鍵を作り直す」・issue #1949）。全端末の旧トークンが
- * その場で使えなくなり、アプリは次の POST で新しい値を受け取る。
+ * トークンを失効させる（設定 ▸ アカウントの「鍵を作り直す」・issue #1949）。操作用とウィジェット用の
+ * 両方を消す。全端末の旧トークンがその場で使えなくなり、アプリは次の POST で新しい値を受け取る。
  */
 export async function DELETE() {
   const userId = await requireUserId();
@@ -34,5 +35,6 @@ export async function DELETE() {
   }
 
   await revokeActivityStopToken(userId);
+  await revokeWidgetToken(userId);
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

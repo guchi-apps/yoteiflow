@@ -668,23 +668,8 @@ extension WebViewModel {
 
         Task {
             defer { isSyncingCredentials = false }
-            if !hasSyncedWidgetToken {
-                let script = """
-                const response = await fetch('/api/settings/widget/native', {
-                  method: 'POST',
-                  credentials: 'same-origin'
-                });
-                if (!response.ok) { return null; }
-                const body = await response.json();
-                return body.token;
-                """
-                let value = try? await webView.callAsyncJavaScript(script, contentWorld: .page)
-                if let token = value as? String, !token.isEmpty, WidgetCredentials.save(token: token) {
-                    hasSyncedWidgetToken = true
-                    WatchSync.shared.send(token: token)
-                    WidgetRefreshStore.markRefreshRequested()
-                    WidgetCenter.shared.reloadAllTimelines()
-                }
+            if !hasSyncedWidgetToken, let token = await fetchWidgetToken(), shareWidgetToken(token) {
+                hasSyncedWidgetToken = true
             }
             // 睡眠連動の停止専用トークンは、ウィジェットの成否と切り離して取り直す（#1167）
             await syncLiveActivity()
@@ -712,6 +697,45 @@ extension WebViewModel {
         }
         await registerLiveActivityStartToken()
         await LiveActivityCoordinator.shared.reconcile()
+    }
+
+    /// 前面に戻るたびにウィジェット用トークンを取り直す。別の端末で失効させられると、手元の値は
+    /// プロセスを終了するまで古いままになるため（#2083）。取れなければ手元の値を残す
+    func refreshWidgetToken() async {
+        // まだ一度も受け取れていないときは、画面を開き終えた時点の取得（`updateWidgetToken`）に任せる
+        guard hasSyncedWidgetToken,
+              !webView.isLoading,
+              let url = webView.url, AppConfig.isAppURL(url), !url.path.hasPrefix("/login"),
+              let token = await fetchWidgetToken(),
+              // 待っている間にログアウトしていたら、消したトークンを書き戻さない
+              hasSyncedWidgetToken,
+              token != WidgetCredentials.load()
+        else { return }
+        _ = shareWidgetToken(token)
+    }
+
+    private func fetchWidgetToken() async -> String? {
+        let script = """
+        const response = await fetch('/api/settings/widget/native', {
+          method: 'POST',
+          credentials: 'same-origin'
+        });
+        if (!response.ok) { return null; }
+        const body = await response.json();
+        return body.token;
+        """
+        let value = try? await webView.callAsyncJavaScript(script, contentWorld: .page)
+        guard let token = value as? String, !token.isEmpty else { return nil }
+        return token
+    }
+
+    /// Keychainへ置き、Apple Watchへ渡してウィジェットを取り直させる
+    private func shareWidgetToken(_ token: String) -> Bool {
+        guard WidgetCredentials.save(token: token) else { return false }
+        WatchSync.shared.send(token: token)
+        WidgetRefreshStore.markRefreshRequested()
+        WidgetCenter.shared.reloadAllTimelines()
+        return true
     }
 
     /// 前面に戻るたびに停止ボタン用トークンを取り直す。別の端末で作り直される（失効させられる）と、
@@ -834,6 +858,7 @@ extension WebViewModel {
 
         case "refreshToken":
             // この端末の画面でトークンを作り直した直後（#1949）。新しい値を受け取ってKeychainを置き換える
+            await refreshWidgetToken()
             await syncLiveActivity()
             return liveActivityReply()
 
