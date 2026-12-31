@@ -22,7 +22,7 @@ export async function resolveWidgetUserId(
   if (!token) {
     return {
       ok: false,
-      response: unauthorized("トークンがありません。設定のiPhoneウィジェットから台本を取り直してください。"),
+      response: unauthorized("トークンがありません。YoteiFlowアプリを開き直してください。"),
     };
   }
 
@@ -31,7 +31,7 @@ export async function resolveWidgetUserId(
   if (!userId || !(await isUserIdAllowed(userId))) {
     return {
       ok: false,
-      response: unauthorized("トークンが無効です。設定のiPhoneウィジェットから台本を取り直してください。"),
+      response: unauthorized("トークンが無効です。YoteiFlowアプリを開き直してください。"),
     };
   }
 

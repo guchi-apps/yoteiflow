@@ -19,7 +19,7 @@ import type { GoogleEvent } from "@/services/google-calendar/events";
 /**
  * 持ち回す時間。
  *
- * 台本が要求する更新間隔（WIDGET_REFRESH_MINUTES = 5分）より短くしてある。同じ枠の次の更新は
+ * ウィジェットの定期更新の間隔より短くしてある。同じ枠の次の更新は
  * 必ず取り直しになり、まとめて走った他の枠のぶんだけが1回に収まる。長くすると、Google側で
  * 直接足した記録が今日の合計へ載るまでの遅れがそのぶん伸びる。
  */

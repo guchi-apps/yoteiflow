@@ -1,13 +1,12 @@
 // iPhoneウィジェットが読む面ごとの応答（docs/spec.md §28）。
 //
-// 台本（Scriptable）は1本で、ウィジェットを編集の `Parameter` に入れた値でどの面を出すかが
-// 決まる。面ごとに読む先が違う（予定はGoogle、タスク・買い物はNotion）ため、応答も面ごとに
+// 面ごとに読む先が違う（予定はGoogle、タスク・買い物はNotion）ため、応答も面ごとに
 // 分けている。1つにまとめると、買い物リストを見るためだけの更新でもGoogle Calendarへ
 // 問い合わせることになる（docs/spec.md §20）。
 
 import type { EventOutcomeKind, TravelMode } from "@/types/calendar";
 
-/** ウィジェットに出せる面。`activity` は Parameter が空のときの既定。 */
+/** ウィジェットに出せる面。 */
 export const WIDGET_VIEWS = ["activity", "schedule", "tasks", "shopping", "next"] as const;
 
 export type WidgetView = (typeof WIDGET_VIEWS)[number];
@@ -73,7 +72,7 @@ export type WidgetTaskBucket = "overdue" | "today" | "upcoming";
 export type WidgetTaskItem = {
   title: string;
   bucket: WidgetTaskBucket;
-  /** 「3日超過」「今日 17:00」「9/8」。日付の言葉はサーバー側で作る（台本に日付の解釈を持たせない）。 */
+  /** 「3日超過」「今日 17:00」「9/8」。日付の言葉はサーバー側で作る（ウィジェット側に日付の解釈を持たせない）。 */
   dueLabel: string;
   /** 優先度（高・中・低）。iOSアプリのウィジェットは表示に使っていない。 */
   priority: string | null;
