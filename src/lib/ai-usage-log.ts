@@ -4,7 +4,10 @@
 import {
   LAST_24H_MS,
   LAST_7D_MS,
+  buildAiUsageDaily,
   buildAiUsageResponse,
+  dailyRangeStart,
+  type AiUsageDailyResponse,
   type AiUsageGroup,
   type AiUsageRecord,
   type AiUsageResponse,
@@ -46,11 +49,28 @@ async function sumBetween(since: Date, until: Date): Promise<AiUsageGroup[]> {
   }));
 }
 
-/** 機能×モデルごとの、直近24時間・7日間の使用量。 */
-export async function getAiUsageResponse(now = new Date()): Promise<AiUsageResponse> {
-  const [last24h, last7d] = await Promise.all([
+/** Jevの行だけに絞る条件。`ai-usage.ts` の `JEV_MODEL` と同じ範囲。 */
+const JEV_WHERE = { OR: [{ model: "jev" }, { model: { startsWith: "jev-" } }] };
+
+/** Jevの日ごとの内訳と、記録がそろっている最も古い時刻。 */
+async function getJevDaily(now: Date): Promise<AiUsageDailyResponse> {
+  const [rows, oldest] = await Promise.all([
+    db.aiUsageLog.findMany({
+      where: { ...JEV_WHERE, createdAt: { gte: dailyRangeStart(now), lte: now } },
+      select: { feature: true, model: true, inputTokens: true, createdAt: true },
+    }),
+    // 行は消していないので、最も古いJevの行がそのまま「記録がそろっている」始まりになる
+    db.aiUsageLog.findFirst({ where: JEV_WHERE, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
+  ]);
+  return buildAiUsageDaily(rows, oldest?.createdAt ?? null, now);
+}
+
+/** 機能×モデルごとの直近24時間・7日間の使用量と、Jevの日ごとの内訳。 */
+export async function getAiUsageResponse(now = new Date()): Promise<AiUsageResponse & AiUsageDailyResponse> {
+  const [last24h, last7d, daily] = await Promise.all([
     sumBetween(new Date(now.getTime() - LAST_24H_MS), now),
     sumBetween(new Date(now.getTime() - LAST_7D_MS), now),
+    getJevDaily(now),
   ]);
-  return buildAiUsageResponse(last24h, last7d);
+  return { ...buildAiUsageResponse(last24h, last7d), ...daily };
 }

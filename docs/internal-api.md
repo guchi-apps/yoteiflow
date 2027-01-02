@@ -569,16 +569,31 @@ LLMの呼び出しは `src/lib/llm/client.ts`（`generateText`・`askChoice`）�
 { "features": [
   { "label": "場所の候補の提案", "model": "claude-haiku-4-5-20251001",
     "last24h": { "calls": 2, "inputTokens": 1500, "outputTokens": 150, "cacheReadTokens": 0, "cacheWriteTokens": 0 },
-    "last7d":  { "calls": 3, "inputTokens": 2200, "outputTokens": 220, "cacheReadTokens": 0, "cacheWriteTokens": 0 } } ] }
+    "last7d":  { "calls": 3, "inputTokens": 2200, "outputTokens": 220, "cacheReadTokens": 0, "cacheWriteTokens": 0 } } ],
+  "daily": [
+    { "date": "2027-01-01", "series": [
+      { "key": "task-tag-suggest", "label": "タスクのタグの判定", "calls": 3, "inputTokens": 1200 } ] } ],
+  "dailyRecordedSince": "2026-12-01T00:00:00.000Z" }
 ```
 
 - 機能×モデルごとに1行。同じ機能でモデルを切り替えていれば2行になる（日付付きのIDと日付なしのIDも別の行になる）
 - 直近24時間・7日間は、**同じ「いま」を上限**に切った集計（`getAiUsageResponse`）
 - 7日間にだけ呼び出しがある行は、24時間側を `0` で埋める（ops-dashboard は両方の期間を必須にしている）
-- 呼び出しが無ければ `{ "features": [] }`（エラーにしない）
+- 呼び出しが無ければ `{ "features": [], "daily": [], "dailyRecordedSince": null }`（エラーにしない）
 - 数値はすべて負でない整数。**1行でも形が違うと、ops-dashboard は応答全体を「取得不可」にする**ため、
   形を変えるときは ops-dashboard 側の `parse.ts` と突き合わせる
 - `Cache-Control: no-store`。集計に失敗したときは `500`（`aggregation_failed`）
+
+#### Jevの日ごとの内訳（`daily`・`dailyRecordedSince`）
+
+StatusHubの「AI」タブの「使用量の推移」が読む任意項目（issue #2101・
+[guchi-apps/status-hub#979](https://github.com/guchi-apps/status-hub/issues/979)）。ops-dashboard は読まない。
+
+- 数えるのは**Jevの呼び出しだけ**（モデル名が `/^jev(?:-|$)/i`）
+- `date` は日本時間の暦日。今日を含む直近62日を古い順に返し、記録のある日だけを並べる
+- `series` は機能ごと。`key` は機能の識別子、`label` は `features` と同じ表示名
+- `dailyRecordedSince` は最も古いJevの記録の時刻（無ければ `null`）。StatusHubはこれより前を「記録なし」として扱う。
+  `AiUsageLog` の行を消すようにする場合は、保持期間の始まりより前を返さないこと
 
 ### 連携させるには
 

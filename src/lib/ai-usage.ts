@@ -98,6 +98,89 @@ export type AiUsageResponse = {
   features: AiUsageFeatureRow[];
 };
 
+// --- Jevの日ごとの内訳（issue #2101。StatusHubの「使用量の推移」が読む） ---
+
+/** Jevのモデル名。日付付き・版付き（`jev-…`）も数える。 */
+const JEV_MODEL = /^jev(?:-|$)/i;
+
+/** 今日を含めて返す日数。 */
+export const DAILY_DAYS = 62;
+
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+export type AiUsageDailySeries = {
+  key: string;
+  label: string;
+  calls: number;
+  inputTokens: number;
+};
+
+export type AiUsageDaily = {
+  date: string;
+  series: AiUsageDailySeries[];
+};
+
+export type AiUsageDailyResponse = {
+  daily: AiUsageDaily[];
+  dailyRecordedSince: string | null;
+};
+
+/** 呼び出し1回ぶんの記録のうち、日ごとの集計に使う列。 */
+export type AiUsageLogRow = {
+  feature: string;
+  model: string;
+  inputTokens: number;
+  createdAt: Date;
+};
+
+/** 日本時間の暦日（YYYY-MM-DD）。日本に夏時間は無いので、固定の差で求める。 */
+function jstDateKey(at: Date): string {
+  return new Date(at.getTime() + JST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** 日ごとの内訳でいちばん古い日（今日の `DAILY_DAYS - 1` 日前）の、日本時間0時。 */
+export function dailyRangeStart(now: Date): Date {
+  const today = Date.parse(`${jstDateKey(now)}T00:00:00+09:00`);
+  return new Date(today - (DAILY_DAYS - 1) * LAST_24H_MS);
+}
+
+/**
+ * Jevの呼び出しを、日本時間の日×機能にまとめる。日付は古い順で、記録のある日だけを返す。
+ *
+ * `recordedSince` は最も古いJevの記録の時刻（無ければ null）。StatusHubはこれより前を
+ * 「記録なし」として扱う。期間外・Jev以外の行が混ざっても数えない。
+ */
+export function buildAiUsageDaily(
+  rows: AiUsageLogRow[],
+  recordedSince: Date | null,
+  now: Date,
+): AiUsageDailyResponse {
+  const start = dailyRangeStart(now);
+  const days = new Map<string, Map<string, AiUsageDailySeries>>();
+
+  for (const row of rows) {
+    if (!JEV_MODEL.test(row.model) || row.createdAt < start || row.createdAt > now) continue;
+    const date = jstDateKey(row.createdAt);
+    const series = days.get(date) ?? new Map<string, AiUsageDailySeries>();
+    days.set(date, series);
+    const entry = series.get(row.feature) ?? {
+      key: row.feature,
+      label: featureLabel(row.feature),
+      calls: 0,
+      inputTokens: 0,
+    };
+    entry.calls += 1;
+    entry.inputTokens += toCount(row.inputTokens);
+    series.set(row.feature, entry);
+  }
+
+  const daily = [...days.keys()].sort().map((date) => ({
+    date,
+    series: [...days.get(date)!.values()].sort((a, b) => a.label.localeCompare(b.label, "ja")),
+  }));
+  return { daily, dailyRecordedSince: recordedSince?.toISOString() ?? null };
+}
+
 const EMPTY_TOTALS: AiUsageTotals = {
   calls: 0,
   inputTokens: 0,
