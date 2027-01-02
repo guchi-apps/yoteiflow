@@ -4,10 +4,14 @@ import test from "node:test";
 import {
   AI_FEATURES,
   AI_FEATURE_LABELS,
+  DAILY_DAYS,
+  buildAiUsageDaily,
   buildAiUsageResponse,
+  dailyRangeStart,
   extractUsageTokens,
   featureLabel,
   type AiUsageGroup,
+  type AiUsageLogRow,
 } from "@/lib/ai-usage";
 
 function group(overrides: Partial<AiUsageGroup> = {}): AiUsageGroup {
@@ -152,4 +156,70 @@ test("buildAiUsageResponse: 返すのは回数とトークン数だけ", () => {
   assert.deepEqual(Object.keys(result), ["features"]);
   assert.deepEqual(Object.keys(result.features[0]).sort(), ["label", "last24h", "last7d", "model"]);
   assert.deepEqual(Object.keys(result.features[0].last24h).sort(), [...TOTAL_FIELDS].sort());
+});
+
+// --- Jevの日ごとの内訳 ---
+
+const NOW = new Date("2027-01-02T03:00:00.000Z"); // 日本時間 1/2 12:00
+
+function log(createdAt: string, overrides: Partial<AiUsageLogRow> = {}): AiUsageLogRow {
+  return {
+    feature: "task-tag-suggest",
+    model: "jev-1",
+    inputTokens: 100,
+    createdAt: new Date(createdAt),
+    ...overrides,
+  };
+}
+
+test("buildAiUsageDaily: 記録が無ければ空で、記録の始まりは null", () => {
+  assert.deepEqual(buildAiUsageDaily([], null, NOW), { daily: [], dailyRecordedSince: null });
+});
+
+test("buildAiUsageDaily: 日本時間の日×機能にまとめ、古い順に返す", () => {
+  const since = new Date("2026-12-01T00:00:00.000Z");
+  const result = buildAiUsageDaily(
+    [
+      log("2027-01-01T15:00:00.000Z"), // 日本時間 1/2 0:00
+      log("2027-01-01T14:59:59.999Z"), // 日本時間 1/1 23:59
+      log("2027-01-01T01:00:00.000Z", { inputTokens: 20 }),
+      log("2027-01-01T02:00:00.000Z", { feature: "shopping-category-suggest", model: "JEV" }),
+    ],
+    since,
+    NOW,
+  );
+
+  assert.equal(result.dailyRecordedSince, "2026-12-01T00:00:00.000Z");
+  assert.deepEqual(result.daily, [
+    {
+      date: "2027-01-01",
+      series: [
+        { key: "task-tag-suggest", label: "タスクのタグの判定", calls: 2, inputTokens: 120 },
+        { key: "shopping-category-suggest", label: "買い物のカテゴリの判定", calls: 1, inputTokens: 100 },
+      ].sort((a, b) => a.label.localeCompare(b.label, "ja")),
+    },
+    { date: "2027-01-02", series: [{ key: "task-tag-suggest", label: "タスクのタグの判定", calls: 1, inputTokens: 100 }] },
+  ]);
+});
+
+test("buildAiUsageDaily: Jev以外のモデルは数えない", () => {
+  const at = "2027-01-01T01:00:00.000Z";
+  const rows = [log(at, { model: "claude-haiku-4-5" }), log(at, { model: "jevx" }), log(at, { model: "my-jev-1" })];
+  assert.deepEqual(buildAiUsageDaily(rows, null, NOW).daily, []);
+});
+
+test("buildAiUsageDaily: 今日を含む直近62日だけを数える", () => {
+  const start = dailyRangeStart(NOW);
+  assert.equal(DAILY_DAYS, 62);
+  assert.equal(start.toISOString(), "2026-11-01T15:00:00.000Z"); // 日本時間 11/2 0:00
+
+  const result = buildAiUsageDaily(
+    [log(start.toISOString()), log(new Date(start.getTime() - 1).toISOString())],
+    null,
+    NOW,
+  );
+  assert.deepEqual(
+    result.daily.map((day) => day.date),
+    ["2026-11-02"],
+  );
 });

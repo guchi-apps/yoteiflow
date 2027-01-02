@@ -4259,6 +4259,7 @@ LLMを呼ぶのは「場所の候補の提案」（§9・Claude）と「買い�
 ### 口
 
 `GET /api/internal/ai-usage`。機能×モデルごとに1行、直近24時間・7日間の呼び出し回数とトークン数を返す。
+StatusHubの推移グラフ向けに、Jevの日ごと（日本時間・直近62日）×機能の内訳も返す（`daily`・`dailyRecordedSince`）。
 認証は `Authorization: Bearer <OPS_API_TOKEN>`（ops-dashboard と同じ値）で、**未設定・不一致はどちらも401**。
 パラメータ・応答の形・連携の設定は `docs/internal-api.md` を一次情報源とする。
 
